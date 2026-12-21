@@ -21,6 +21,9 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 - Die Ziellinie (35 m vor dem Pistenende) ist jetzt Teil der gemeinsamen Spiellogik.
 - Der Referenz-Hash der Simulation ist neu, alte Aufzeichnungen passen nicht mehr.
 
+### Behoben
+- Der Test der Tastatur-Lenkung (seit 0.2.1) lief in Node nicht, weil er das Eingabe-Modul mit Browser-Zugriff lud. Die Lenk-Rampe liegt jetzt in `client/src/input/keyRamp.ts` ohne DOM.
+
 ## [0.2.1] – 2026-12-21
 
 ### Geändert

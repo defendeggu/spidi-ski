@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEY_STEER_DOWN, KEY_STEER_UP, rampSteer } from './input';
+import { KEY_STEER_DOWN, KEY_STEER_UP, rampSteer } from './keyRamp';
 
 /** Holds a target for `sec` seconds at 60 frames per second. */
 function hold(start: number, target: number, sec: number) {
