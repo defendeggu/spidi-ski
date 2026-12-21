@@ -67,7 +67,13 @@ class Audio {
 
   // ---------------------------------------------------------------- riding loops (wind, edges)
 
-  private loops: { wind: GainNode; windF: BiquadFilterNode; edge: GainNode; edgeF: BiquadFilterNode; srcs: AudioBufferSourceNode[] } | null = null;
+  private loops: {
+    wind: GainNode; windF: BiquadFilterNode; edge: GainNode; edgeF: BiquadFilterNode;
+    crowd: GainNode; crowdLfo: OscillatorNode; srcs: AudioBufferSourceNode[];
+  } | null = null;
+  /** cheering after an arrival, decays */
+  private cheer = 0;
+  private bellsAt = 0;
 
   /** Starts the continuous riding sounds (concept 7.1: wind depends on the speed, scraping edges). */
   startRide() {
@@ -89,7 +95,41 @@ class Audio {
     };
     const w = mk('lowpass', 400, 0.7);
     const e = mk('bandpass', 2400, 1.2);
-    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, srcs: [w.src, e.src] };
+    // crowd: band-passed noise (many voices) with a slow swell
+    const cr = mk('bandpass', 1100, 0.8);
+    const swell = c.createGain();
+    swell.gain.value = 0.75;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 0.35;
+    const depth = c.createGain();
+    depth.gain.value = 0.25;
+    lfo.connect(depth).connect(swell.gain);
+    cr.g.disconnect();
+    cr.g.connect(swell).connect(this.master);
+    lfo.start();
+    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, crowd: cr.g, crowdLfo: lfo, srcs: [w.src, e.src, cr.src] };
+  }
+
+  /**
+   * Spectators near the finish (concept 7.1): louder the closer player 1 is (`near` 0..1), loud for a
+   * while after somebody came in, with cowbells now and then.
+   */
+  crowd(near: number, dt: number) {
+    const l = this.loops, c = this.ctx;
+    if (!l || !c) return;
+    this.cheer = Math.max(0, this.cheer - dt * 0.25);
+    const level = this.muted ? 0 : near * (0.05 + this.cheer * 0.22);
+    l.crowd.gain.setTargetAtTime(level, c.currentTime, 0.3);
+    if (level > 0.03 && c.currentTime > this.bellsAt) {
+      this.bellsAt = c.currentTime + 0.6 + Math.random() * (2.5 - this.cheer * 2);
+      const f = 700 + Math.random() * 500;
+      [0, 0.11, 0.22].forEach((d) => this.tone(f, f * 0.98, 0.14, 'triangle', level * 0.6, d));
+    }
+  }
+
+  /** Somebody crossed the finish line: the crowd cheers. */
+  cheerUp() {
+    this.cheer = 1;
   }
 
   /** Per frame: speed in m/s, slip 0..1, on the ground. */
@@ -107,6 +147,7 @@ class Audio {
 
   stopRide() {
     this.loops?.srcs.forEach((s) => s.stop());
+    this.loops?.crowdLfo.stop();
     this.loops = null;
   }
 

@@ -7,8 +7,10 @@ import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { input, PAUSE_KEYS, rumble, type DeviceSlot } from './input/input';
 import { isTouchDevice, TouchControls } from './input/touch';
-import { graphics, renderViewports, setRenderScale, targetFps, type Viewport } from './renderer';
+import { graphics, renderer, renderViewports, setRenderScale, targetFps, type Viewport } from './renderer';
+import { SnowParticles } from './render/particles';
 import { RenderScale } from './render/renderScale';
+import { SkiTrail } from './render/trails';
 import { SkierModel, SUIT_COLORS } from './render/skierModel';
 import { TrackView } from './render/trackView';
 import { formatDiff, type BestTime } from './ui/bestTimes';
@@ -70,6 +72,10 @@ const GHOST_MIN = 0.3;
 const OVERVIEW_BACK = 28;
 const OVERVIEW_HIGH = 24;
 const OVERVIEW_AHEAD = 12;
+/** how fast the knees come back up after a landing (1/s) */
+const ABSORB_DECAY = 3;
+/** the spectators are heard from this far before the finish line (m) */
+const CROWD_HEARD = 180;
 
 /** Snapshot of a skier for interpolating between two ticks. */
 interface Snap {
@@ -87,6 +93,9 @@ interface Player {
   prev: Snap;
   /** ticks since the last pole push */
   pushAge: number;
+  trail: SkiTrail;
+  /** knees absorbing the last landing, 0..1 */
+  absorb: number;
 }
 
 /**
@@ -109,6 +118,7 @@ export class Game {
   private overview: { camera: THREE.PerspectiveCamera; panel: HTMLDivElement; pos: THREE.Vector3 } | null = null;
   private touch: TouchControls | null = null;
   readonly renderScale = new RenderScale(targetFps);
+  readonly snow = new SnowParticles();
   paused = false;
   onPause: () => void = () => {};
   /** race mode: everybody is through the finish */
@@ -135,7 +145,9 @@ export class Game {
       const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, solo ? undefined : { name: setup.name, color: hex(seatColor(setup.seat)) });
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
-      return { setup, model, cam, camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), hud, prev: snap(sk), pushAge: 99 };
+      const trail = new SkiTrail();
+      this.view.scene.add(trail.mesh);
+      return { setup, model, cam, camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), hud, prev: snap(sk), pushAge: 99, trail, absorb: 0 };
     });
     if (n === 3) {
       const panel = document.createElement('div');
@@ -151,6 +163,7 @@ export class Game {
       this.touch = new TouchControls(hudLayer, opts.touchSteer);
       input.touch = this.touch;
     }
+    this.view.scene.add(this.snow.points);
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
@@ -205,7 +218,10 @@ export class Game {
       p.hud.setGates(0, this.sim.course.gates.length, 0);
       p.hud.countdown('');
       p.hud.message('', performance.now(), 0.01);
+      p.trail.clear();
+      p.absorb = 0;
     });
+    this.snow.clear();
     this.acc = 0;
   }
 
@@ -214,6 +230,7 @@ export class Game {
     this.sim.place(0, s);
     const sk = this.sim.skiers[0];
     this.players[0].prev = snap(sk);
+    this.players[0].trail.lift();
     this.players[0].cam.snap(this.camTarget(sk, sk.pos, sk.heading));
   }
 
@@ -267,6 +284,8 @@ export class Game {
     const now = performance.now();
     const order = standings(sim.racers, sim.skiers.map((s) => s.s));
     this.updateOverview(order, dt);
+    this.snow.update(dt);
+    this.view.animate(dt, raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0);
     this.players.forEach((p, i) => {
       const sk = sim.skiers[i];
       const r = sim.racers[i];
@@ -281,7 +300,9 @@ export class Game {
         tuck: sk.tuck, brake: sk.brake, lean: sk.lean, slip: sk.slip, grounded: sk.grounded,
         push: p.pushAge < PUSH_ANIM ? p.pushAge / PUSH_ANIM : 0,
         crash: sk.crashTicks > 0 ? 1 - sk.crashTicks / ticks(sim.tuning.crashMs) : 0,
+        absorb: p.absorb,
       });
+      this.snowFx(p, sk, events[i], dt);
       p.cam.update(dt, this.camTarget(sk, pos, heading), (x, z) => sim.track.heightAt(x, z, sk.hint).y);
       const speed = speedOf(sk);
       p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
@@ -296,6 +317,9 @@ export class Game {
     // the wind follows player 1 (one set of loops is enough also in splitscreen)
     const s0 = sim.skiers[0];
     audio.ride(sim.waiting ? 0 : speedOf(s0), s0.slip, s0.grounded);
+    // the crowd at the finish: audible from CROWD_HEARD metres before the line
+    audio.crowd(Math.max(0, 1 - Math.abs(sim.course.finishS - s0.s) / CROWD_HEARD), dt);
+    if (raceEvents.some((e) => e & RACE_EV.finish)) audio.cheerUp();
     // result screen a moment after the last player crossed the line
     if (this.opts.mode === 'race' && sim.done) {
       if (!this.doneAt) this.doneAt = now;
@@ -338,6 +362,29 @@ export class Game {
       const tail = this.opts.mode === 'training' ? ' · Esc → Neustart' : '';
       p.hud.message(`Im Ziel! ${formatTime(r.finishMs / 1000, true)}${diff}${tail}`, now, 0);
     }
+  }
+
+  /** Ski tracks, snow spray, powder clouds and the knees absorbing a landing (concept 9). */
+  private snowFx(p: Player, sk: SkierState, ev: number, dt: number) {
+    const id = p.setup.seat;
+    const speed = speedOf(sk);
+    p.absorb = Math.max(0, p.absorb - dt * ABSORB_DECAY);
+    if (ev & EV.land) {
+      p.absorb = Math.max(p.absorb, Math.min(1, sk.lastImpact / 7));
+      this.snow.burst(sk.pos, sk.vel, Math.round(4 + sk.lastImpact * 3), 1.5 + sk.lastImpact * 0.3);
+    }
+    if (ev & EV.crash) this.snow.burst(sk.pos, sk.vel, 90, 4);
+    if (sk.grounded && !sk.crashTicks && !(ev & EV.restart)) p.trail.add(sk.pos, sk.heading);
+    else p.trail.lift();
+    if (!sk.grounded || speed < 4) return;
+    // spray from the edges: skidding and snowplough, deep snow, sliding after a fall
+    const fast = Math.min(1, speed / 15);
+    let rate = 0;
+    if (sk.slip > 0.15) rate += sk.slip * 110 * fast;
+    if (sk.brake > 0.2) rate += sk.brake * 70 * fast;
+    if (!sk.onPiste) rate += 35 * fast;
+    if (sk.crashTicks) rate += 90;
+    if (rate > 0) this.snow.spray(id, sk.pos, sk.vel, sk.heading, rate, dt);
   }
 
   /** Sounds, vibration and messages from the skier physics. */
@@ -399,6 +446,7 @@ export class Game {
         before: () => {
           // shadow box around this player; others close to this camera turn see-through
           this.view.update(p.model.group.position);
+          this.snow.setViewportHeight(renderer.domElement.height * this.rects[i][3]);
           this.players.forEach((q, j) => {
             // the own figure is hidden in the helmet view
             q.model.group.visible = !(j === i && c.mode === 'helmet');
@@ -415,6 +463,7 @@ export class Game {
         rect: this.rects[3],
         before: () => {
           this.view.update(this.sim.skiers[0].pos);
+          this.snow.setViewportHeight(renderer.domElement.height * this.rects[3][3]);
           for (const q of this.players) {
             q.model.group.visible = true;
             q.model.setOpacity(1);
@@ -432,6 +481,8 @@ export class Game {
     this.touch?.dispose();
     if (input.touch === this.touch) input.touch = null;
     this.overview?.panel.remove();
+    this.snow.dispose();
+    for (const p of this.players) p.trail.dispose();
     this.debug?.dispose();
     for (const p of this.players) {
       p.hud.dispose();

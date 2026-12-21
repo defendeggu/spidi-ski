@@ -1,5 +1,8 @@
 import { html, setHtml } from './html';
 
+const SPEEDLINES_FROM = 75;
+const SPEEDLINES_FULL = 125;
+
 /** HUD of one viewport (concept 7.4: HTML overlay per field, absolutely positioned). */
 export class Hud {
   readonly root: HTMLDivElement;
@@ -21,6 +24,8 @@ export class Hud {
     this.root = document.createElement('div');
     this.root.className = 'hud ski-hud';
     setHtml(this.root, html`
+      <div class="hud-vignette"></div>
+      <div class="hud-speedlines" data-h="lines"></div>
       <div class="hud-tl">
         ${player ? html`<div class="hud-player" style="--c:${player.color}"><i></i>${player.name}</div>` : ''}
         <div class="hud-track">${trackName}</div>
@@ -44,7 +49,11 @@ export class Hud {
     this.split = q('split');
     this.gates = q('gates');
     this.place = q('place');
+    this.lines = q('lines');
   }
+
+  private lines: HTMLElement;
+  private lastLines = -1;
 
   /** Live placing in splitscreen ("2. / 4"), empty for a single player. */
   setPlace(place: number, of: number) {
@@ -63,6 +72,12 @@ export class Hud {
 
   update(kmh: number, time: string, progress: number, now: number) {
     this.speed.textContent = String(Math.round(kmh));
+    // speed lines from SPEEDLINES_FROM km/h on (concept 9), full at SPEEDLINES_FULL
+    const lines = Math.round(Math.min(1, Math.max(0, (kmh - SPEEDLINES_FROM) / (SPEEDLINES_FULL - SPEEDLINES_FROM))) * 20) / 20;
+    if (lines !== this.lastLines) {
+      this.lastLines = lines;
+      this.lines.style.opacity = String(lines * 0.55);
+    }
     this.time.textContent = time;
     this.bar.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
     if (this.msgUntil && now > this.msgUntil) {

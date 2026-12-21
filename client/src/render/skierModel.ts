@@ -13,6 +13,8 @@ export interface SkierPose {
   push: number;
   /** 0..1 progress of a fall (0 = riding) */
   crash: number;
+  /** 0..1 knees absorbing a landing (decays quickly) */
+  absorb?: number;
 }
 
 const _q = new THREE.Quaternion();
@@ -250,7 +252,8 @@ export class SkierModel {
     const air = pose.grounded ? 0 : 1;
 
     // ---- hips: lower and further back in a tuck; snowplough widens the stance
-    const hipY = 0.87 - tuck * 0.29 - plough * 0.04;
+    const absorb = pose.absorb ?? 0;
+    const hipY = 0.87 - tuck * 0.29 - plough * 0.04 - absorb * (0.22 - tuck * 0.1);
     const hipZ = 0.1 + tuck * 0.07;
     this.pelvis.position.set(0, hipY, hipZ);
     for (const [i, leg] of this.legs.entries()) {
@@ -272,7 +275,7 @@ export class SkierModel {
     }
 
     // ---- upper body: leans forward, flat back in a tuck; head keeps looking ahead
-    const pitch = 0.38 + tuck * 0.92;
+    const pitch = 0.38 + tuck * 0.92 + absorb * 0.25;
     this.chest.rotation.x = -pitch;
     this.head.rotation.x = pitch * 0.75;
 

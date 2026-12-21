@@ -6,14 +6,17 @@ Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Gam
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
 
-![Übungshang Seetal](docs/uebungshang.png)
+![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 0.4.0 (Meilensteine M0 bis M3)
+## Stand: Version 0.5.0 (Meilensteine M0 bis M4)
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
 Zwischenzeiten, Ergebnis mit Rangliste und lokale Bestzeit. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
 Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
+
+Drei Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*. Skispuren, Schneegischt,
+glitzernder Schnee, Bergketten am Horizont, eine Zielarena mit Publikum und Ton.
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -26,9 +29,15 @@ Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfel
 
 Spieler 2 auf der Tastatur: Pfeiltasten, `Enter` (abstossen/springen), `Shift rechts` (Kamera). Spieler 3 und 4 brauchen ein Gamepad.
 
-Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=uebungshang` (direkt ins Training), `?race=uebungshang` (direkt ins Rennen) und `?figur=1` (Figur aus der Nähe).
+Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`) und `?figur=1` (Figur aus der Nähe).
+
+![Zielarena der Abfahrt Felsenegg](docs/zielarena.png)
+
+![Skispuren im Schnee](docs/skispuren.png)
 
 ![Splitscreen mit 3 Spielern](docs/splitscreen.png)
+
+![Übungshang Seetal](docs/uebungshang.png)
 
 ![Hauptmenü](docs/menu.png)
 

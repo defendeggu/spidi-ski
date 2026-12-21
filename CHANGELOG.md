@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.0] – 2026-12-21 · M4 Grafik-Polish + Sound
+
+### Neu
+- **Zwei neue Pisten**:
+  - *Abfahrt Felsenegg*: knapp 2 km, 600 m Höhenunterschied, zwei Schanzen, Wellenbahn, 8 Tore, 3 Zwischenzeiten, Wald im Ziel.
+  - *Gletscherblick*: 1,4 km, steil und schnell (bis 130 km/h), eine Schanze, 4 Tore, Felsen im unteren Teil.
+- **Skispuren**: Zwei feine Rillen hinter jedem Fahrer, die mit dem Alter verblassen. Unterbrochen bei Sprüngen, Stürzen und Neustart.
+- **Schneegischt und Pulver**: Gischt beim Rutschen, Bremsen und im Tiefschnee, eine Pulverwolke beim Sturz und ein kleiner Schwall bei der Landung. Die Menge hängt von der Grafikstufe ab.
+- **Glitzernder Schnee**: Einzelne Körner funkeln je nach Blickwinkel (auf Mittel und Hoch).
+- **Berge am Horizont** in drei Ketten mit Schneegrenze und Dunst statt der bisherigen Kegel.
+- **Zielarena**: Zuschauer hinter den Netzen, Banner „SPIDI SKI“ und „ZIEL“. Das Publikum wippt und jubelt, wenn jemand ins Ziel kommt.
+- **Ton**: Publikum mit Kuhglocken in Zielnähe, Jubel beim Zieleinlauf.
+- **Figur**: Die Knie federn harte Landungen ab.
+- **Speed-Lines** ab 75 km/h und eine leichte Vignette pro Feld (Post-FX in CSS, auch im Splitscreen).
+- Debug-Overlay: Anzahl Schneepartikel und Spurpunkte.
+- Tests: Skispuren (Abstand, Unterbrechung, feste Länge).
+
+### Hinweise
+- Ein Bloom-Effekt war geplant. Er hat mit dem Himmel-Shader das ganze Bild verschleiert und wurde durch die Vignette ersetzt.
+- `npm run assets` (CC0-Modelle) ist noch nicht nötig: Alle Modelle und Texturen entstehen weiterhin prozedural im Code.
+
 ## [0.4.0] – 2026-12-21 · M3 Splitscreen + Lobby
 
 ### Neu

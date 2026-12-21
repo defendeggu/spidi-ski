@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCourse, buildTrack, lineOffset, placeDecor, rng, TERRAIN, TRACK_DS, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import { buildCourse, buildTrack, lineOffset, placeDecor, rng, TERRAIN, TRACK_DS, valueNoise2, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
+import { addGlitter } from './snowMaterial';
 import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } from './textures';
 
 /** Trees and rocks are grouped in square blocks of this size (m) for frustum culling. */
@@ -25,6 +26,10 @@ export class TrackView {
   private disposables: { dispose(): void }[] = [];
   private racingLine: THREE.Line | null = null;
   private trees: THREE.InstancedMesh[] = [];
+  /** spectators at the finish: base matrices and phase for the jumping */
+  private crowd: { meshes: THREE.InstancedMesh[]; base: THREE.Matrix4[]; phase: number[]; offsets: number[] } | null = null;
+  private crowdTime = 0;
+  private cheer = 0;
 
   constructor(
     readonly def: TrackDef,
@@ -66,6 +71,7 @@ export class TrackView {
     this.buildDecor(t);
     this.buildArches(t);
     this.buildGates(t, this.course);
+    if (def.decor.spectators !== 'keine') this.buildFinishArea(t, this.course);
     this.buildKickers(t);
     this.buildMountains(t);
   }
@@ -120,7 +126,7 @@ export class TrackView {
     g.setIndex(idx);
     g.computeVertexNormals();
     const tex = snowTexture();
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, vertexColors: true, roughness: 0.92, metalness: 0 });
+    const m = addGlitter(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, vertexColors: true, roughness: 0.92, metalness: 0 }));
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = graphics !== 'low';
     this.scene.add(mesh);
@@ -163,7 +169,7 @@ export class TrackView {
     g.setIndex(idx);
     g.computeVertexNormals();
     const tex = grooveTexture();
-    const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const m = addGlitter(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0.6);
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = graphics !== 'low';
     this.scene.add(mesh);
@@ -390,6 +396,94 @@ export class TrackView {
     this.own(poleGeo, poleMat, flagGeo, red, blue, redMat, blueMat);
   }
 
+  // ---------------------------------------------------------------- finish area
+
+  /**
+   * Spectators behind the nets on both sides of the finish line (concept 4.1), in rows, in colourful
+   * jackets with caps; banners on the nets. They jump and cheer when somebody comes in (see animate).
+   */
+  private buildFinishArea(t: Track, course: Course) {
+    const r = rng(this.def.seed + 4242);
+    const jackets = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a, 0xff7a1a, 0x8b3fd9, 0xf4f6fa, 0x1b1f2a, 0xe83f8c];
+    const skins = [0xf1c7a5, 0xe0ac86, 0xc68a62, 0x8d5a3b];
+    const place: { x: number; y: number; z: number; yaw: number; jacket: number; skin: number; cap: number }[] = [];
+    const rows = graphics === 'low' ? 2 : 3;
+    for (let s = course.finishS - 40; s <= course.finishS + 22; s += 1.1)
+      for (const side of [-1, 1])
+        for (let row = 0; row < rows; row++) {
+          if (r() < 0.22) continue;
+          const d = side * (t.netOffset(s) + 1.6 + row * 1.2 + r() * 0.4);
+          const p = t.pointAt(s + (r() - 0.5) * 0.6, d);
+          const y = t.heightAt(p.x, p.z).y;
+          // look towards the piste
+          const tg = t.tangent(s);
+          const yaw = Math.atan2(-tg.x, -tg.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) + (r() - 0.5) * 0.6;
+          place.push({ x: p.x, y, z: p.z, yaw, jacket: jackets[Math.floor(r() * jackets.length)], skin: skins[Math.floor(r() * skins.length)], cap: jackets[Math.floor(r() * jackets.length)] });
+        }
+    const body = new THREE.CylinderGeometry(0.2, 0.25, 1.15, 7).translate(0, 0.58 + 0.45, 0);
+    const legs = new THREE.CylinderGeometry(0.16, 0.14, 0.5, 6).translate(0, 0.25, 0);
+    const torso = mergeGeometries([body, legs])!;
+    body.dispose();
+    legs.dispose();
+    const head = new THREE.SphereGeometry(0.14, 10, 8).translate(0, 1.78, 0);
+    const cap = new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.8, 0);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const meshes = [torso, head, cap].map((g) => new THREE.InstancedMesh(g, mat, place.length));
+    const base: THREE.Matrix4[] = [];
+    const c = new THREE.Color();
+    place.forEach((p, i) => {
+      const m = new THREE.Matrix4().makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
+      base.push(m);
+      meshes.forEach((mesh, k) => {
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, c.set(k === 0 ? p.jacket : k === 1 ? p.skin : p.cap));
+      });
+    });
+    for (const mesh of meshes) {
+      mesh.computeBoundingSphere();
+      mesh.castShadow = graphics === 'high';
+      this.scene.add(mesh);
+    }
+    this.crowd = { meshes, base, phase: place.map(() => r() * Math.PI * 2), offsets: place.map(() => 0) };
+    this.own(torso, head, cap, mat);
+
+    // banners on the nets along the finish area (no brands: the game's own name and the finish)
+    const tex = bannerTexture('SPIDI SKI', '#1f4fb8');
+    const tex2 = bannerTexture('ZIEL', '#d81f2a');
+    const bm = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+    const bm2 = new THREE.MeshLambertMaterial({ map: tex2, side: THREE.DoubleSide });
+    const bg = new THREE.PlaneGeometry(5.3, 1).translate(0, 0.6, 0);
+    let k = 0;
+    for (let s = course.finishS - 36; s <= course.finishS + 20; s += 6, k++)
+      for (const side of [-1, 1]) {
+        const p = t.pointAt(s, side * (t.netOffset(s) - 0.15));
+        const tg = t.tangent(s);
+        const banner = new THREE.Mesh(bg, k % 3 === 1 ? bm2 : bm);
+        banner.position.set(p.x, p.y, p.z);
+        // the printed front faces the piste on both sides
+        banner.rotation.y = Math.atan2(-tg.x, -tg.z) + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
+        this.scene.add(banner);
+      }
+    this.own(tex, tex2, bm, bm2, bg);
+  }
+
+  /** Once per frame: the spectators bob, and jump while `cheer` (0..1) is up after an arrival. */
+  animate(dt: number, cheer = 0) {
+    this.crowdTime += dt;
+    this.cheer = Math.max(cheer, this.cheer - dt * 0.4);
+    const c = this.crowd;
+    if (!c) return;
+    const m = new THREE.Matrix4();
+    c.base.forEach((b, i) => {
+      const w = Math.sin(this.crowdTime * (2 + this.cheer * 6) + c.phase[i]);
+      const hop = (0.03 + this.cheer * 0.25) * Math.max(0, w);
+      m.copy(b);
+      m.elements[13] += hop;
+      for (const mesh of c.meshes) mesh.setMatrixAt(i, m);
+    });
+    for (const mesh of c.meshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+
   // ---------------------------------------------------------------- kickers
 
   /** Blue dye lines across the piste at the start of the ramp and at the lip (like on real race pistes). */
@@ -427,41 +521,73 @@ export class TrackView {
 
   // ---------------------------------------------------------------- mountains on the horizon
 
+  /**
+   * Bergpanorama (concept 9): three rings of ridgelines around the piste, the nearest darker with snow on
+   * the peaks, the farther ones lighter and bluer (haze). Ridged noise gives sharp summits.
+   */
   private buildMountains(t: Track) {
     const b = t.bounds();
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-    const r = rng(this.def.seed + 99);
+    const seed = this.def.seed + 99;
+    const seg = graphics === 'low' ? 120 : 220;
+    const layers = [
+      { dist: 2600, base: 260, amp: 820, rock: 0x7f93ad, snow: 0xf4f8fd, haze: 0.15, freq: 5 },
+      { dist: 3600, base: 380, amp: 1050, rock: 0x98aac2, snow: 0xeef4fb, haze: 0.45, freq: 4 },
+      { dist: 4800, base: 500, amp: 1250, rock: 0xb4c4d8, snow: 0xeaf1fa, haze: 0.7, freq: 3 },
+    ];
+    const sky = new THREE.Color(0xd6e6f5);
     const geos: THREE.BufferGeometry[] = [];
-    const count = graphics === 'low' ? 14 : 24;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + r() * 0.2;
-      const dist = 3400 + r() * 1300;
-      const h = 450 + r() * 700;
-      const g = new THREE.ConeGeometry(h * (0.9 + r() * 0.5), h, 7 + Math.floor(r() * 3), 3);
-      const pos = g.getAttribute('position');
-      const col = new Float32Array(pos.count * 3);
-      // hazy blue rock, snow on the upper part (distant mountains fade into the sky)
-      const rock = new THREE.Color(0x9fb2cc), snow = new THREE.Color(0xeef4fb), c = new THREE.Color();
-      for (let k = 0; k < pos.count; k++) {
-        // a bit of jitter for rugged silhouettes
-        const y = pos.getY(k);
-        if (y > -h / 2 + 1 && y < h / 2 - 1) {
-          pos.setX(k, pos.getX(k) * (0.85 + r() * 0.3));
-          pos.setZ(k, pos.getZ(k) * (0.85 + r() * 0.3));
+    const floor = b.y0 - 400;
+    layers.forEach((L, li) => {
+      const pos: number[] = [];
+      const col: number[] = [];
+      const idx: number[] = [];
+      const rock = new THREE.Color(L.rock).lerp(sky, L.haze);
+      const snow = new THREE.Color(L.snow).lerp(sky, L.haze * 0.6);
+      const ridge = (u: number) => {
+        // ridged multi-octave noise around the ring (u = 0..1, seamless via a circle in noise space)
+        let h = 0, a = 1, f = L.freq;
+        for (let o = 0; o < 4; o++) {
+          const ang = u * Math.PI * 2;
+          // valueNoise2 works in metres (cells of 70 m): scale the unit circle up
+          const n = valueNoise2(seed + li * 31 + o, Math.cos(ang) * f * 70, Math.sin(ang) * f * 70);
+          h += (1 - Math.abs(n)) ** 2 * a;
+          a *= 0.5;
+          f *= 2.1;
         }
-        c.copy(rock).lerp(snow, y > h * 0.12 - r() * h * 0.1 ? 1 : 0.1);
-        col.set([c.r, c.g, c.b], k * 3);
+        return h / 1.9;
+      };
+      // three vertices per column: foot (hazy), snow line, crest; snow above the snow line
+      const foot = rock.clone().lerp(sky, 0.35);
+      const snowLine = b.y0 + L.base + L.amp * 0.42;
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg;
+        const ang = u * Math.PI * 2;
+        const x = cx + Math.sin(ang) * L.dist, z = cz + Math.cos(ang) * L.dist;
+        const top = b.y0 + L.base + ridge(u) * L.amp;
+        const mid = Math.min(top, snowLine);
+        // how far the crest reaches above the snow line decides how white it is
+        const white = Math.min(1, Math.max(0, (top - snowLine) / (L.amp * 0.18)));
+        const crest = rock.clone().lerp(snow, white);
+        pos.push(x, floor, z, x, mid, z, x, top, z);
+        col.push(foot.r, foot.g, foot.b, rock.r, rock.g, rock.b, crest.r, crest.g, crest.b);
+        if (i < seg) {
+          const k = i * 3;
+          idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5);
+        }
       }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      g.translate(cx + Math.sin(a) * dist, b.y0 - 250 + h / 2, cz + Math.cos(a) * dist);
-      geos.push(g.toNonIndexed());
-      g.dispose();
-    }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx);
+      geos.push(g);
+    });
     const merged = mergeGeometries(geos)!;
     geos.forEach((g) => g.dispose());
-    merged.computeVertexNormals();
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
+    // unlit: the panorama is a backdrop, its shading comes from the colours
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(merged, m);
+    mesh.renderOrder = -1;
     this.scene.add(mesh);
     this.own(merged, m);
   }
