@@ -1,0 +1,97 @@
+import { DEFAULT_TUNING, speedOf, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
+import type { Game } from '../game';
+import { html, setHtml } from './html';
+
+/**
+ * Debug overlay (`?debug=1`, concept 10): FPS, state of skier 1, tuning sliders that change the running
+ * simulation live, racing line, jumps along the piste. Every new mechanic gets an entry here.
+ */
+export class DebugOverlay {
+  private root: HTMLDivElement;
+  private stats!: HTMLElement;
+  private frames = 0;
+  private elapsed = 0;
+  private fps = 0;
+  private line = false;
+
+  constructor(
+    parent: HTMLElement,
+    private game: Game,
+  ) {
+    this.root = document.createElement('div');
+    this.root.className = 'debug';
+    parent.appendChild(this.root);
+    this.renderPanel();
+  }
+
+  private renderPanel() {
+    const t = this.game.sim.tuning;
+    setHtml(this.root, html`
+      <div class="debug-head">Debug</div>
+      <pre class="debug-stats" data-d="stats"></pre>
+      <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (Mittellinie)</label>
+      <div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button></div>
+      <details open>
+        <summary>Fahrgefühl (tuning.ts)</summary>
+        ${TUNING_SLIDERS.map((s) => html`
+          <label class="debug-slider"><span>${s.label}</span>
+            <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${t[s.key]}" data-k="${s.key}" />
+            <b data-v="${s.key}">${t[s.key]}</b></label>`)}
+        <button data-d="reset">Standardwerte</button>
+        <button data-d="copy">Als JSON kopieren</button>
+      </details>`);
+    this.stats = this.root.querySelector<HTMLElement>('[data-d="stats"]')!;
+    const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
+    const len = this.game.sim.track.length;
+    on('start', () => this.game.teleport(6));
+    on('mid', () => this.game.teleport(len / 2));
+    on('end', () => this.game.teleport(len - 120));
+    this.root.querySelector<HTMLInputElement>('[data-d="line"]')!.addEventListener('change', (e) => {
+      this.line = (e.target as HTMLInputElement).checked;
+      this.game.view.showRacingLine(this.line);
+    });
+    this.root.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const key = el.dataset.k as keyof Tuning;
+        this.game.sim.tuning[key] = Number(el.value);
+        this.root.querySelector(`[data-v="${key}"]`)!.textContent = el.value;
+      });
+    });
+    on('reset', () => {
+      Object.assign(this.game.sim.tuning, DEFAULT_TUNING);
+      this.renderPanel();
+    });
+    on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
+    // keys typed on the panel must not steer
+    this.root.addEventListener('keydown', (e) => e.stopPropagation());
+  }
+
+  frame(dt: number) {
+    this.frames++;
+    this.elapsed += dt;
+    if (this.elapsed < 0.25) return;
+    this.fps = Math.round(this.frames / this.elapsed);
+    this.frames = 0;
+    this.elapsed = 0;
+    const sim = this.game.sim;
+    const sk = sim.skiers[0];
+    const n = sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
+    const f = (v: number, d = 2) => v.toFixed(d).padStart(7);
+    this.stats.textContent = [
+      `FPS     ${this.fps}   Tick ${sim.tick}`,
+      `Zustand ${sk.grounded ? 'Boden' : `Luft (${sk.airTicks})`}${sk.onPiste ? '' : '  Tiefschnee'}`,
+      `Tempo   ${(speedOf(sk) * 3.6).toFixed(1)} km/h`,
+      `Hang    ${((Math.acos(n.y) * 180) / Math.PI).toFixed(1)}°`,
+      `Piste   s ${f(sk.s, 1)} / ${sim.track.length.toFixed(0)} m  d ${f(sk.d, 1)}`,
+      `Hocke ${f(sk.tuck)}  Bremse ${f(sk.brake)}`,
+      `Rutsch ${f(sk.slip)}  Neigung ${f(sk.lean)}`,
+      `Landung ${sk.lastImpact.toFixed(1)} m/s`,
+      `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
+    ].join('\n');
+  }
+
+  dispose() {
+    this.game.view.showRacingLine(false);
+    this.root.remove();
+  }
+}

@@ -6,9 +6,26 @@ Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Gam
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
 
-## Stand: Version 0.1.0 (Meilenstein M0)
+![Übungshang Seetal](docs/uebungshang.png)
 
-Gerüst: Menü, Grafikstufen, Gamepad-Erkennung, Server mit Health-Check, Docker und CI.
+## Stand: Version 0.2.0 (Meilensteine M0 und M1)
+
+**Training auf dem Übungshang „Seetal“**: freie Fahrt mit Carven, Rutschen, Hocke, Pflug, Abstossen, kleinen
+Sprüngen über Wellen, Tiefschnee und Sicherheitsnetzen; Verfolger- und Helmkamera; Tastatur und Gamepad.
+Countdown, Tore, Zeiten und Ergebnis folgen mit M2, Splitscreen mit M3.
+
+| Aktion | Tastatur | PlayStation | Xbox |
+| --- | --- | --- | --- |
+| Lenken | `A` / `D` | linker Stick | linker Stick |
+| Hocke | `W` | R2 (analog) | RT (analog) |
+| Bremsen | `S` | L2 | LT |
+| Abstossen | Leertaste | ✕ | A |
+| Kamera | `C` | △ | Y |
+| Pause | `Esc` | Start | Start |
+
+Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand) und `?track=uebungshang` (direkt auf die Piste).
+
+![Hauptmenü](docs/menu.png)
 
 ## Starten
 

@@ -1,65 +1,82 @@
 import * as THREE from 'three';
+import { angleDiff, botInput, DT, Sim, TRACKS, type SkierState } from '@spidi-ski/shared';
+import { ChaseCamera } from '../camera/chaseCamera';
 import { renderViewports } from '../renderer';
+import { SkierModel } from '../render/skierModel';
+import { TrackView } from '../render/trackView';
 
 /**
- * The scene behind the menus: a snowy slope with a few pines, the camera slowly circling.
- * From M1 on the practice slope itself is shown here.
+ * The scene behind the menus: a bot skis down the practice slope, the camera circles it slowly.
+ * When it reaches the bottom it starts again at the top.
  */
 export class Backdrop {
-  private camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
-  private scene: THREE.Scene | null = null;
+  private camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
+  private view: TrackView | null = null;
+  private sim: Sim | null = null;
+  private model: SkierModel | null = null;
+  private cam: ChaseCamera | null = null;
+  private prev = { x: 0, y: 0, z: 0, h: 0 };
   private raf = 0;
   private last = 0;
+  private acc = 0;
   private time = 0;
 
   show() {
-    if (!this.scene) this.scene = buildScene();
+    if (!this.view) {
+      const def = TRACKS[0];
+      this.view = new TrackView(def);
+      this.sim = new Sim(def);
+      this.model = new SkierModel();
+      this.view.scene.add(this.model.group);
+      const sk = this.sim.skiers[0];
+      this.cam = new ChaseCamera({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });
+    }
     if (this.raf) return;
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
-      this.time += dt;
-      const a = this.time * 0.05;
-      this.camera.position.set(Math.sin(a) * 60, 22, Math.cos(a) * 60);
-      this.camera.lookAt(0, 4, 0);
-      renderViewports(this.scene!, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
+      this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  private frame(dt: number) {
+    const sim = this.sim!, view = this.view!;
+    this.time += dt;
+    this.acc += dt;
+    let sk: SkierState = sim.skiers[0];
+    while (this.acc >= DT) {
+      this.acc -= DT;
+      this.prev = { x: sk.pos.x, y: sk.pos.y, z: sk.pos.z, h: sk.heading };
+      sim.step([botInput(sim, 0)]);
+      if (sk.s > sim.track.length - 40) {
+        sim.place(0, 6);
+        sk = sim.skiers[0];
+        this.prev = { x: sk.pos.x, y: sk.pos.y, z: sk.pos.z, h: sk.heading };
+        this.cam!.snap({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });
+      }
+    }
+    const a = this.acc / DT;
+    const pos = { x: this.prev.x + (sk.pos.x - this.prev.x) * a, y: this.prev.y + (sk.pos.y - this.prev.y) * a, z: this.prev.z + (sk.pos.z - this.prev.z) * a };
+    const heading = this.prev.h + angleDiff(this.prev.h, sk.heading) * a;
+    this.model!.update(pos, heading, sim.track.normalAt(pos.x, pos.z, sk.hint), { tuck: sk.tuck, brake: sk.brake, lean: sk.lean, slip: sk.slip, grounded: sk.grounded, push: 0 });
+    // the camera circles the skier slowly, a bit from the side and above
+    const c = this.cam!;
+    c.update(dt, { pos, vel: sk.vel, heading, tuck: sk.tuck }, null);
+    const orbit = c.yaw + 0.9 + Math.sin(this.time * 0.12) * 0.7;
+    const r = 9;
+    const cx = c.focus.x - Math.sin(orbit) * -r, cz = c.focus.z - Math.cos(orbit) * -r;
+    const cy = Math.max(c.focus.y + 3.5, sim.track.heightAt(cx, cz, sk.hint).y + 1.5);
+    this.camera.position.set(cx, cy, cz);
+    this.camera.lookAt(c.focus.x, c.focus.y + 1, c.focus.z);
+    view.update(pos);
+    renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }
 
   hide() {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
   }
-}
-
-function buildScene() {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9cc6ea);
-  scene.fog = new THREE.Fog(0xcfe3f5, 80, 400);
-  scene.add(new THREE.HemisphereLight(0xdff0ff, 0x8aa0c0, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(40, 80, 30);
-  scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 48), new THREE.MeshLambertMaterial({ color: 0xf4f8ff }));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  const leaves = new THREE.MeshLambertMaterial({ color: 0x2f5d3a });
-  const trunk = new THREE.MeshLambertMaterial({ color: 0x5a3b22 });
-  for (let i = 0; i < 40; i++) {
-    const a = i * 2.399, r = 25 + (i % 7) * 9;
-    const s = 0.8 + ((i * 37) % 10) / 15;
-    const t = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.ConeGeometry(2.2, 7, 7), leaves);
-    top.position.y = 5;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), trunk);
-    stem.position.y = 1;
-    t.add(top, stem);
-    t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    t.scale.setScalar(s);
-    scene.add(t);
-  }
-  return scene;
 }

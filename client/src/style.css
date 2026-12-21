@@ -132,3 +132,44 @@ kbd { background: #eef4ff; color: #111; border-radius: 3px; padding: 1px 6px; fo
 .version { position: absolute; right: 14px; bottom: 10px; color: rgba(255, 255, 255, 0.85); font-size: 12px; text-shadow: 0 1px 2px #0a2040; }
 .credits { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 .credits-head { line-height: 1.7; }
+
+/* ------------------------------------------------------------ piste choice */
+small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1px 6px; border-radius: 3px; margin-left: 8px; font-style: normal; vertical-align: 3px; }
+.tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.track-pick { text-align: left; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 96px; background: linear-gradient(135deg, #2c6aa8, #173c6e); border-left: 6px solid var(--accent); }
+.track-pick b { font-family: var(--race); font-style: italic; font-size: 19px; text-transform: uppercase; }
+.track-pick span { font-size: 13px; color: #e4eeff; }
+.track-pick small { font-size: 12px; color: var(--ice); }
+
+/* ------------------------------------------------------------ HUD (one per viewport) */
+.hud { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; font-family: var(--race); font-style: italic; text-shadow: 2px 2px 0 rgba(0, 20, 50, 0.75); }
+.hud-tl { position: absolute; left: 18px; top: 12px; }
+.hud-track { font-size: 18px; color: var(--ice); }
+.hud-time { font-size: 34px; color: #fff; }
+.hud-progress { position: absolute; left: 18px; right: 18px; top: 6px; height: 5px; background: rgba(0, 20, 50, 0.35); border-radius: 3px; }
+.hud-progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--ice), #fff); border-radius: 3px; }
+.hud-br { position: absolute; right: 22px; bottom: 30px; font-size: 64px; line-height: 1; color: #fff; }
+.hud-br small { font-size: 18px; margin-left: 6px; color: var(--ice); }
+.hud-msg { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 30px; color: #fff; opacity: 0; transition: opacity 0.3s; }
+.hud-msg.show { opacity: 1; }
+.hud-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-family: Verdana, sans-serif; font-style: normal; font-size: 12px; opacity: 0.8; }
+.hud.compact .hud-time { font-size: 24px; }
+.hud.compact .hud-br { font-size: 42px; bottom: 14px; }
+.hud.compact .hud-hint { display: none; }
+.hud.compact .hud-msg { font-size: 22px; }
+
+/* ------------------------------------------------------------ debug overlay (?debug=1) */
+.debug {
+  position: absolute; right: 10px; top: 16px; width: 310px; max-height: calc(100% - 26px); overflow: auto; z-index: 3;
+  background: rgba(6, 16, 38, 0.84); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  font: 12px Verdana, sans-serif; pointer-events: auto; color: #fff;
+}
+.debug-head { font-weight: bold; color: var(--gold); margin-bottom: 4px; }
+.debug-stats { margin: 0 0 6px; font: 11px/1.35 monospace; white-space: pre; }
+.debug-check { display: block; margin: 4px 0; }
+.debug summary { cursor: pointer; margin: 4px 0; }
+.debug-slider { display: grid; grid-template-columns: 120px 1fr 44px; align-items: center; gap: 6px; margin: 2px 0; }
+.debug-slider b { text-align: right; font-weight: normal; }
+.debug-slider input { width: 100%; }
+.debug button { padding: 3px 8px; font-size: 12px; margin: 6px 4px 0 0; }
+.hud:has(~ .debug) .hud-br { right: 340px; }

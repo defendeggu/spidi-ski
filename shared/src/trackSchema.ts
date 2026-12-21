@@ -1,0 +1,74 @@
+/**
+ * Piste format (concept chapter 8). A piste is a 3D spline (centre line) with width, banking and
+ * features; the surrounding terrain, nets and decoration are derived from it. One file per piste in
+ * shared/src/tracks/. `at` values are fractions 0..1 along the piste (horizontal arc length).
+ */
+
+export type Discipline = 'abfahrt' | 'riesenslalom' | 'superg';
+
+export type Vec3Tuple = [number, number, number];
+
+export interface WidthKey {
+  at: number;
+  /** total width of the groomed piste in metres */
+  w: number;
+}
+
+export interface BankKey {
+  at: number;
+  /** banking towards the inside of the curve in degrees (the outer edge is raised) */
+  deg: number;
+}
+
+export type TrackFeature =
+  /** jump ramp (kicker) at `at`: height and length in metres (milestone M2) */
+  | { type: 'jump'; at: number; height: number; length: number }
+  /** rolling waves between `from` and `to`: amplitude in metres, wave length in metres */
+  | { type: 'waves'; from: number; to: number; amp: number; length?: number };
+
+export interface GateDef {
+  at: number;
+  /** lateral offset from the centre line in metres (right positive) */
+  offset: number;
+}
+
+export interface TrackDecor {
+  /** density of the forest beside the piste 0..1 */
+  forest: number;
+  /** density of rocks 0..1 */
+  rocks: number;
+  spectators?: 'ziel' | 'keine';
+  time: 'tag' | 'nacht';
+}
+
+export interface TrackDef {
+  id: string;
+  name: string;
+  /** short description for the piste choice */
+  description?: string;
+  /** seed of all random decoration (trees, rocks, terrain noise) */
+  seed: number;
+  disciplines: Discipline[];
+  /** control points [x, y, z], y = height; the piste runs from the first to the last point */
+  spline: Vec3Tuple[];
+  width: WidthKey[];
+  bank?: BankKey[];
+  features?: TrackFeature[];
+  /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */
+  gates?: Partial<Record<Discipline, GateDef[] | 'auto'>>;
+  /** split times at these fractions (milestone M2) */
+  splits?: number[];
+  decor: TrackDecor;
+}
+
+/** Limits checked by the validation (and used by the terrain builder). */
+export const TRACK_LIMITS = {
+  minWidth: 8,
+  maxWidth: 90,
+  /** the centre line may rise at most this much over the window below (flat traverses are allowed) */
+  maxRise: 1.5,
+  riseWindow: 30,
+  /** the inner edge must not fold over: curve radius ≥ half width × this */
+  radiusFactor: 1.6,
+  minLength: 150,
+} as const;

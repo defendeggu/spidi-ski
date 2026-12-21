@@ -1,3 +1,4 @@
+import { buildTrack, TRACKS } from '@spidi-ski/shared';
 import { padKindAt } from '../input/input';
 import type { App } from './app';
 import { html } from './html';
@@ -16,14 +17,15 @@ export function showMain(app: App) {
     <div class="menu main">
       <h1 class="logo">SPIDI<span>SKI</span></h1>
       <div class="tagline">Abfahrt, Carving, Sprünge – bis zu 4 auf der Couch</div>
-      <button class="big" data-a="race" disabled title="folgt in Meilenstein M1">Training</button>
+      <button class="big" data-a="training" autofocus>Training</button>
+      <button class="big" disabled title="folgt in Meilenstein M2">Rennen <small class="soon">bald</small></button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
       ${graphicsToggle(app)}
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, {});
+  bindMain(app, { training: () => app.showTracks() });
 }
 
 export function graphicsToggle(app: App) {
@@ -46,6 +48,39 @@ export function bindMain(app: App, more: Record<string, (el: HTMLElement) => voi
       // antialiasing can only be set when the renderer is created
       location.reload();
     },
+  });
+}
+
+/** Piste choice (concept 4.2). With `autostart` (from `?track=`) the piste starts at once. */
+export function showTracks(app: App, autostart?: string) {
+  const pick = TRACKS.find((t) => t.id === autostart);
+  if (pick) {
+    app.startTraining(pick);
+    return;
+  }
+  app.backdrop.show();
+  app.setScreen('tracks', html`
+    <div class="menu panel wide">
+      <h2>Training · Piste wählen</h2>
+      <p class="hint">Freie Fahrt ohne Zeitwertung. Tore, Countdown und Rangliste folgen mit dem Rennmodus.</p>
+      <div class="tracks">
+        ${TRACKS.map((t, i) => {
+          const tr = buildTrack(t);
+          const drop = tr.cy[0] - tr.cy[tr.n - 1];
+          return html`<button class="track-pick" data-a="play" data-id="${t.id}" ${i === 0 ? html`autofocus` : ''}>
+            <b>${t.name}</b><span>${t.description ?? ''}</span>
+            <small>${Math.round(tr.length)} m · ${Math.round(drop)} m Höhendifferenz</small>
+          </button>`;
+        })}
+      </div>
+      <div class="row"><button data-a="back">Zurück</button></div>
+    </div>`);
+  app.bind({
+    play: (el) => {
+      const t = TRACKS.find((x) => x.id === el.dataset.id);
+      if (t) app.startTraining(t);
+    },
+    back: () => app.showMain(),
   });
 }
 
@@ -98,6 +133,7 @@ export function showCredits(app: App) {
       </p>
       <ul class="credits">
         <li>3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
+        <li>Himmel: Sky-Shader aus den Three.js-Beispielen (Preetham-Modell, MIT).</li>
         <li>Piste, Gelände, Bäume und Fahrer: prozedural erzeugt. Später nur CC0-Assets (Kenney, Quaternius, ambientCG).</li>
       </ul>
       <p class="hint">Sounds werden live im Browser synthetisiert. Fantasie-Pisten – keine echten Rennen, Marken oder Personen.</p>
