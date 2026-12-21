@@ -1,0 +1,438 @@
+# Spidi Ski ⛷️ – Konzept
+
+> Ein Ski-Abfahrtsrennen im Browser, im gleichen Stil und mit der gleichen Technik wie [Spidi Race](https://github.com/defendeggu/spidi-race) und [Spidi Run](https://github.com/defendeggu/spidi-run): Three.js, TypeScript, Vite, Node/ws, Docker, Splitscreen für 1, 2 oder 4 Spieler, Netzwerk-Modus, permanente Rangliste.
+> Steuerung per Tastatur, Gamepad (PlayStation & Xbox) und Touchscreen.
+>
+> Dieses Dokument ist die Vorlage für die Umsetzung mit **Claude Code**. Es beschreibt das Was und das Warum, setzt Leitplanken für die Technik und teilt die Arbeit in Meilensteine mit Abnahmekriterien.
+
+---
+
+## Inhalt
+
+1. [1. Vision und Leitlinien](#1-vision-und-leitlinien)
+2. [2. Übernahme aus Spidi Race / Spidi Run](#2-übernahme-aus-spidi-race--spidi-run)
+3. [3. Gameplay](#3-gameplay)
+4. [4. Pisten](#4-pisten)
+5. [5. Steuerung](#5-steuerung)
+6. [6. Spielmodi, Netzwerk und Rangliste](#6-spielmodi-netzwerk-und-rangliste)
+7. [7. Technik und Architektur](#7-technik-und-architektur)
+8. [8. Pisten-Format](#8-pisten-format)
+9. [9. Grafik und Assets](#9-grafik-und-assets)
+10. [10. Tests und Qualität](#10-tests-und-qualität)
+11. [11. Docker und Betrieb](#11-docker-und-betrieb)
+12. [12. Meilensteine](#12-meilensteine)
+13. [13. CLAUDE.md für das neue Repo](#13-claudemd-für-das-neue-repo)
+14. [14. Offene Entscheidungen](#14-offene-entscheidungen)
+
+---
+
+## 1. Vision und Leitlinien
+
+- **Sofort Spass**: Nach 10 Sekunden auf der Piste. Lenken und Hocke reichen zum Mitfahren, Carving und Sprünge machen schnell.
+- **Couch-Rennen**: Bis zu 4 Spieler an einem Bildschirm (Splitscreen), zusätzlich mehrere Geräte im LAN/Internet gegeneinander.
+- **Familientauglich**: Kein Gewalt-Element, Stürze sind lustig statt frustrierend (Schneewolke, kurzer Neustart). Hilfsmodus für Kinder (Auto-Lenkhilfe zur Ideallinie, kein Sturz).
+- **Moderne Grafik, flüssig**: 60 FPS auf dem Laptop mit 4 Spielern (Grafik Mittel), 30 FPS auf dem Handy.
+- **Arcade statt Simulation**: Glaubwürdige Ski-Physik, aber auf Fahrgefühl getunt, nicht auf Realismus.
+
+---
+
+## 2. Übernahme aus Spidi Race / Spidi Run
+
+Spidi Ski wird ein **eigenes Repo** (`defendeggu/spidi-ski`) mit derselben Struktur. Bewährte Module werden **kopiert und angepasst**, nicht als Abhängigkeit eingebunden.
+
+| Aus Spidi Race / Run | Übernahme | Anpassung |
+| --- | --- | --- |
+| Monorepo `shared/ client/ server/`, `tsconfig.base.json`, `.nvmrc`, npm-Skripte | 1:1 | Namen |
+| Gamepad-Erkennung inkl. PS3/DsHidMini, Logitech, Firefox-Rohbelegung | 1:1 | Aktionen Lenken, Hocke, Abstossen, Sprung/Trick |
+| Touch-Steuerung, Vollbild, Grafikstufen, `prefs` | 1:1 | Neigungssteuerung zusätzlich |
+| `html.ts`, Menüs, Widgets, Splitscreen per Scissor-Viewports | 1:1 | 4er-Layout, Lobby-Beitritt pro Gerät |
+| Server: `app.ts` (HTTP, Statik, CSP, Health), WebSocket mit Origin-Prüfung, Lobby/Host-Logik | übernehmen | Raumlogik für Ski-Rennen |
+| Rangliste `leaderboard.ts`, Rate-Limit pro IP, Replay-Prüfung | übernehmen | Zeiten pro Piste und Disziplin |
+| Ghost/Replay (`replay.ts`) | übernehmen | Ghost-Fahrer im Einzelspieler |
+| `scripts/fetch-assets.mjs`, `CREDITS.md`, Fallback auf prozedurale Grafik | übernehmen | Winter-Assets |
+| WebAudio-Synth-Sounds, Docker (zweistufig, read-only, User `node`, 512 MB), CI | 1:1 | Port 8092 |
+
+---
+
+## 3. Gameplay
+
+### 3.1 Disziplinen
+
+| Disziplin | Beschreibung | Meilenstein |
+| --- | --- | --- |
+| **Abfahrt** | Lange, schnelle Piste mit Kurven, Wellen, Sprüngen. Wenige, breite Richtungstore. | M1–M3 |
+| **Riesenslalom** | Tore rot/blau im Wechsel. Verpasstes Tor = +3 s (Arcade) oder Disqualifikation (Profi). | M5 |
+| **Super-G** | Mischung, schnelle Tore, grössere Abstände. | M5 |
+| **Funpark** (später) | Schanzen, Rails, Tricks für Punkte statt Zeit. | Ausbau |
+
+### 3.2 Fahrphysik (Arcade)
+
+Eigene Physik, **kein Physik-Engine-Zwang**: Der Fahrer ist ein Punkt mit Ausrichtung auf einem Höhenfeld.
+
+- **Hangabtrieb**: Schwerkraftanteil entlang der Hangneigung.
+- **Kantengriff (Carving)**: Ski-Richtung und Bewegungsrichtung werden über einen Griffwert angeglichen. Starkes Lenken bei hohem Tempo → Rutschen (Driften) mit Tempoverlust und Schneespray.
+- **Hocke**: weniger Luftwiderstand, schneller, aber träger in Kurven.
+- **Bremsen/Schwingen**: Pflug/Querstellen, starker Tempoverlust.
+- **Abstossen**: Am Start und auf flachen Stücken mit Stockeinsatz-Taste beschleunigen.
+- **Sprünge**: Abheben, wenn die Gelände-Krümmung den Fahrer „abwirft“. Sprungtaste kurz vor Kante = höher (Pre-Jump). Landung schräg → Tempoverlust oder Sturz.
+- **Sturz**: Bei zu harter/schräger Landung oder Kollision mit Baum/Netz. Ragdoll-artige Rolle (einfach, gescriptet), nach 1,5 s Neustart auf der Piste, Zeit läuft weiter.
+- **Windschatten**: Hinter einem Gegner leicht schneller (fördert enge Rennen).
+
+### 3.3 Spielgefühl – Startwerte
+
+Alle Werte in `shared/src/skier/tuning.ts`, im Debug-Overlay (`?debug=1`) live verstellbar.
+
+| Wert | Startwert |
+| --- | --- |
+| Höchsttempo Hocke | ca. 120 km/h (Anzeige), intern skaliert |
+| Höchsttempo aufrecht | ca. 85 km/h |
+| Kantengriff | 0,85 (0 = Eis, 1 = Schiene) |
+| Lenkrate | 2,2 rad/s, sinkt mit Tempo |
+| Sturzgrenze Landewinkel | 35° |
+| Pre-Jump-Fenster | 150 ms |
+| Hilfsmodus Lenkhilfe | 40 % zur Ideallinie |
+
+### 3.4 Hindernisse und Elemente
+
+- Richtungs- und Slalomtore (Kollisionsfähnchen, umknickbar)
+- Sicherheitsnetze am Rand (federn zurück, kosten Tempo)
+- Bäume, Felsen, Schneekanonen, Pistenfahrzeuge (Sturz bei Kontakt)
+- Schanzen, Wellen, Steilhänge, Ziehwege
+- Optional: Booster-Felder (nur Arcade-Modus), Abkürzungen durch den Wald
+
+---
+
+## 4. Pisten
+
+### 4.1 Aufbau
+
+Eine Piste ist ein **3D-Spline (Mittellinie)** mit Breite, Querneigung und Elementen. Daraus entstehen:
+
+1. **Pistenoberfläche** als Mesh entlang des Splines (präpariert, Rillen-Textur)
+2. **Umgebungsgelände** als Höhenfeld (Tiefschnee, Hügel, Wald), sanft an die Piste angeblendet
+3. **Deko** per Instancing: Bäume, Felsen, Netze, Zuschauer, Lift-Masten, Zielraum
+
+### 4.2 Pistenliste (Start)
+
+| Piste | Charakter |
+| --- | --- |
+| Übungshang „Seetal“ | kurz, breit, flach – für Kinder und zum Lernen |
+| „Lauberhorn-Stil“ | lang, Sprünge, enge Kurve, Ziel-S |
+| „Gletscherblick“ | steil, schmal, hohe Tempi |
+| Nachtrennen | Flutlicht, Fackeln |
+
+Fantasienamen, keine echten Rennen/Marken nachbauen.
+
+### 4.3 Prozedurale Pisten (Ausbau)
+
+Pistengenerator aus Seed + Schwierigkeit. Seed teilen = gleiche Piste für alle (auch Rangliste pro Seed-Woche: „Piste der Woche“).
+
+---
+
+## 5. Steuerung
+
+### 5.1 Tastatur
+
+| Aktion | Spieler 1 | Spieler 2 |
+| --- | --- | --- |
+| Lenken | A / D | ← / → |
+| Hocke | W | ↑ |
+| Bremsen | S | ↓ |
+| Abstossen / Sprung | Leertaste | Enter / rechte Strg |
+| Pause | Esc | Esc |
+
+Mehr als 2 Spieler auf einer Tastatur sind nicht vorgesehen; Spieler 3 und 4 brauchen Gamepads.
+
+### 5.2 Gamepad
+
+| Aktion | Belegung |
+| --- | --- |
+| Lenken | linker Stick (analog, mit Totzone) |
+| Hocke | R2 / RT (analog: stärker = tiefer) |
+| Bremsen | L2 / LT |
+| Abstossen / Sprung | A / ✕ |
+| Trick (später) | rechter Stick |
+| Kamera wechseln | Y / △ |
+| Pause | Start / Options |
+
+Vibration bei Landung, Drift und Sturz (`vibrationActuator`, falls vorhanden).
+
+### 5.3 Touch
+
+- **Neigungssteuerung** (DeviceOrientation, Erlaubnis-Dialog auf iOS) **oder** virtuelles Lenkfeld links
+- Buttons rechts: Hocke (halten), Bremsen, Sprung
+- Im Splitscreen auf Tablet: zwei Lenkfelder (links/rechts), je Hälfte ein Spieler
+
+### 5.4 Lobby und Gerätezuweisung
+
+- Bildschirm „Drücke ✕ / A / Leertaste / tippe zum Beitreten“
+- Jedes Eingabegerät, das drückt, bekommt den nächsten freien Slot (Farbe + Name + Figur)
+- Spieler können mit Kreis/B wieder austreten
+- Splitscreen-Layout passt sich automatisch an: 1 = Vollbild, 2 = horizontal oder vertikal (Einstellung), 3–4 = 2×2 (bei 3 Spielern zeigt das vierte Feld Karte und Rangliste)
+
+### 5.5 Kamera
+
+- Verfolgerkamera hinter dem Fahrer, Abstand und FOV wachsen mit dem Tempo (Speed-Gefühl)
+- Alternativ: Helmkamera (Ego-Sicht)
+- Sanftes Nachführen in Kurven, keine Kollision mit Bäumen (Kamera wird nach oben gezogen)
+
+---
+
+## 6. Spielmodi, Netzwerk und Rangliste
+
+### 6.1 Modi
+
+| Modus | Beschreibung |
+| --- | --- |
+| **Einzelrennen** | 1 Spieler, optional gegen eigenen Ghost oder Bestzeit-Ghost der Rangliste |
+| **Splitscreen-Rennen** | 2–4 Spieler gleichzeitig am selben Gerät |
+| **Netzwerk-Rennen** | mehrere Geräte, pro Gerät 1–2 Spieler (Splitscreen + Netz kombinierbar), bis 8 Fahrer |
+| **Weltcup** | mehrere Pisten nacheinander, Punkte wie im Weltcup (100, 80, 60 …) |
+| **Training** | freie Fahrt, Rücksetzpunkte, Ideallinie einblendbar |
+
+Fahrer kollidieren **nicht** miteinander (Geister-Fahrer, halbtransparent bei Nähe). Das hält Netz-Code und Fairness einfach. Windschatten funktioniert trotzdem.
+
+### 6.2 Netzwerk (wie Spidi Race)
+
+- Lobby, erster ist Host, „Bereit ✔“, Host wählt Piste/Disziplin und startet
+- **Gemeinsamer Startzeitpunkt**: Server sendet Startzeit in Server-Zeit, Clients gleichen Uhr per Ping-Pong ab (NTP-artig) → Countdown startet überall gleich
+- Jeder Client simuliert seine eigenen Fahrer und sendet 30× pro Sekunde Position, Ausrichtung, Tempo, Haltung (Hocke/Sprung/Sturz)
+- Fremde Fahrer werden mit ca. 110 ms Verzögerung interpoliert
+- **Server ist Schiedsrichter** für Tore, Zieleinlauf und Zeiten: Client meldet Tordurchfahrt, Server prüft gegen gemeldete Positionen (Plausibilität: Tempo, Strecke)
+- Verbindungsabbruch: Fahrer wird als DNF gewertet, Rennen läuft weiter
+- Live-Rangliste während des Rennens (Zwischenzeiten an Messpunkten)
+
+### 6.3 Rangliste
+
+- Bestzeiten pro Piste und Disziplin, Top 50, permanent in `data/leaderboard.json`
+- Eintrag nur mit Replay (Eingabefolge), das der Server nachsimuliert (`replayVerify.ts`, deterministische Simulation aus `shared/`)
+- Ghost der Bestzeit ladbar
+- Rate-Limit pro IP, Namensfilter
+
+### 6.4 Profile
+
+- Mehrere Spielerprofile (z. B. für die Kinder): Name, Farbe, Figur, Ausrüstung
+- Lokal im Browser + optional auf dem Server (`data/profiles.json`)
+- Freischaltbares: Anzüge, Helme, Ski-Farben (für Medaillen), keine Käufe
+
+---
+
+## 7. Technik und Architektur
+
+### 7.1 Stack
+
+| Bereich | Wahl | Begründung |
+| --- | --- | --- |
+| Sprache | TypeScript (strict) | wie Spidi Race |
+| Rendering | Three.js (WebGL2), WebGPU optional später | wie Spidi Race, glTF, Instancing, Post-Processing |
+| Build | Vite | wie Spidi Race |
+| Physik | **eigene Arcade-Ski-Physik** in `shared/` | Höhenfeld + Spline genügen; deterministisch, einfach für Replays und Server-Prüfung. Kein Rapier nötig (keine WASM-CSP-Ausnahme) |
+| Server | Node 22 + `ws` | wie Spidi Race |
+| Tests | Vitest | wie Spidi Race |
+| Audio | WebAudio (Wind tempoabhängig, Kantenkratzen, Landung, Zuschauer, Glocken im Ziel) | synthetisch + CC0-Samples |
+
+### 7.2 Ordnerstruktur
+
+```
+spidi-ski/
+├─ shared/src/
+│  ├─ sim/            step(state, inputs, dt) – fest 60 Hz, ohne DOM
+│  ├─ skier/          Fahrphysik, Zustände (fahren, Hocke, Luft, Sturz), tuning.ts
+│  ├─ track/          Spline, Querschnitt, Höhenabfrage, Tore, Messpunkte
+│  ├─ tracks/         Pisten-Daten (eine Datei pro Piste) + index.ts
+│  ├─ trackSchema.ts  Typen + Validierung
+│  ├─ race.ts         Rennablauf, Zeiten, Strafen, Weltcup-Punkte
+│  ├─ replay.ts       Eingabeaufzeichnung + Wiedergabe
+│  └─ protocol.ts     Netzwerkprotokoll
+├─ client/src/
+│  ├─ render/         Pisten-Mesh, Gelände, Instancing, Schnee-Shader, Partikel, Himmel, Post-FX
+│  ├─ camera/         Verfolger- und Helmkamera
+│  ├─ input/          Tastatur, Gamepad, Touch/Neigung, Geräte-Slot-Zuweisung
+│  ├─ ui/             Menüs, Lobby, HUD, Ergebnisse, Rangliste, prefs, html.ts
+│  ├─ audio/
+│  └─ game.ts         Spielschleife, Splitscreen, Interpolation, Netz-Sync
+├─ server/src/        app.ts, room.ts, clock.ts, leaderboard.ts, profiles.ts, replayVerify.ts
+├─ scripts/           fetch-assets.mjs, track-preview.mjs
+├─ data/              leaderboard.template.json, profiles.template.json
+├─ Dockerfile, docker-compose.yml, CHANGELOG.md, README.md, CLAUDE.md
+```
+
+### 7.3 Simulation
+
+- Feste 60 Hz, deterministisch (keine `Math.random` ohne Seed, keine Zeit aus dem DOM)
+- Eingaben werden pro Tick als kompakter Zustand gespeichert → Replay, Ghost, Server-Prüfung
+- Rendering interpoliert zwischen zwei Simulationsständen
+
+### 7.4 Rendering und Splitscreen
+
+- **Ein** `WebGLRenderer`, pro Spieler eine Kamera, `setViewport` + `setScissor` pro Feld
+- Gemeinsame Szene, pro Feld eigenes HUD (HTML-Overlay, absolut positioniert)
+- Performance bei 4 Feldern:
+  - Dynamische Auflösung (Render-Scale 0,6–1,0 nach FPS)
+  - Schatten: eine Kaskade, nur nahe Umgebung, bei 4 Spielern Schatten-Update nur jedes 2. Frame
+  - Bäume als `InstancedMesh` mit LOD (Modell → Billboard)
+  - Partikel (Schneespray) mit GPU-Instancing, Obergrenze pro Feld
+  - Post-FX (Bloom, Tonemapping) bei 4 Feldern auf Stufe Niedrig automatisch reduziert
+
+---
+
+## 8. Pisten-Format
+
+```ts
+// shared/src/tracks/uebungshang.ts
+export const uebungshang: TrackDef = {
+  id: 'uebungshang',
+  name: 'Übungshang Seetal',
+  seed: 4711,
+  disciplines: ['abfahrt', 'riesenslalom'],
+  spline: [ // Kontrollpunkte [x, y, z], y = Höhe
+    [0, 400, 0], [20, 380, -150], [-30, 340, -320], /* … */
+  ],
+  width: [{ at: 0, w: 40 }, { at: 0.5, w: 28 }],      // at = 0..1 entlang Piste
+  bank: [{ at: 0.3, deg: 8 }],                         // Querneigung in Kurven
+  features: [
+    { type: 'jump', at: 0.42, height: 2.5, length: 12 },
+    { type: 'waves', from: 0.6, to: 0.7, amp: 1.2 },
+  ],
+  gates: {
+    abfahrt: [{ at: 0.2, offset: -5 }, /* … */],
+    riesenslalom: 'auto',                              // aus Ideallinie generieren
+  },
+  splits: [0.25, 0.5, 0.75],                           // Zwischenzeiten
+  decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', time: 'tag' },
+};
+```
+
+Validierung (`trackSchema.ts`) prüft: Spline monoton abwärts (ausser Ziehwege), Tore auf der Piste, Sprünge landbar (Simulation mit Standard-Tempo).
+
+---
+
+## 9. Grafik und Assets
+
+**Look**: stilisiert-modern, „Low-Poly mit gutem Licht“. Klare Farben, weicher Schnee mit Glitzer, blauer Himmel, Berge im Hintergrund.
+
+- **Schnee-Shader**: Grundweiss mit leichtem Blau in Schatten, Glitzer (Noise + Blickwinkel), präparierte Rillen auf der Piste, Spuren der Fahrer (Decal/Trail-Textur)
+- **Himmel**: Sky-Shader mit Sonnenstand, Bergpanorama als Silhouetten-Ebenen
+- **Partikel**: Schneespray beim Carven/Bremsen, Pulverwolke bei Sturz, Schneefall (Wetter)
+- **Post-FX**: Tonemapping (ACES), leichter Bloom, Bewegungsunschärfe/Speedlines ab hohem Tempo
+- **Figuren**: einfache Low-Poly-Skifahrer (eigene oder CC0), Animation per Haltungs-Blending (aufrecht ↔ Hocke, Lenken, Luft). Kein aufwendiges Rigging nötig.
+- **Assets**: nur CC0 (Kenney Winter-/Nature-Kits, Quaternius, ambientCG-Texturen), über `scripts/fetch-assets.mjs` zur Build-Zeit, Fallback auf prozedurale Formen
+- Keine Marken, keine echten Weltcup-Logos oder Personen
+
+---
+
+## 10. Tests und Qualität
+
+- **Vitest in `shared/`**: Physik (Tempo auf Gerade, Kurvengriff, Sprungweite), Tore-Erkennung, Zeitmessung, Replay-Determinismus (gleiches Replay → gleiche Zeit auf Client und Server)
+- **Pisten-Test**: Bot fährt jede Piste mit Ideallinie ins Ziel, alle Tore, kein Sturz
+- **Netz-Test**: zwei simulierte Clients, gemeinsamer Start, Zieleinlauf-Reihenfolge korrekt
+- **Debug-Overlay** (`?debug=1`): Tuning-Regler, Ideallinie, Kollisionsformen, FPS pro Feld
+- **CI** (GitHub Actions): typecheck, test, build, Docker-Build
+
+---
+
+## 11. Docker und Betrieb
+
+Identisch zu Spidi Race, eigener Port, damit alle Spiele nebeneinander laufen:
+
+```bash
+git clone https://github.com/defendeggu/spidi-ski.git
+cd spidi-ski
+docker compose up -d --build
+# → http://localhost:8092
+```
+
+| Einstellung | Wert |
+| --- | --- |
+| Port | 8092 (`SPIDI_SKI_PORT=…` für anderen Host-Port) |
+| Healthcheck | `GET /health` |
+| Daten | `./data/leaderboard.json`, `./data/profiles.json` (Volume, UID 1000 beschreibbar) |
+| Container | User `node`, read-only Dateisystem, keine Capabilities, max. 512 MB |
+| Image | zweistufig (Node 22): Tests + Build im ersten, nur Node + `dist` im zweiten |
+
+Sicherheit: Validierung aller Netzwerknachrichten, Origin-Prüfung WebSocket, Timeout stummer Verbindungen, CSP, für Internetbetrieb Reverse-Proxy mit TLS davor (z. B. im Homelab).
+
+Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauchen **HTTPS** – im LAN also über den Reverse-Proxy mit Zertifikat aufrufen.
+
+---
+
+## 12. Meilensteine
+
+### M0 – Gerüst (0.1.0)
+Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
+**Abnahme**: `docker compose up -d --build` → Menü auf :8092, CI grün.
+
+### M1 – Fahren auf der Testpiste (0.2.0)
+Spline-Piste + Gelände, Fahrphysik (Lenken, Carving, Hocke, Bremsen), Verfolgerkamera, Tastatur + Gamepad.
+**Abnahme**: Übungshang fährt sich mit Gamepad flüssig, Tuning im Debug-Overlay, Physik-Tests grün.
+
+### M2 – Sprünge, Stürze, Rennen (0.3.0)
+Sprünge, Landung, Sturz + Neustart, Start-Countdown, Tore, Zwischenzeiten, Ziel, Ergebnis-Bildschirm.
+**Abnahme**: Bot fährt Übungshang fehlerfrei ins Ziel, eigene Fahrt mit Zeit.
+
+### M3 – Splitscreen + Lobby (0.4.0)
+Geräte-Slot-Zuweisung, 2- und 4-Felder-Layout, HUD pro Feld, Touch-Steuerung, Grafikstufen.
+**Abnahme**: 4 Gamepads gleichzeitig, 60 FPS (Mittel) auf Laptop; Handy 30 FPS (Niedrig).
+
+### M4 – Grafik-Polish + Sound (0.5.0)
+Schnee-Shader, Spuren, Partikel, Himmel/Berge, Post-FX, Figuren-Animation, Audio. Zweite und dritte Piste.
+**Abnahme**: Screenshots im README, subjektive Abnahme „sieht modern aus“.
+
+### M5 – Netzwerk-Modus (0.6.0)
+Lobby/Host, Uhr-Abgleich, gemeinsamer Start, Interpolation, Server-Schiedsrichter, Splitscreen + Netz kombiniert.
+**Abnahme**: 2 Geräte × 2 Spieler im LAN, Zieleinlauf überall gleich, Abbruch eines Clients stört nicht.
+
+### M6 – Rangliste, Ghosts, Profile (1.0.0)
+Replay-Prüfung auf dem Server, Top 50, Ghost-Fahrer, Profile, Weltcup-Modus, Riesenslalom und Super-G.
+**Abnahme**: Manipulierte Zeit wird abgelehnt, Ghost läuft synchron, Weltcup über 3 Pisten.
+
+### Ausbau (später)
+- Prozedurale Pisten + „Piste der Woche“
+- Funpark mit Tricks
+- Wetter (Schneefall, Nebel), Nachtrennen
+- Kinder-Hilfsmodus erweitert, Freischaltungen
+- WebGPU-Renderer
+
+---
+
+## 13. CLAUDE.md für das neue Repo
+
+```markdown
+# Spidi Ski – Hinweise für Claude Code
+
+## Projekt
+Ski-Abfahrtsrennen im Browser (Three.js, TypeScript, Vite, Node/ws). Schwesterprojekt von
+Spidi Race (github.com/defendeggu/spidi-race) und Spidi Run – gleicher Stil, gleiche Struktur.
+Konzept: docs/KONZEPT.md.
+
+## Befehle
+- npm run dev        # Client :5173 + Server :8092
+- npm test           # Vitest
+- npm run typecheck
+- npm run build
+- npm run assets     # CC0-Assets laden
+
+## Regeln
+- Spiellogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz, deterministisch.
+- Alle Fahrgefühl-Werte in shared/src/skier/tuning.ts, keine Magic Numbers in der Logik.
+- Pisten sind Daten in shared/src/tracks/. Nach jeder Pistenänderung: npm test (Validierung + Bot-Fahrt).
+- Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
+- UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).
+- Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.
+- Nur CC0-Assets. Keine Marken, Logos oder echten Personen.
+- Netzwerknachrichten immer validieren (protocol.ts). Server entscheidet über Tore und Zeiten.
+- Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
+```
+
+**Arbeitsweise mit Claude Code**: Pro Meilenstein eine Sitzung im Plan-Modus starten („Lies docs/KONZEPT.md, Kapitel 12, Meilenstein M1. Erstelle einen Plan.“), Plan prüfen, dann umsetzen lassen. Fahrgefühl immer selbst mit Gamepad testen und Tuning-Werte gezielt zurückmelden („Kurven greifen zu stark, Kantengriff runter“).
+
+---
+
+## 14. Offene Entscheidungen
+
+- [ ] Arcade (Booster, Tricks) oder eher realistisch? Vorschlag: realistisch-arcadig, Booster nur als Option
+- [ ] Figuren: eigene Low-Poly-Skifahrer oder CC0-Modelle anpassen?
+- [ ] Splitscreen bei 2 Spielern: horizontal oder vertikal als Standard?
+- [ ] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy?
+- [ ] Internet-Betrieb (über Reverse-Proxy im Homelab) oder nur LAN?
+- [ ] Maximale Spielerzahl im Netz (Vorschlag 8)
