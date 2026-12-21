@@ -10,4 +10,5 @@ export * from './tracks/index';
 export * from './skier/tuning';
 export * from './skier/input';
 export * from './skier/skier';
+export * from './race/race';
 export * from './sim/sim';

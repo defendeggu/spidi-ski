@@ -1,8 +1,13 @@
-import { buildTrack, TRACKS } from '@spidi-ski/shared';
+import { buildTrack, TRACKS, type TrackDef } from '@spidi-ski/shared';
+import type { RunResult } from '../game';
 import { padKindAt } from '../input/input';
 import type { App } from './app';
+import { bestTime, formatDiff, type BestTime } from './bestTimes';
 import { html } from './html';
+import { formatTime } from './hud';
 import type { GraphicsLevel } from './prefs';
+
+export type Mode = 'training' | 'race';
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -17,15 +22,15 @@ export function showMain(app: App) {
     <div class="menu main">
       <h1 class="logo">SPIDI<span>SKI</span></h1>
       <div class="tagline">Abfahrt, Carving, Sprünge – bis zu 4 auf der Couch</div>
-      <button class="big" data-a="training" autofocus>Training</button>
-      <button class="big" disabled title="folgt in Meilenstein M2">Rennen <small class="soon">bald</small></button>
+      <button class="big" data-a="race" autofocus>Rennen</button>
+      <button class="big" data-a="training">Training</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
       ${graphicsToggle(app)}
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, { training: () => app.showTracks() });
+  bindMain(app, { race: () => app.showTracks('race'), training: () => app.showTracks('training') });
 }
 
 export function graphicsToggle(app: App) {
@@ -51,25 +56,30 @@ export function bindMain(app: App, more: Record<string, (el: HTMLElement) => voi
   });
 }
 
-/** Piste choice (concept 4.2). With `autostart` (from `?track=`) the piste starts at once. */
-export function showTracks(app: App, autostart?: string) {
+/** Piste choice (concept 4.2). With `autostart` (from `?track=` / `?race=`) the piste starts at once. */
+export function showTracks(app: App, mode: Mode, autostart?: string) {
   const pick = TRACKS.find((t) => t.id === autostart);
   if (pick) {
-    app.startTraining(pick);
+    app.startGame(pick, mode);
     return;
   }
+  const race = mode === 'race';
   app.backdrop.show();
   app.setScreen('tracks', html`
     <div class="menu panel wide">
-      <h2>Training · Piste wählen</h2>
-      <p class="hint">Freie Fahrt ohne Zeitwertung. Tore, Countdown und Rangliste folgen mit dem Rennmodus.</p>
+      <h2>${race ? 'Rennen' : 'Training'} · Piste wählen</h2>
+      <p class="hint">${race
+        ? 'Abfahrt auf Zeit: Countdown, Richtungstore (verpasst = +3 s), Zwischenzeiten. Die Bestzeit bleibt auf diesem Gerät.'
+        : 'Freie Fahrt zum Üben – Tore und Zeit laufen mit, ohne Countdown und ohne Wertung.'}</p>
       <div class="tracks">
         ${TRACKS.map((t, i) => {
           const tr = buildTrack(t);
           const drop = tr.cy[0] - tr.cy[tr.n - 1];
+          const best = race ? bestTime(t.id, 'abfahrt') : null;
           return html`<button class="track-pick" data-a="play" data-id="${t.id}" ${i === 0 ? html`autofocus` : ''}>
             <b>${t.name}</b><span>${t.description ?? ''}</span>
             <small>${Math.round(tr.length)} m · ${Math.round(drop)} m Höhendifferenz</small>
+            ${best ? html`<small class="best">Bestzeit ${formatTime(best.ms / 1000, true)} · ${best.name}</small>` : ''}
           </button>`;
         })}
       </div>
@@ -78,10 +88,43 @@ export function showTracks(app: App, autostart?: string) {
   app.bind({
     play: (el) => {
       const t = TRACKS.find((x) => x.id === el.dataset.id);
-      if (t) app.startTraining(t);
+      if (t) app.startGame(t, mode);
     },
     back: () => app.showMain(),
   });
+}
+
+/** Result screen after a race (concept 5): time, penalties, falls, split times against the best run. */
+export function showResults(
+  app: App,
+  track: TrackDef,
+  results: RunResult[],
+  before: BestTime | null,
+  record: boolean,
+  actions: { again: () => void; other: () => void; quit: () => void },
+) {
+  const me = results[0];
+  const t = (ms: number) => formatTime(ms / 1000, true);
+  const diff = (ms: number, ref: number | undefined) =>
+    ref ? html`<span class="${ms < ref ? 'faster' : 'slower'}">${formatDiff(ms - ref)}</span>` : '';
+  app.setScreen('results', html`
+    <div class="menu panel overlay results">
+      <h2>${track.name} · Ziel</h2>
+      <div class="result-time">${t(me.ms)}</div>
+      ${record
+        ? html`<div class="result-record">Neue Bestzeit!${before ? html` <small>(vorher ${t(before.ms)})</small>` : ''}</div>`
+        : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${diff(me.ms, before.ms)}</div>` : ''}
+      <table class="result-table">
+        ${me.splits.map((s, i) => html`<tr><td>Zwischenzeit ${i + 1}</td><td>${t(s)}</td><td>${diff(s, before?.splits[i])}</td></tr>`)}
+        <tr><td>Tore verpasst</td><td>${me.missed}</td><td>${me.missed ? `+${me.missed * 3} s` : ''}</td></tr>
+        <tr><td>Stürze</td><td>${me.crashes}</td><td></td></tr>
+      </table>
+      <button class="big" data-a="again" autofocus>Nochmal</button>
+      <button class="big secondary" data-a="other">Andere Piste</button>
+      <button class="big secondary" data-a="quit">Hauptmenü</button>
+    </div>`);
+  app.ui.classList.add('dim');
+  app.bind(actions);
 }
 
 export function showControls(app: App, back: () => void = () => app.showMain()) {

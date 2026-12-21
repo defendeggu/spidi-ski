@@ -11,7 +11,13 @@ export interface SkierPose {
   grounded: boolean;
   /** 0..1 phase of a pole push (0 = none) */
   push: number;
+  /** 0..1 progress of a fall (0 = riding) */
+  crash: number;
 }
+
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _c = new THREE.Vector3();
 
 /** Suit colours of the four player slots (concept 5.4). */
 export const SUIT_COLORS = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a];
@@ -285,7 +291,27 @@ export class SkierModel {
     }
 
     // ---- lean into the turn around the skis
-    this.body.rotation.z = -pose.lean * 0.4;
+    this.body.rotation.set(0, 0, -pose.lean * 0.4);
+    this.body.position.set(0, 0, 0);
+    if (pose.crash > 0) this.tumble(pose.crash);
+  }
+
+  /**
+   * Scripted fall (concept 3.3: funny, not frustrating): a forward roll around the hips, lying on the
+   * side with flailing arms, then back up on the skis.
+   */
+  private tumble(p: number) {
+    const roll = p < 0.45 ? (1 - (1 - p / 0.45) ** 2) * Math.PI * 2 : 0;
+    const lie = p < 0.3 ? 0 : p < 0.45 ? (p - 0.3) / 0.15 : p < 0.82 ? 1 : Math.max(0, 1 - (p - 0.82) / 0.18);
+    _e.set(-roll, 0, lie * 1.35);
+    _q.setFromEuler(_e);
+    // rotate around a point at hip height instead of the feet
+    _c.set(0, 0.6, 0);
+    const pivot = _c.clone().applyQuaternion(_q);
+    this.body.quaternion.copy(_q);
+    this.body.position.set(_c.x - pivot.x, _c.y - pivot.y - lie * 0.45, _c.z - pivot.z);
+    const flail = Math.sin(p * 40) * (1 - lie * 0.5);
+    for (const a of this.arms) a.shoulder.rotation.set(1.2 + flail * 0.8, 0, a.side * (1.1 + flail * 0.4));
   }
 
   dispose() {

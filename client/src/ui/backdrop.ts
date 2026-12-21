@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { angleDiff, botInput, DT, Sim, TRACKS, type SkierState } from '@spidi-ski/shared';
+import { angleDiff, botInput, DT, Sim, ticks, TRACKS, type SkierState } from '@spidi-ski/shared';
 import { ChaseCamera } from '../camera/chaseCamera';
 import { renderViewports } from '../renderer';
 import { SkierModel } from '../render/skierModel';
@@ -9,7 +9,7 @@ import { TrackView } from '../render/trackView';
  * The scene behind the menus: a bot skis down the practice slope, the camera circles it slowly.
  * When it reaches the bottom it starts again at the top.
  * Developer aid `?figur=1`: the skier stands still, the camera circles close and the poses cycle
- * (upright → tuck → snowplough → lean → push → air).
+ * (upright → tuck → snowplough → lean → push → air → fall).
  */
 export class Backdrop {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
@@ -69,7 +69,7 @@ export class Backdrop {
     const a = this.acc / DT;
     const pos = { x: this.prev.x + (sk.pos.x - this.prev.x) * a, y: this.prev.y + (sk.pos.y - this.prev.y) * a, z: this.prev.z + (sk.pos.z - this.prev.z) * a };
     const heading = this.prev.h + angleDiff(this.prev.h, sk.heading) * a;
-    this.model!.update(pos, heading, sim.track.normalAt(pos.x, pos.z, sk.hint), { tuck: sk.tuck, brake: sk.brake, lean: sk.lean, slip: sk.slip, grounded: sk.grounded, push: 0 });
+    this.model!.update(pos, heading, sim.track.normalAt(pos.x, pos.z, sk.hint), { tuck: sk.tuck, brake: sk.brake, lean: sk.lean, slip: sk.slip, grounded: sk.grounded, push: 0, crash: sk.crashTicks > 0 ? 1 - sk.crashTicks / ticks(sim.tuning.crashMs) : 0 });
     // the camera circles the skier slowly, a bit from the side and above
     const c = this.cam!;
     c.update(dt, { pos, vel: sk.vel, heading, tuck: sk.tuck }, null);
@@ -87,16 +87,17 @@ export class Backdrop {
     document.getElementById('ui')!.style.display = 'none';
     const sk = sim.skiers[0];
     const t = this.time;
-    // `&p=<0..5>` holds one pose, `&a=<degrees>` one camera angle (screenshots)
+    // `&p=<0..6>` holds one pose, `&a=<degrees>` one camera angle (screenshots)
     const q = new URLSearchParams(location.search);
     const fixed = q.has('p') ? Number(q.get('p')) : null;
-    const phase = fixed ?? Math.floor(t / 2.5) % 6, k = fixed !== null ? 1 : Math.min(1, (t % 2.5) / 0.8);
-    const pose = { tuck: 0, brake: 0, lean: 0, slip: 0, grounded: true, push: 0 };
+    const phase = fixed ?? Math.floor(t / 2.5) % 7, k = fixed !== null ? 1 : Math.min(1, (t % 2.5) / 0.8);
+    const pose = { tuck: 0, brake: 0, lean: 0, slip: 0, grounded: true, push: 0, crash: 0 };
     if (phase === 1) pose.tuck = k;
     if (phase === 2) pose.brake = k;
     if (phase === 3) pose.lean = fixed !== null ? 0.8 : Math.sin(t * 2);
     if (phase === 4) pose.push = fixed !== null ? 0.5 : (t * 1.4) % 1;
     if (phase === 5) pose.grounded = false;
+    if (phase === 6) pose.crash = fixed !== null ? 0.6 : Math.max(0.001, (t % 2.5) / 2.5);
     this.model!.update(sk.pos, sk.heading, sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint), pose);
     const a = sk.heading + (q.has('a') ? (Number(q.get('a')) * Math.PI) / 180 : t * 0.35);
     // `&z=1`: close-up of the head

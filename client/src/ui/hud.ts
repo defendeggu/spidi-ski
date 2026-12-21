@@ -8,6 +8,11 @@ export class Hud {
   private bar: HTMLElement;
   private msg: HTMLElement;
   private msgUntil = 0;
+  private count: HTMLElement;
+  private split: HTMLElement;
+  private splitUntil = 0;
+  private gates: HTMLElement;
+  private lastCount = '';
 
   constructor(parent: HTMLElement, trackName: string, hint: string) {
     this.root = document.createElement('div');
@@ -16,7 +21,10 @@ export class Hud {
       <div class="hud-tl">
         <div class="hud-track">${trackName}</div>
         <div class="hud-time" data-h="time">0:00.0</div>
+        <div class="hud-split" data-h="split"></div>
+        <div class="hud-gates" data-h="gates"></div>
       </div>
+      <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
       <div class="hud-br"><span data-h="speed">0</span><small>km/h</small></div>
       <div class="hud-msg" data-h="msg"></div>
@@ -27,6 +35,9 @@ export class Hud {
     this.time = q('time');
     this.bar = q('bar');
     this.msg = q('msg');
+    this.count = q('count');
+    this.split = q('split');
+    this.gates = q('gates');
   }
 
   /** Position and size of the viewport in fractions of the window. */
@@ -44,6 +55,38 @@ export class Hud {
       this.msg.classList.remove('show');
       this.msgUntil = 0;
     }
+    if (this.splitUntil && now > this.splitUntil) {
+      this.split.classList.remove('show');
+      this.splitUntil = 0;
+    }
+  }
+
+  /** Countdown: '3', '2', '1', 'LOS!' or '' (hidden). */
+  countdown(text: string) {
+    if (text === this.lastCount) return;
+    this.lastCount = text;
+    this.count.textContent = text;
+    // restart the pop animation for every new number
+    this.count.classList.remove('show');
+    if (text) {
+      void this.count.offsetWidth;
+      this.count.classList.add('show');
+    }
+  }
+
+  /** Split time with the difference to the best run (green = faster). */
+  showSplit(time: string, diff: string | null, faster: boolean, now: number) {
+    this.split.textContent = diff ? `${time}  ${diff}` : time;
+    this.split.classList.toggle('faster', !!diff && faster);
+    this.split.classList.toggle('slower', !!diff && !faster);
+    this.split.classList.add('show');
+    this.splitUntil = now + 4000;
+  }
+
+  /** Gates passed / all, and missed ones (penalty). */
+  setGates(done: number, all: number, missed: number) {
+    this.gates.textContent = all ? `Tore ${done}/${all}${missed ? ` · ${missed} verpasst` : ''}` : '';
+    this.gates.classList.toggle('missed', missed > 0);
   }
 
   message(text: string, now: number, seconds = 2) {
@@ -57,8 +100,13 @@ export class Hud {
   }
 }
 
-export function formatTime(s: number) {
-  const m = Math.floor(s / 60);
-  const rest = s - m * 60;
-  return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
+/** 1:02.3 (tenths while running), with `hundredths` 1:02.34 (results). */
+export function formatTime(s: number, hundredths = false) {
+  const digits = hundredths ? 2 : 1;
+  const f = 10 ** digits;
+  // floor, so a displayed time never runs ahead of the real one
+  const total = Math.floor(s * f + 1e-6) / f;
+  const m = Math.floor(total / 60);
+  const rest = total - m * 60;
+  return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(digits)}`;
 }

@@ -5,6 +5,8 @@ import { valueNoise2 } from './noise';
 
 /** Spacing of the resampled centre line in metres. */
 export const TRACK_DS = 1;
+/** length of the knoll behind a kicker's lip per metre of kicker height */
+const KICK_KNOLL = 3;
 
 /**
  * Shape of the terrain beside the piste (concept 4.1: deep snow, hills, forest, softly blended in).
@@ -72,6 +74,10 @@ export class Track {
   readonly bankSlope: Float64Array;
   /** signed curvature (1/m), positive = turning left; smoothed */
   readonly curvature: Float64Array;
+  /** jump ramps (kickers): ramp start, lip, end of the knoll behind it and height, in metres along the piste */
+  readonly jumps: { start: number; lip: number; end: number; height: number }[] = [];
+  /** height of the kickers on the piste (fades out beside it, so the forest stays untouched) */
+  readonly kick: Float64Array;
 
   constructor(readonly def: TrackDef) {
     const dense = centripetalCatmullRom(def.spline, 64);
@@ -146,6 +152,39 @@ export class Track {
         this.cy[i] += f.amp * env * Math.sin(((s - s0) / len) * 2 * Math.PI);
       }
     }
+    // kickers: a ramp that gets steeper towards the lip, behind it a steep knoll back down to the slope
+    // (the skier leaves the lip anyway, see lipCrossed)
+    this.kick = new Float64Array(n);
+    for (const f of def.features ?? []) {
+      if (f.type !== 'jump') continue;
+      // the lip sits on a sample
+      const lip = Math.round((f.at * this.length) / TRACK_DS) * TRACK_DS, start = lip - f.length;
+      const end = lip + Math.max(2, f.height * KICK_KNOLL);
+      this.jumps.push({ start, lip, end, height: f.height });
+      for (let i = 0; i < n; i++) {
+        const s = i * TRACK_DS;
+        if (s > start && s <= lip) this.kick[i] += f.height * ((s - start) / f.length) ** 2;
+        else if (s > lip && s < end) this.kick[i] += f.height * smoothstep(end, lip, s);
+      }
+    }
+  }
+
+  /**
+   * Did a skier leave a kicker's lip between two positions? The edge lies half a normal step before the
+   * lip, where the ground starts to fall away.
+   */
+  lipCrossed(from: number, to: number) {
+    return this.jumps.some((j) => from < j.lip - 0.5 && to >= j.lip - 0.5 && to < j.lip + 2);
+  }
+
+  /** Is the lip of a kicker between s and s + dist? */
+  lipAhead(s: number, dist: number) {
+    return this.jumps.some((j) => j.lip >= s - 0.5 && j.lip <= s + dist);
+  }
+
+  /** Is s on a kicker (ramp or knoll), or this far behind it? */
+  inJump(s: number, after = 4) {
+    return this.jumps.some((j) => s >= j.start - 1 && s <= j.end + after);
   }
 
   private idx(s: number) {
@@ -242,6 +281,8 @@ export class Track {
     const half = lerp(this.width) / 2;
     let y = lerp(this.cy) + clamp(d, -half, half) * lerp(this.bankSlope);
     const e = Math.abs(d) - half;
+    const k = lerp(this.kick);
+    if (k) y += k * (e > 0 ? smoothstep(TERRAIN.bermWidth, 0, e) : 1);
     if (e > 0) {
       y += TERRAIN.bermHeight * smoothstep(0, TERRAIN.bermWidth, e) + TERRAIN.outerGrade * Math.max(0, e - TERRAIN.bermWidth);
       y += valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * smoothstep(TERRAIN.bermWidth * 0.5, TERRAIN.noiseRamp, e);

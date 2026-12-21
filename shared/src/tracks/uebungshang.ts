@@ -25,9 +25,8 @@ export const uebungshang: TrackDef = {
   width: [{ at: 0, w: 40 }, { at: 0.5, w: 30 }, { at: 0.9, w: 36 }, { at: 1, w: 46 }],
   bank: [{ at: 0.3, deg: 6 }, { at: 0.55, deg: 4 }],
   features: [
-    // the jump becomes active in milestone M2
-    { type: 'jump', at: 0.42, height: 2.5, length: 12 },
-    { type: 'waves', from: 0.6, to: 0.7, amp: 1.2 },
+    { type: 'jump', at: 0.42, height: 2, length: 16 },
+    { type: 'waves', from: 0.6, to: 0.7, amp: 1, length: 30 },
   ],
   gates: {
     abfahrt: [{ at: 0.2, offset: -5 }, { at: 0.45, offset: 6 }, { at: 0.75, offset: -4 }],

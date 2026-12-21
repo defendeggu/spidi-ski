@@ -120,6 +120,30 @@ class Audio {
     this.tone(180, 90, 0.25, 'triangle', 0.25);
     this.noise(0.2, 900, 0.3, 'bandpass');
   }
+  /** countdown beep, the start signal higher and longer */
+  beep(go = false) {
+    this.tone(go ? 1320 : 880, go ? 1320 : 880, go ? 0.45 : 0.16, 'square', 0.14);
+  }
+  /** a gate passed: short bright ding */
+  gate() {
+    this.tone(1568, 1568, 0.12, 'triangle', 0.12);
+    this.tone(2093, 2093, 0.18, 'triangle', 0.08, 0.06);
+  }
+  /** a gate missed: low buzz */
+  miss() {
+    this.tone(220, 160, 0.35, 'sawtooth', 0.12);
+  }
+  split() {
+    this.tone(1046, 1046, 0.08, 'triangle', 0.08);
+  }
+  jump() {
+    this.noise(0.12, 1800, 0.15, 'bandpass');
+  }
+  /** a fall: thump, snow and a little tumble of tones (funny, not painful) */
+  crash() {
+    this.noise(0.5, 500, 0.5);
+    [520, 440, 370, 300].forEach((f, i) => this.tone(f, f * 0.8, 0.12, 'triangle', 0.1, 0.1 + i * 0.1));
+  }
   finish() {
     // cowbells and a short fanfare in the finish area
     [880, 1175, 880, 1175].forEach((f, i) => this.tone(f, f * 0.99, 0.18, 'triangle', 0.12, i * 0.14));

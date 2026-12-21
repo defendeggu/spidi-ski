@@ -100,3 +100,18 @@ export function bannerTexture(text: string, bg: string) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Gate flag panel: coloured cloth with a white seam and a darker fold. */
+export function flagTexture(color: string) {
+  const c = canvas(64, 64, (g) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.fillRect(0, 0, 64, 5);
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    g.fillRect(30, 5, 4, 59);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

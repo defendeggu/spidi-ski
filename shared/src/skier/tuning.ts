@@ -41,6 +41,27 @@ export interface Tuning {
   netSpeedKeep: number;
   /** how fast a net turns skis that point into it back along the piste (1/s) */
   netTurn: number;
+  /** jump button: a press this long before a kicker's lip jumps higher (pre-jump, concept 3.3) */
+  preJumpMs: number;
+  /** extra speed away from the ground for a pre-jump, and for a small hop anywhere else (m/s) */
+  preJumpBoost: number;
+  hopSpeed: number;
+  /** landing: speed into the ground (m/s) that makes the skier fall */
+  crashImpact: number;
+  /** landing with the skis this far across the direction of flight: speed loss from `landLossDeg`, crash from `crashAngleDeg` */
+  landLossDeg: number;
+  crashAngleDeg: number;
+  /** speed lost at a landing just short of a fall (fraction) */
+  landLossMax: number;
+  /** a net hit faster than this (m/s across the net) makes the skier fall */
+  netCrashSpeed: number;
+  /** a fall lasts this long, then the skier restarts on the piste with this speed (m/s) */
+  crashMs: number;
+  /** deceleration while sliding on the body (m/s²) */
+  crashDecel: number;
+  restartSpeed: number;
+  /** 1 = falls on, 0 = off (children's mode, concept 1) */
+  crashes: number;
   /** children's help: pull towards the racing line (0..1, concept 3.3; 0 = off) */
   assist: number;
 }
@@ -69,6 +90,18 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   netBounce: 0.3,
   netSpeedKeep: 0.6,
   netTurn: 6,
+  preJumpMs: 150,
+  preJumpBoost: 2,
+  hopSpeed: 1.8,
+  crashImpact: 12,
+  landLossDeg: 15,
+  crashAngleDeg: 35,
+  landLossMax: 0.4,
+  netCrashSpeed: 11,
+  crashMs: 1500,
+  crashDecel: 6,
+  restartSpeed: 4,
+  crashes: 1,
   assist: 0,
 });
 
@@ -96,6 +129,13 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'pushImpulse', label: 'Abstossen m/s', min: 0, max: 3, step: 0.05 },
   { key: 'deepSnowDecel', label: 'Tiefschnee m/s²', min: 0, max: 8, step: 0.1 },
   { key: 'liftFactor', label: 'Abheben', min: 0.5, max: 4, step: 0.05 },
+  { key: 'preJumpMs', label: 'Pre-Jump-Fenster ms', min: 0, max: 400, step: 10 },
+  { key: 'preJumpBoost', label: 'Pre-Jump m/s', min: 0, max: 8, step: 0.1 },
+  { key: 'hopSpeed', label: 'Hüpfer m/s', min: 0, max: 5, step: 0.1 },
+  { key: 'crashImpact', label: 'Sturz: Aufprall m/s', min: 3, max: 25, step: 0.5 },
+  { key: 'crashAngleDeg', label: 'Sturz: Landewinkel °', min: 10, max: 90, step: 1 },
+  { key: 'netCrashSpeed', label: 'Sturz: Netz m/s', min: 3, max: 30, step: 0.5 },
+  { key: 'crashes', label: 'Stürze an (1) / aus (0)', min: 0, max: 1, step: 1 },
   { key: 'assist', label: 'Lenkhilfe (Kinder)', min: 0, max: 1, step: 0.05 },
 ];
 

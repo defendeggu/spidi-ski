@@ -1,11 +1,12 @@
-import type { TrackDef } from '@spidi-ski/shared';
+import type { Discipline, TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
-import { Game } from '../game';
+import { Game, type RunResult } from '../game';
 import { input } from '../input/input';
 import { Backdrop } from './backdrop';
+import { bestTime, submitTime } from './bestTimes';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCredits, showMain, showTracks } from './menus';
+import { showControls, showCredits, showMain, showResults, showTracks, type Mode } from './menus';
 import { savePrefs } from './prefs';
 
 /**
@@ -28,9 +29,9 @@ export class App {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game');
-    // `?track=<id>` jumps straight onto a piste (development)
-    const direct = /[?&]track=([a-z0-9-]+)/.exec(location.search)?.[1];
-    if (direct) showTracks(this, direct);
+    // `?track=<id>` jumps straight onto a piste for training, `?race=<id>` into a race (development)
+    const direct = /[?&](track|race)=([a-z0-9-]+)/.exec(location.search);
+    if (direct) showTracks(this, direct[1] === 'race' ? 'race' : 'training', direct[2]);
     else this.showMain();
   }
 
@@ -55,22 +56,60 @@ export class App {
   showMain() { showMain(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
-  showTracks() { showTracks(this); }
+  showTracks(mode: Mode) { showTracks(this, mode); }
 
   // ---------------------------------------------------------------- running a session
 
-  /** Free training on a piste (M1): one player on keyboard 1 and the first gamepad. */
-  startTraining(track: TrackDef) {
+  /**
+   * Training (free riding) or a race on a piste: one player on keyboard 1 and the first gamepad
+   * (splitscreen with more players follows in M3). Only the downhill is raced so far (concept 3.1).
+   */
+  startGame(track: TrackDef, mode: Mode) {
     this.backdrop.hide();
     this.game?.dispose();
-    const game = new Game(this.hudLayer, { track, debug: this.debug, players: [{ name: this.prefs.name, slot: { keys: 0, pad: 0 } }] });
+    const discipline: Discipline = 'abfahrt';
+    const game = new Game(this.hudLayer, {
+      track,
+      mode,
+      discipline,
+      best: bestTime(track.id, discipline),
+      debug: this.debug,
+      players: [{ name: this.prefs.name, slot: { keys: 0, pad: 0 } }],
+    });
     this.game = game;
+    // debug: reachable from the browser console
+    if (this.debug) (window as unknown as { game?: Game }).game = game;
+    game.onFinish = (results) => this.finished(track, discipline, results);
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
     this.screen = 'game';
     game.onPause = () => this.pause();
     game.onPrefsChanged = () => this.savePrefs();
     game.start();
+  }
+
+  /** Race over: store a new best time, show the result screen over the frozen scene. */
+  private finished(track: TrackDef, discipline: Discipline, results: RunResult[]) {
+    const g = this.game;
+    if (!g) return;
+    const before = bestTime(track.id, discipline);
+    const me = results[0];
+    // a run with missed gates still counts (arcade rules: +3 s per gate)
+    const record = submitTime(track.id, discipline, { ms: me.ms, splits: me.splits, name: me.name });
+    g.pause();
+    showResults(this, track, results, before, record, {
+      again: () => {
+        g.restart();
+        // the next run compares with the (possibly new) best time
+        g.opts.best = bestTime(track.id, discipline);
+        this.resume();
+      },
+      other: () => {
+        this.quitGame(false);
+        this.showTracks('race');
+      },
+      quit: () => this.quitGame(),
+    });
   }
 
   private pause() {
@@ -111,9 +150,9 @@ export class App {
     this.game.resume();
   }
 
-  quitGame() {
+  quitGame(toMain = true) {
     this.game?.dispose();
     this.game = null;
-    this.showMain();
+    if (toMain) this.showMain();
   }
 }
