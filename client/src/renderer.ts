@@ -15,7 +15,16 @@ export const lowGraphics = graphics === 'low';
 
 /** One WebGL renderer for the whole app (menus and races; splitscreen uses scissor viewports). */
 export const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance' });
-renderer.setPixelRatio(graphics === 'high' ? Math.min(window.devicePixelRatio, 1.5) : graphics === 'medium' ? 1 : window.innerWidth >= 1400 ? 0.75 : 1);
+const basePixelRatio = graphics === 'high' ? Math.min(window.devicePixelRatio, 1.5) : graphics === 'medium' ? 1 : window.innerWidth >= 1400 ? 0.75 : 1;
+renderer.setPixelRatio(basePixelRatio);
+
+/** Dynamic resolution: fraction of the graphics level's pixel ratio (0.6..1, see render/renderScale.ts). */
+export function setRenderScale(scale: number) {
+  renderer.setPixelRatio(basePixelRatio * scale);
+}
+
+/** Frame rate the game aims for: phones and the low level 30, everything else 60 (concept M3). */
+export const targetFps = lowGraphics ? 30 : 60;
 renderer.domElement.id = 'view';
 renderer.shadowMap.enabled = !lowGraphics;
 renderer.shadowMap.type = graphics === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -33,6 +42,8 @@ export interface Viewport {
   camera: THREE.PerspectiveCamera;
   /** fractions of the canvas: x, y (from top), w, h */
   rect: [number, number, number, number];
+  /** called right before this viewport is drawn (move the shadow to its player, fade nearby skiers) */
+  before?: () => void;
 }
 
 export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
@@ -49,6 +60,7 @@ export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
       v.camera.aspect = aspect;
       v.camera.updateProjectionMatrix();
     }
+    v.before?.();
     renderer.render(scene, v.camera);
   }
   renderer.setScissorTest(false);

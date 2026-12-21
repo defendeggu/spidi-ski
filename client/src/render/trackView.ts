@@ -5,6 +5,8 @@ import { buildCourse, buildTrack, lineOffset, placeDecor, rng, TERRAIN, TRACK_DS
 import { graphics } from '../renderer';
 import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } from './textures';
 
+/** Trees and rocks are grouped in square blocks of this size (m) for frustum culling. */
+const DECOR_BLOCK = 120;
 /** How far the terrain mesh reaches beyond the centre line's bounding box (m). */
 const MARGIN = 170;
 /** direction towards the sun (for the sky, the light and the shadows) */
@@ -22,6 +24,7 @@ export class TrackView {
   private sun: THREE.DirectionalLight;
   private disposables: { dispose(): void }[] = [];
   private racingLine: THREE.Line | null = null;
+  private trees: THREE.InstancedMesh[] = [];
 
   constructor(
     readonly def: TrackDef,
@@ -255,31 +258,45 @@ export class TrackView {
     const treeGeo = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
     parts.forEach((p) => p.dispose());
     const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, Math.max(1, trees.length));
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const r = rng(this.def.seed);
-    trees.forEach((d, i) => {
-      q.setFromAxisAngle(up, d.rot);
-      sc.set(d.scale, d.scale * (0.85 + r() * 0.4), d.scale);
-      mtx.compose(new THREE.Vector3(d.x, d.y - 0.2, d.z), q, sc);
-      treeMesh.setMatrixAt(i, mtx);
-    });
-    treeMesh.count = trees.length;
-    treeMesh.castShadow = graphics !== 'low';
-    this.scene.add(treeMesh);
+    // one instanced mesh per block of the map: blocks outside a camera's view (or the shadow box) are skipped
+    const blocks = <T extends { x: number; z: number }>(items: T[]) => {
+      const map = new Map<string, T[]>();
+      for (const d of items) {
+        const k = `${Math.floor(d.x / DECOR_BLOCK)}:${Math.floor(d.z / DECOR_BLOCK)}`;
+        map.set(k, [...(map.get(k) ?? []), d]);
+      }
+      return [...map.values()];
+    };
+    for (const group of blocks(trees)) {
+      const mesh = new THREE.InstancedMesh(treeGeo, treeMat, group.length);
+      group.forEach((d, i) => {
+        q.setFromAxisAngle(up, d.rot);
+        sc.set(d.scale, d.scale * (0.85 + r() * 0.4), d.scale);
+        mtx.compose(new THREE.Vector3(d.x, d.y - 0.2, d.z), q, sc);
+        mesh.setMatrixAt(i, mtx);
+      });
+      mesh.computeBoundingSphere();
+      mesh.castShadow = graphics !== 'low';
+      this.trees.push(mesh);
+      this.scene.add(mesh);
+    }
 
     const rockGeo = new THREE.IcosahedronGeometry(1, 0);
     const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d838f, flatShading: true });
-    const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, Math.max(1, rocks.length));
-    rocks.forEach((d, i) => {
-      q.setFromAxisAngle(up, d.rot);
-      sc.set(d.scale * 1.3, d.scale * 0.7, d.scale);
-      mtx.compose(new THREE.Vector3(d.x, d.y, d.z), q, sc);
-      rockMesh.setMatrixAt(i, mtx);
-    });
-    rockMesh.count = rocks.length;
-    rockMesh.castShadow = graphics !== 'low';
-    this.scene.add(rockMesh);
+    for (const group of blocks(rocks)) {
+      const mesh = new THREE.InstancedMesh(rockGeo, rockMat, group.length);
+      group.forEach((d, i) => {
+        q.setFromAxisAngle(up, d.rot);
+        sc.set(d.scale * 1.3, d.scale * 0.7, d.scale);
+        mtx.compose(new THREE.Vector3(d.x, d.y, d.z), q, sc);
+        mesh.setMatrixAt(i, mtx);
+      });
+      mesh.computeBoundingSphere();
+      mesh.castShadow = graphics !== 'low';
+      this.scene.add(mesh);
+    }
     this.own(treeGeo, treeMat, rockGeo, rockMat);
   }
 
@@ -451,7 +468,12 @@ export class TrackView {
 
   // ---------------------------------------------------------------- per frame
 
-  /** The shadow box follows the focus (the player of the first viewport). */
+  /** Trees cast shadows (off with 3–4 players on the medium level: one shadow pass per viewport). */
+  setTreeShadows(on: boolean) {
+    for (const t of this.trees) t.castShadow = on && graphics !== 'low';
+  }
+
+  /** The shadow box follows the focus (called per viewport with that player's position). */
   update(focus: Vec3) {
     this.sun.position.set(focus.x + SUN.x * 150, focus.y + SUN.y * 150, focus.z + SUN.z * 150);
     this.sun.target.position.set(focus.x, focus.y, focus.z);

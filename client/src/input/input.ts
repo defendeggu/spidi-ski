@@ -1,6 +1,7 @@
 import { loadPrefs } from '../ui/prefs';
 import { isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
 import { rampSteer } from './keyRamp';
+import type { TouchControls } from './touch';
 
 /**
  * Keyboard layouts (concept 5.1). Player 1 on WASD + space, player 2 on the arrow keys + Enter / right Ctrl.
@@ -32,10 +33,11 @@ export interface Controls {
   usesPad: boolean;
 }
 
-/** Which devices drive a skier: a keyboard layout (0, 1) and/or a gamepad (connection order). */
+/** Which devices drive a skier: a keyboard layout (0, 1), a gamepad (connection order) and/or the touch controls. */
 export interface DeviceSlot {
   keys: number | null;
   pad: number | null;
+  touch?: boolean;
 }
 
 class InputManager {
@@ -47,6 +49,8 @@ class InputManager {
   readonly prefs = loadPrefs();
   /** set by the game: arrow keys / space are game keys, not page scrolling */
   inGame = false;
+  /** on-screen controls of a phone or tablet while a game runs (one touch player) */
+  touch: TouchControls | null = null;
 
   constructor() {
     window.addEventListener('keydown', (e) => {
@@ -74,6 +78,15 @@ class InputManager {
   clearPressed() {
     this.pressed.clear();
     this.latched.clear();
+  }
+
+  /** Buttons held right now count as already pressed (a new screen must not react to the press that opened it). */
+  syncPads() {
+    this.padHeld.clear();
+    gamepads().forEach((p, i) => {
+      const s = readPad(p, this.prefs.deadZone);
+      for (const k of ['push', 'back', 'pause', 'camera'] as const) if (s[k]) this.padHeld.add(`${i}:${k}`);
+    });
   }
 
   /** True once per gamepad button press. */
@@ -118,12 +131,23 @@ class InputManager {
         usesPad = !!(p.moveX || p.tuck || p.brake || p.push) || slot.keys === null;
       }
     }
+    const t = slot.touch ? this.touch : null;
+    if (t) {
+      if (t.state.steer) steer = t.state.steer;
+      tuck = Math.max(tuck, t.state.tuck);
+      brake = Math.max(brake, t.state.brake);
+      push ||= t.state.push;
+      if (t.pushTapped) this.latched.add(id);
+      if (t.consume('camera')) camera = true;
+      if (t.consume('pause')) pause = true;
+    }
     return { steer, tuck, brake, push, pushTapped: this.latched.has(id), camera, pause, usesPad };
   }
 
   /** The simulation consumed the latched presses. */
   tickDone() {
     this.latched.clear();
+    if (this.touch) this.touch.pushTapped = false;
   }
 }
 

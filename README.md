@@ -8,12 +8,12 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Übungshang Seetal](docs/uebungshang.png)
 
-## Stand: Version 0.3.0 (Meilensteine M0 bis M2)
+## Stand: Version 0.4.0 (Meilensteine M0 bis M3)
 
-**Rennen und Training auf dem Übungshang „Seetal“**: Countdown, Richtungstore (verpasst = +3 s),
-Zwischenzeiten, Ziel mit Ergebnis-Bildschirm und lokaler Bestzeit. Schanze mit Pre-Jump, Stürze bei schräger
-oder harter Landung, danach Neustart auf der Piste. Dazu Carven, Rutschen, Hocke, Pflug, Abstossen,
-Tiefschnee und Sicherheitsnetze; Verfolger- und Helmkamera; Tastatur und Gamepad. Splitscreen folgt mit M3.
+**Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
+Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
+Zwischenzeiten, Ergebnis mit Rangliste und lokale Bestzeit. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
+Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -24,7 +24,11 @@ Tiefschnee und Sicherheitsnetze; Verfolger- und Helmkamera; Tastatur und Gamepad
 | Kamera | `C` | △ | Y |
 | Pause | `Esc` | Start | Start |
 
+Spieler 2 auf der Tastatur: Pfeiltasten, `Enter` (abstossen/springen), `Shift rechts` (Kamera). Spieler 3 und 4 brauchen ein Gamepad.
+
 Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=uebungshang` (direkt ins Training), `?race=uebungshang` (direkt ins Rennen) und `?figur=1` (Figur aus der Nähe).
+
+![Splitscreen mit 3 Spielern](docs/splitscreen.png)
 
 ![Hauptmenü](docs/menu.png)
 

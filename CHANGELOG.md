@@ -2,6 +2,35 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-21 · M3 Splitscreen + Lobby
+
+### Neu
+- **Lobby mit Geräte-Zuweisung**: Nach *Rennen* oder *Training* drückt jeder seine Taste zum Beitreten.
+  - Beitreten mit Leertaste (Tastatur links), Enter (Tastatur rechts), ✕ / A am Gamepad oder Tippen auf dem Handy.
+  - Jedes Gerät bekommt den nächsten freien Platz mit Farbe, Name und Figur.
+  - Austreten mit ○ / B, Rücktaste oder dem Knopf auf der Karte.
+  - Nochmals drücken, Start / Options oder *Weiter* führt zur Pistenwahl.
+  - Namen sind in der Lobby änderbar und werden gespeichert. Ein einzelner Spieler fährt wie bisher mit allen Geräten.
+- **Splitscreen für 2 bis 4 Spieler**: ein Renderer mit einem Feld pro Spieler.
+  - 2 Spieler übereinander oder nebeneinander (in der Lobby wählbar), 3 und 4 Spieler im 2×2-Raster.
+  - Bei 3 Spielern zeigt das vierte Feld den Führenden von oben und den Stand.
+- **HUD pro Feld** mit Name in der Spielerfarbe und Live-Platzierung. Hinweise passend zum Gerät.
+- **Ergebnis** im Splitscreen: Rangliste mit Zeit, Abstand, Toren und Stürzen; die schnellste Zeit zählt als Bestzeit.
+- **Geister-Fahrer**: Fahrer kollidieren nicht. Wer der Kamera nahe kommt, wird halbdurchsichtig.
+- **Touch-Steuerung** für Handy und Tablet (quer):
+  - Lenkfeld links (oder Neigen, unter *Steuerung* wählbar, mit iOS-Freigabe).
+  - Knöpfe für Hocke, Bremse und Sprung/Abstossen, dazu Kamera und Pause.
+  - Hinweis, das Gerät quer zu halten.
+- **Dynamische Auflösung**: Fällt die Bildrate unter das Ziel (60 FPS, auf Niedrig 30 FPS), sinkt die Auflösung stufenweise bis 60 % und steigt wieder, wenn Luft ist. Die Anzeige steht im Debug-Overlay.
+- **Schatten** pro Feld um den jeweiligen Spieler. Bei 3–4 Spielern auf Mittel werfen die Bäume keine Schatten mehr (ein Schattendurchgang pro Feld).
+- Wald und Felsen in 120-m-Blöcken: Die Kamera überspringt, was sie nicht sieht.
+- Esc pausiert auch, wenn niemand auf der Tastatur spielt.
+- Tests: Plätze in der Lobby (Beitreten, Austreten, Gerätezuteilung), Platzierung, Neigungs-Lenkung, dynamische Auflösung, gespeicherte Einstellungen (auch das Namensfeld älterer Versionen).
+
+### Behoben
+- Ein Menü übernahm den gemerkten Fokus eines anderen Bildschirms (z. B. stand die Pistenwahl auf *Zurück*).
+- Ein Gamepad-Knopf, der beim Bildschirmwechsel noch gedrückt war, löste im nächsten Menü sofort den ersten Knopf aus.
+
 ## [0.3.0] – 2026-12-21 · M2 Sprünge, Stürze, Rennen
 
 ### Neu

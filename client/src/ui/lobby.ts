@@ -1,0 +1,147 @@
+import { audio } from '../audio/audio';
+import { seatColor } from '../game';
+import { gamepads, input } from '../input/input';
+import { isPlayStation } from '../input/padMapping';
+import { deviceLabel, MAX_SEATS, type Device } from '../input/seats';
+import { isTouchDevice, requestTilt } from '../input/touch';
+import type { App } from './app';
+import { html } from './html';
+import type { Mode } from './menus';
+
+/** A second press of the join button continues, but not right after joining (double presses). */
+const CONTINUE_AFTER_MS = 400;
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/**
+ * Local lobby (concept 5.4): every device that presses its button takes the next free seat (colour,
+ * name, figure); ○ / B or Backspace leaves again. Pressing the button once more, Start / Options or
+ * "Weiter" goes on to the piste choice. The lobby polls the devices itself (the menu navigation is off
+ * here, ✕ joins instead of clicking).
+ */
+export function showLobby(app: App, mode: Mode) {
+  const seats = app.seats;
+  const joinedAt = new Map<number, number>();
+  input.clearPressed();
+  input.syncPads();
+  const touch = isTouchDevice();
+
+  const render = () => {
+    const n = seats.count;
+    const cards = seats.seats.map((d, i) => {
+      const color = hex(seatColor(i));
+      if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Leertaste · Enter · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
+      const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
+      const label = deviceLabel(d, pad ? (isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad') : 'Gamepad');
+      return html`<div class="seat taken" style="--c:${color}">
+        <i class="seat-suit"></i>
+        <input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${app.prefs.names[i]}" aria-label="Name Spieler ${i + 1}" />
+        <small>${label}</small>
+        <button class="seat-leave" data-a="leave" data-seat="${i}" title="Austreten">✕ Austreten</button>
+      </div>`;
+    });
+    app.setScreen('lobby', html`
+      <div class="menu panel wide lobby">
+        <h2>${mode === 'race' ? 'Rennen' : 'Training'} · Spieler</h2>
+        <p class="hint">Jeder drückt seine Taste zum Beitreten: <kbd>Leertaste</kbd> (Tastatur links), <kbd>Enter</kbd> (Tastatur rechts),
+          ✕ / A am Gamepad${touch ? ', oder unten tippen' : ''}. Austreten mit ○ / B oder <kbd>Rücktaste</kbd>.
+          Nochmals drücken oder Start: weiter zur Piste.</p>
+        <div class="seats">${cards}</div>
+        ${n === 2 ? html`<div class="toggle split"><span>2 Spieler:</span>
+          <button class="${app.prefs.split2 === 'stacked' ? 'sel' : ''}" data-a="split" data-id="stacked">übereinander</button>
+          <button class="${app.prefs.split2 === 'side' ? 'sel' : ''}" data-a="split" data-id="side">nebeneinander</button></div>` : ''}
+        ${n === 3 ? html`<p class="hint">Bei 3 Spielern zeigt das vierte Feld den Führenden von oben und den Stand.</p>` : ''}
+        <div class="row">
+          <button data-a="back">Zurück</button>
+          ${touch && n < MAX_SEATS ? html`<button class="big" data-a="touch">Hier tippen zum Beitreten</button>` : ''}
+          <button class="go" data-a="go" ${n === 0 ? html`disabled` : ''}>Weiter ▶</button>
+        </div>
+      </div>`);
+    app.bind({
+      name: (el) => {
+        const seat = Number(el.dataset.seat);
+        const v = (el as HTMLInputElement).value.trim().slice(0, 16);
+        app.prefs.names[seat] = v || `Spieler ${seat + 1}`;
+        app.savePrefs();
+      },
+      leave: (el) => {
+        const d = seats.seats[Number(el.dataset.seat)];
+        if (d) leave(d);
+      },
+      split: (el) => {
+        app.prefs.split2 = el.dataset.id === 'side' ? 'side' : 'stacked';
+        app.savePrefs();
+        render();
+      },
+      touch: () => {
+        if (app.prefs.touchSteer === 'tilt') void requestTilt();
+        press({ kind: 'touch' });
+      },
+      back: () => close(() => app.showMain()),
+      go: () => go(),
+    });
+  };
+
+  const join = (d: Device) => {
+    const seat = seats.join(d);
+    if (seat < 0) return;
+    joinedAt.set(seat, performance.now());
+    audio.menuOk();
+    render();
+  };
+  const leave = (d: Device) => {
+    if (seats.leave(d) < 0) return;
+    audio.menuMove();
+    render();
+  };
+  /** the join button: joins, or goes on when the device sits already */
+  const press = (d: Device) => {
+    const seat = seats.indexOf(d);
+    if (seat < 0) join(d);
+    else if (performance.now() - (joinedAt.get(seat) ?? 0) > CONTINUE_AFTER_MS) go();
+  };
+  const go = () => {
+    if (seats.count === 0) return;
+    audio.menuOk();
+    close(() => app.showTracks(mode));
+  };
+
+  // Space and Enter join here: they must not click the focused button as well
+  const keys = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT') return;
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault();
+  };
+  window.addEventListener('keydown', keys, true);
+
+  let raf = 0;
+  const close = (next: () => void) => {
+    cancelAnimationFrame(raf);
+    window.removeEventListener('keydown', keys, true);
+    next();
+  };
+  const poll = () => {
+    raf = requestAnimationFrame(poll);
+    if (app.screen !== 'lobby') {
+      close(() => {});
+      return;
+    }
+    if (input.consume(['Space'])) press({ kind: 'keys', index: 0 });
+    if (input.consume(['Enter', 'NumpadEnter', 'ControlRight'])) press({ kind: 'keys', index: 1 });
+    if (input.consume(['Backspace'])) {
+      const k = seats.lastKeyboard();
+      if (k) leave(k);
+    }
+    if (input.consume(['Escape'])) close(() => app.showMain());
+    gamepads().forEach((_, i) => {
+      const d: Device = { kind: 'pad', index: i };
+      if (input.consumePad(i, 'push')) press(d);
+      if (input.consumePad(i, 'back')) {
+        if (seats.indexOf(d) >= 0) leave(d);
+        else if (seats.count === 0) close(() => app.showMain());
+      }
+      if (input.consumePad(i, 'pause')) go();
+    });
+  };
+  render();
+  raf = requestAnimationFrame(poll);
+}

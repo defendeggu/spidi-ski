@@ -4,25 +4,58 @@ export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
 export type CameraMode = 'chase' | 'helmet';
 
 export interface Prefs {
-  name: string;
+  /** names of the four seats in the lobby */
+  names: string[];
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
+  /** camera of player 1 */
   camera: CameraMode;
+  /** two players: one above the other (concept 14) or side by side */
+  split2: 'stacked' | 'side';
+  /** phones and tablets: steering pad or tilting the device */
+  touchSteer: 'pad' | 'tilt';
 }
 
 const KEY = 'spidi-ski-prefs';
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ name: 'Spieler 1', graphics: 'auto', deadZone: 0.15, camera: 'chase' });
+export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'];
+
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
+  names: DEFAULT_NAMES,
+  graphics: 'auto',
+  deadZone: 0.15,
+  camera: 'chase',
+  split2: 'stacked',
+  touchSteer: 'pad',
+});
+
+/** Reads stored prefs; unknown or broken values fall back to the defaults. */
+export function parsePrefs(raw: string | null): Prefs {
+  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES] };
+  if (!raw) return p;
+  try {
+    const o = JSON.parse(raw) as Partial<Prefs> & { name?: unknown };
+    if (o.graphics && ['auto', 'high', 'medium', 'low'].includes(o.graphics)) p.graphics = o.graphics;
+    if (typeof o.deadZone === 'number' && o.deadZone >= 0 && o.deadZone <= 0.5) p.deadZone = o.deadZone;
+    if (o.camera === 'chase' || o.camera === 'helmet') p.camera = o.camera;
+    if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
+    if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
+    if (Array.isArray(o.names)) o.names.slice(0, 4).forEach((n, i) => typeof n === 'string' && n.trim() && (p.names[i] = n.slice(0, 16)));
+    // up to 0.3: one name for the single player
+    else if (typeof o.name === 'string' && o.name.trim()) p.names[0] = o.name.slice(0, 16);
+  } catch {
+    /* broken: defaults */
+  }
+  return p;
+}
 
 export function loadPrefs(): Prefs {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    return parsePrefs(localStorage.getItem(KEY));
   } catch {
-    /* storage unavailable */
+    return parsePrefs(null);
   }
-  return { ...DEFAULT_PREFS };
 }
 
 export function savePrefs(p: Prefs) {

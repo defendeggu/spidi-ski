@@ -6,7 +6,7 @@ import { buildTrack } from '../track/track';
 import { straightSlope } from '../testTracks';
 import { TRACKS } from '../tracks/index';
 import { uebungshang } from '../tracks/uebungshang';
-import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, raceMs, type Course } from './race';
+import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, raceMs, standings, type Course } from './race';
 
 const course = (): Course => ({ discipline: 'abfahrt', gates: [{ s: 100, d: 5, width: 12 }, { s: 200, d: -5, width: 12 }], splits: [150], finishS: 300 });
 
@@ -102,5 +102,15 @@ describe('piste test with gates (concept 10)', () => {
     expect(r.missed).toBe(0);
     expect(crashes).toBe(0);
     expect(r.splits).toHaveLength(sim.course.splits.length);
+  });
+});
+
+describe('standings', () => {
+  it('finished skiers by time first, then the others by progress', () => {
+    const r = [0, 0, 0, 0].map(() => createRacer(0));
+    r[1].finishMs = 50000;
+    r[3].finishMs = 48000;
+    expect(standings(r, [300, 900, 500, 900])).toEqual([3, 1, 2, 0]);
+    expect(standings(r.map(() => createRacer(0)), [10, 10, 30, 5])).toEqual([2, 0, 1, 3]);
   });
 });
