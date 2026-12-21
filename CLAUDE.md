@@ -1,0 +1,27 @@
+# Spidi Ski – Hinweise für Claude Code
+
+## Projekt
+Ski-Abfahrtsrennen im Browser (Three.js, TypeScript, Vite, Node/ws). Schwesterprojekt von
+Spidi Race (github.com/defendeggu/spidi-race) und Spidi Run – gleicher Stil, gleiche Struktur.
+Konzept: docs/KONZEPT.md.
+
+## Befehle
+- npm run dev        # Client :5173 + Server :8092
+- npm test           # Vitest
+- npm run typecheck
+- npm run build
+- npm run assets     # CC0-Assets laden (ab M4)
+
+## Regeln
+- Spiellogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz, deterministisch.
+- Alle Fahrgefühl-Werte in shared/src/skier/tuning.ts, keine Magic Numbers in der Logik.
+- Pisten sind Daten in shared/src/tracks/. Nach jeder Pistenänderung: npm test (Validierung + Bot-Fahrt).
+- Der Referenz-Hash in shared/src/sim/sim.test.ts ändert sich bei jeder Physik- oder Pistenänderung:
+  bewusst mit `npx vitest run -u` erneuern (alte Replays werden ungültig).
+- Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
+- UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).
+- Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.
+- Nur CC0-Assets. Keine Marken, Logos oder echten Personen.
+- Netzwerknachrichten immer validieren (protocol.ts). Server entscheidet über Tore und Zeiten.
+- Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
+- Neue Mechanik = Test in shared/ + Eintrag im Debug-Overlay (client/src/ui/debug.ts).
