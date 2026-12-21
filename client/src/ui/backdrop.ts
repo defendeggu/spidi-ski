@@ -8,6 +8,8 @@ import { TrackView } from '../render/trackView';
 /**
  * The scene behind the menus: a bot skis down the practice slope, the camera circles it slowly.
  * When it reaches the bottom it starts again at the top.
+ * Developer aid `?figur=1`: the skier stands still, the camera circles close and the poses cycle
+ * (upright → tuck → snowplough → lean → push → air).
  */
 export class Backdrop {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
@@ -42,9 +44,15 @@ export class Backdrop {
     this.raf = requestAnimationFrame(loop);
   }
 
+  private readonly figure = /[?&]figur=1\b/.test(location.search);
+
   private frame(dt: number) {
     const sim = this.sim!, view = this.view!;
     this.time += dt;
+    if (this.figure) {
+      this.showFigure(sim, view);
+      return;
+    }
     this.acc += dt;
     let sk: SkierState = sim.skiers[0];
     while (this.acc >= DT) {
@@ -72,6 +80,31 @@ export class Backdrop {
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(c.focus.x, c.focus.y + 1, c.focus.z);
     view.update(pos);
+    renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
+  }
+
+  private showFigure(sim: Sim, view: TrackView) {
+    document.getElementById('ui')!.style.display = 'none';
+    const sk = sim.skiers[0];
+    const t = this.time;
+    // `&p=<0..5>` holds one pose, `&a=<degrees>` one camera angle (screenshots)
+    const q = new URLSearchParams(location.search);
+    const fixed = q.has('p') ? Number(q.get('p')) : null;
+    const phase = fixed ?? Math.floor(t / 2.5) % 6, k = fixed !== null ? 1 : Math.min(1, (t % 2.5) / 0.8);
+    const pose = { tuck: 0, brake: 0, lean: 0, slip: 0, grounded: true, push: 0 };
+    if (phase === 1) pose.tuck = k;
+    if (phase === 2) pose.brake = k;
+    if (phase === 3) pose.lean = fixed !== null ? 0.8 : Math.sin(t * 2);
+    if (phase === 4) pose.push = fixed !== null ? 0.5 : (t * 1.4) % 1;
+    if (phase === 5) pose.grounded = false;
+    this.model!.update(sk.pos, sk.heading, sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint), pose);
+    const a = sk.heading + (q.has('a') ? (Number(q.get('a')) * Math.PI) / 180 : t * 0.35);
+    // `&z=1`: close-up of the head
+    const near = q.has('z');
+    const r = near ? 0.9 : 2.6;
+    this.camera.position.set(sk.pos.x - Math.sin(a) * r, sk.pos.y + (near ? 1.45 : 1.2), sk.pos.z - Math.cos(a) * r);
+    this.camera.lookAt(sk.pos.x, sk.pos.y + (near ? 1.3 : 0.8), sk.pos.z);
+    view.update(sk.pos);
     renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }
 

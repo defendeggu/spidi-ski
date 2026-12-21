@@ -86,14 +86,17 @@ class InputManager {
     return now && !was;
   }
 
-  /** Reads the devices of one skier. */
-  controls(slot: DeviceSlot): Controls {
+  /** smoothed keyboard steering per keyboard layout (keys are digital, skis are not) */
+  private keySteer = [0, 0];
+
+  /** Reads the devices of one skier for a frame of `dt` seconds. */
+  controls(slot: DeviceSlot, dt = 1 / 60): Controls {
     let steer = 0, tuck = 0, brake = 0, push = false, camera = false, pause = false, usesPad = false;
     const id = `${slot.keys}:${slot.pad}`;
     if (slot.keys !== null) {
       const k = KEYS[slot.keys];
       const d = (codes: readonly string[]) => (this.isDown(codes) ? 1 : 0);
-      steer = d(k.right) - d(k.left);
+      steer = this.keySteer[slot.keys] = rampSteer(this.keySteer[slot.keys], d(k.right) - d(k.left), dt);
       tuck = d(k.tuck);
       brake = d(k.brake);
       push = this.isDown(k.push);
@@ -121,6 +124,18 @@ class InputManager {
   tickDone() {
     this.latched.clear();
   }
+}
+
+/** Keyboard steering builds up in KEY_STEER_UP seconds and lets go faster (KEY_STEER_DOWN): taps steer finely. */
+export const KEY_STEER_UP = 0.3;
+export const KEY_STEER_DOWN = 0.12;
+
+export function rampSteer(current: number, target: number, dt: number) {
+  // releasing, or pressing the other side, first returns to the middle at the faster release rate
+  const goal = current !== 0 && Math.sign(target) !== Math.sign(current) ? 0 : target;
+  const rate = goal === 0 ? 1 / KEY_STEER_DOWN : 1 / KEY_STEER_UP;
+  const step = rate * dt;
+  return Math.abs(goal - current) <= step ? goal : current + Math.sign(goal - current) * step;
 }
 
 /**

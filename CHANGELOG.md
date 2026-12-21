@@ -2,6 +2,19 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.2.1] – 2026-12-21
+
+### Geändert
+- **Realistischere Skifahrer-Figur**: Gelenk-Skelett mit menschlichen Proportionen (ca. 1,75 m), abgerundete Gliedmassen, Beine per Zwei-Knochen-IK (die Schuhe bleiben auf den Ski), Rennanzug mit weissen Seitenstreifen, Helm mit verspiegelter Brille, Handschuhe, Skischuhe mit Schnallen, Stöcke mit Teller, Ski mit Belag, Bindung und aufgebogener Schaufel. Sportlichere Grundhaltung (Knie und Hüfte gebeugt).
+- **Tastatur lenkt weich**: Der Einschlag baut sich in 0,3 s auf und geht in 0,12 s zurück. Kurzes Antippen lenkt fein, Halten voll – bei Tempo rutscht man nicht mehr sofort weg.
+
+### Behoben
+- Pflug: die Skispitzen gingen auseinander statt zusammen.
+- Die Arme waren nach innen abgespreizt, die Stöcke kreuzten sich vor den Beinen.
+
+### Neu
+- Entwickler-Ansicht `?figur=1`: die Figur aus der Nähe, Haltungen im Wechsel (`&p=0..5` hält eine Haltung, `&a=<Grad>` einen Blickwinkel, `&z=1` Nahaufnahme Kopf).
+
 ## [0.2.0] – 2026-12-21 · M1 Fahren auf der Testpiste
 
 ### Neu

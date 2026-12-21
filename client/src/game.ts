@@ -142,7 +142,7 @@ export class Game {
       this.render();
       return;
     }
-    const controls = this.players.map((p) => input.controls(p.setup.slot));
+    const controls = this.players.map((p) => input.controls(p.setup.slot, dt));
     if (controls.some((c) => c.pause)) {
       this.onPause();
       return;
