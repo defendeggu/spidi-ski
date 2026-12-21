@@ -81,7 +81,7 @@ export class DebugOverlay {
     const n = sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const f = (v: number, d = 2) => v.toFixed(d).padStart(7);
     this.stats.textContent = [
-      `FPS     ${this.fps}   Tick ${sim.tick}`,
+      `FPS     ${this.fps}   Tick ${sim.tick}   Auflösung ${Math.round(this.game.renderScale.scale * 100)} %`,
       `Zustand ${sk.grounded ? 'Boden' : `Luft (${sk.airTicks})`}${sk.onPiste ? '' : '  Tiefschnee'}`,
       `Tempo   ${(speedOf(sk) * 3.6).toFixed(1)} km/h`,
       `Hang    ${((Math.acos(n.y) * 180) / Math.PI).toFixed(1)}°`,

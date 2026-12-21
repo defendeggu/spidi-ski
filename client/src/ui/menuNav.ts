@@ -42,14 +42,22 @@ export class MenuNav {
   private held = new Map<number, { dir: Dir | null; next: number; ok: boolean; back: boolean }>();
   /** last focus target, restored when a screen is re-rendered with the same buttons */
   private lastKey = '';
+  /** screen the remembered focus belongs to: another screen starts at its own first button */
+  private lastScreen = '';
+  private screen = '';
 
   constructor(
     private root: HTMLElement,
     private active: () => boolean,
   ) {
+    let was = false;
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      if (this.active()) this.poll(now);
+      const on = this.active();
+      // buttons still held from the lobby or the game must not press the first menu button
+      if (on && !was) this.syncHeld();
+      was = on;
+      if (on) this.poll(now);
     };
     this.raf = requestAnimationFrame(loop);
     window.addEventListener('keydown', (e) => {
@@ -67,16 +75,30 @@ export class MenuNav {
     });
     document.addEventListener('focusin', (e) => {
       const el = e.target as HTMLElement;
-      if (this.root.contains(el)) this.lastKey = keyOf(el);
+      if (this.root.contains(el)) {
+        this.lastKey = keyOf(el);
+        this.lastScreen = this.screen;
+      }
     });
   }
 
   /** Called after a screen was rendered: focus the remembered button or the first one. */
-  focusFirst() {
+  focusFirst(screen = this.screen) {
+    this.screen = screen;
     const list = candidates(this.root);
-    const again = list.find((el) => keyOf(el) === this.lastKey);
+    const again = screen === this.lastScreen ? list.find((el) => keyOf(el) === this.lastKey) : undefined;
     const auto = this.root.querySelector<HTMLElement>('[autofocus]');
     (again ?? auto ?? list[0])?.focus({ preventScroll: false });
+  }
+
+  private syncHeld() {
+    gamepads().forEach((pad, i) => {
+      const s = readPad(pad, 0.5);
+      const st = this.held.get(i) ?? { dir: null, next: 0, ok: false, back: false };
+      st.ok = s.push;
+      st.back = s.back;
+      this.held.set(i, st);
+    });
   }
 
   private poll(now: number) {

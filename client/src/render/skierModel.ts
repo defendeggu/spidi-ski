@@ -314,6 +314,23 @@ export class SkierModel {
     for (const a of this.arms) a.shoulder.rotation.set(1.2 + flail * 0.8, 0, a.side * (1.1 + flail * 0.4));
   }
 
+  private opacity = 1;
+
+  /** Other skiers close to a camera turn see-through (concept 6.1: ghosts, no collisions). */
+  setOpacity(a: number) {
+    if (Math.abs(a - this.opacity) < 0.02) return;
+    this.opacity = a;
+    for (const m of this.mats) {
+      // switched once and kept: toggling `transparent` per viewport would rebuild the material state every frame
+      if (!m.transparent) {
+        m.transparent = true;
+        m.needsUpdate = true;
+      }
+      m.opacity = a;
+      m.depthWrite = a >= 0.99;
+    }
+  }
+
   dispose() {
     this.geos.forEach((g) => g.dispose());
     this.mats.forEach((m) => m.dispose());

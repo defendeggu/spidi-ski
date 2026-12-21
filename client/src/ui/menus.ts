@@ -1,6 +1,7 @@
 import { buildTrack, TRACKS, type TrackDef } from '@spidi-ski/shared';
-import type { RunResult } from '../game';
+import { seatColor, type RunResult } from '../game';
 import { padKindAt } from '../input/input';
+import { requestTilt } from '../input/touch';
 import type { App } from './app';
 import { bestTime, formatDiff, type BestTime } from './bestTimes';
 import { html } from './html';
@@ -30,7 +31,7 @@ export function showMain(app: App) {
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, { race: () => app.showTracks('race'), training: () => app.showTracks('training') });
+  bindMain(app, { race: () => app.showLobby('race'), training: () => app.showLobby('training') });
 }
 
 export function graphicsToggle(app: App) {
@@ -83,42 +84,59 @@ export function showTracks(app: App, mode: Mode, autostart?: string) {
           </button>`;
         })}
       </div>
-      <div class="row"><button data-a="back">Zurück</button></div>
+      <div class="row"><button data-a="back">Zurück</button><span class="hint">${app.seats.count > 1 ? `${app.seats.count} Spieler · Splitscreen` : '1 Spieler'}</span></div>
     </div>`);
   app.bind({
     play: (el) => {
       const t = TRACKS.find((x) => x.id === el.dataset.id);
       if (t) app.startGame(t, mode);
     },
-    back: () => app.showMain(),
+    back: () => app.showLobby(mode),
   });
 }
 
-/** Result screen after a race (concept 5): time, penalties, falls, split times against the best run. */
+/**
+ * Result screen after a race (concept 5): one player sees time, penalties, falls and split times against
+ * the best run; in splitscreen the ranking of all players. `results` are sorted, fastest first.
+ */
 export function showResults(
   app: App,
   track: TrackDef,
   results: RunResult[],
   before: BestTime | null,
-  record: boolean,
+  recordSeat: number,
   actions: { again: () => void; other: () => void; quit: () => void },
 ) {
-  const me = results[0];
   const t = (ms: number) => formatTime(ms / 1000, true);
   const diff = (ms: number, ref: number | undefined) =>
     ref ? html`<span class="${ms < ref ? 'faster' : 'slower'}">${formatDiff(ms - ref)}</span>` : '';
-  app.setScreen('results', html`
-    <div class="menu panel overlay results">
-      <h2>${track.name} · Ziel</h2>
+  const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+  const recordRun = results.find((r) => r.seat === recordSeat);
+  const best = recordRun
+    ? html`<div class="result-record">Neue Bestzeit${results.length > 1 ? html`: ${recordRun.name}` : ''}!${before ? html` <small>(vorher ${t(before.ms)})</small>` : ''}</div>`
+    : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${diff(results[0].ms, before.ms)}</div>` : '';
+  const me = results[0];
+  const body = results.length === 1
+    ? html`
       <div class="result-time">${t(me.ms)}</div>
-      ${record
-        ? html`<div class="result-record">Neue Bestzeit!${before ? html` <small>(vorher ${t(before.ms)})</small>` : ''}</div>`
-        : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${diff(me.ms, before.ms)}</div>` : ''}
+      ${best}
       <table class="result-table">
         ${me.splits.map((s, i) => html`<tr><td>Zwischenzeit ${i + 1}</td><td>${t(s)}</td><td>${diff(s, before?.splits[i])}</td></tr>`)}
         <tr><td>Tore verpasst</td><td>${me.missed}</td><td>${me.missed ? `+${me.missed * 3} s` : ''}</td></tr>
         <tr><td>Stürze</td><td>${me.crashes}</td><td></td></tr>
-      </table>
+      </table>`
+    : html`
+      ${best}
+      <table class="result-table ranking">
+        <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
+        ${results.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}">
+          <td>${k + 1}.</td><td><i class="dot" style="background:${hex(seatColor(r.seat))}"></i>${r.name}</td><td>${t(r.ms)}</td>
+          <td>${k ? `+${((r.ms - me.ms) / 1000).toFixed(2)}` : ''}</td><td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
+      </table>`;
+  app.setScreen('results', html`
+    <div class="menu panel overlay results">
+      <h2>${track.name} · Ziel</h2>
+      ${body}
       <button class="big" data-a="again" autofocus>Nochmal</button>
       <button class="big secondary" data-a="other">Andere Piste</button>
       <button class="big secondary" data-a="quit">Hauptmenü</button>
@@ -144,10 +162,15 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <tr><td>Kamera wechseln</td><td>${k('C')}</td><td>${k('Shift rechts')}</td><td>△</td><td>Y</td></tr>
         <tr><td>Pause</td><td colspan="2">${k('Esc')} / ${k('P')}</td><td>Start / Options</td><td>Start</td></tr>
       </table>
+      <p class="hint">Handy und Tablet (quer halten): links lenken, rechts Hocke, Bremse und Sprung. Mehrere Spieler: im Rennen- oder Trainingsmenü
+      drückt jeder seine Taste zum Beitreten – bis zu 4 im Splitscreen, Spieler 3 und 4 mit Gamepad.</p>
       <p class="hint">${pad ? `Gamepad erkannt (${pad === 'playstation' ? 'PlayStation' : 'Xbox / Standard'}).` : 'Kein Gamepad erkannt – eine Taste am Gamepad drücken, dann erscheint es hier.'}
       In den Menüs: Steuerkreuz wählt, ✕ / A bestätigt, ○ / B geht zurück. Spieler 3 und 4 brauchen ein Gamepad.</p>
       <div class="opts">
         <label>Toter Bereich Stick <span class="stepper"><button data-a="deadDown">−</button><b>${pct(p.deadZone)}</b><button data-a="deadUp">+</button></span></label>
+        <label>Touch-Lenkung <span class="toggle">
+          <button class="${p.touchSteer === 'pad' ? 'sel' : ''}" data-a="steerPad">Lenkfeld</button>
+          <button class="${p.touchSteer === 'tilt' ? 'sel' : ''}" data-a="steerTilt">Neigen</button></span></label>
       </div>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
@@ -161,6 +184,15 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
     back,
     deadDown: change(() => (p.deadZone = round(Math.max(0.05, p.deadZone - 0.05)))),
     deadUp: change(() => (p.deadZone = round(Math.min(0.5, p.deadZone + 0.05)))),
+    steerPad: change(() => (p.touchSteer = 'pad')),
+    steerTilt: () => {
+      // iOS asks for the tilt permission in a tap
+      void requestTilt().then((ok) => {
+        if (ok) p.touchSteer = 'tilt';
+        app.savePrefs();
+        showControls(app, back);
+      });
+    },
   });
 }
 

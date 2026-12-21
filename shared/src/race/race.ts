@@ -149,3 +149,18 @@ export function progressRacer(r: RacerState, course: Course, from: { s: number; 
     r.events |= RACE_EV.finish;
   }
 }
+
+/**
+ * Order of the skiers for the standings (concept 6.1): finished ones by their time, then the ones still
+ * racing by how far down the piste they are. Returns skier indices, leader first.
+ */
+export function standings(racers: readonly RacerState[], progress: readonly number[]): number[] {
+  return racers
+    .map((r, i) => i)
+    .sort((a, b) => {
+      const fa = racers[a].finishMs, fb = racers[b].finishMs;
+      if (fa && fb) return fa - fb || a - b;
+      if (fa || fb) return fa ? -1 : 1;
+      return progress[b] - progress[a] || a - b;
+    });
+}

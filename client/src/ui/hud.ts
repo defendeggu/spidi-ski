@@ -12,13 +12,17 @@ export class Hud {
   private split: HTMLElement;
   private splitUntil = 0;
   private gates: HTMLElement;
+  private place: HTMLElement;
   private lastCount = '';
+  private lastPlace = '';
 
-  constructor(parent: HTMLElement, trackName: string, hint: string) {
+  /** `player`: name and suit colour, shown in splitscreen so everybody finds his field */
+  constructor(parent: HTMLElement, trackName: string, hint: string, player?: { name: string; color: string }) {
     this.root = document.createElement('div');
     this.root.className = 'hud ski-hud';
     setHtml(this.root, html`
       <div class="hud-tl">
+        ${player ? html`<div class="hud-player" style="--c:${player.color}"><i></i>${player.name}</div>` : ''}
         <div class="hud-track">${trackName}</div>
         <div class="hud-time" data-h="time">0:00.0</div>
         <div class="hud-split" data-h="split"></div>
@@ -26,6 +30,7 @@ export class Hud {
       </div>
       <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
+      <div class="hud-place" data-h="place"></div>
       <div class="hud-br"><span data-h="speed">0</span><small>km/h</small></div>
       <div class="hud-msg" data-h="msg"></div>
       <div class="hud-hint">${hint}</div>`);
@@ -38,10 +43,19 @@ export class Hud {
     this.count = q('count');
     this.split = q('split');
     this.gates = q('gates');
+    this.place = q('place');
+  }
+
+  /** Live placing in splitscreen ("2. / 4"), empty for a single player. */
+  setPlace(place: number, of: number) {
+    const text = of > 1 ? `${place}.` : '';
+    if (text === this.lastPlace) return;
+    this.lastPlace = text;
+    setHtml(this.place, of > 1 ? html`${text}<small>/ ${of}</small>` : html``);
   }
 
   /** Position and size of the viewport in fractions of the window. */
-  place(rect: [number, number, number, number]) {
+  placeAt(rect: [number, number, number, number]) {
     const [x, y, w, h] = rect;
     Object.assign(this.root.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
     this.root.classList.toggle('compact', w < 1 || h < 1);

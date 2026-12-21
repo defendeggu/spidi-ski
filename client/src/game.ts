@@ -1,21 +1,37 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, DT, EV, HZ, makeInput, RACE, RACE_EV, raceMs, Sim, speedOf, ticks,
+  angleDiff, BTN, DT, EV, HZ, makeInput, RACE, RACE_EV, raceMs, Sim, speedOf, standings, ticks,
   type Discipline, type SkierState, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
-import { input, rumble, type DeviceSlot } from './input/input';
-import { renderViewports } from './renderer';
+import { input, PAUSE_KEYS, rumble, type DeviceSlot } from './input/input';
+import { isTouchDevice, TouchControls } from './input/touch';
+import { graphics, renderViewports, setRenderScale, targetFps, type Viewport } from './renderer';
+import { RenderScale } from './render/renderScale';
 import { SkierModel, SUIT_COLORS } from './render/skierModel';
 import { TrackView } from './render/trackView';
 import { formatDiff, type BestTime } from './ui/bestTimes';
 import { DebugOverlay } from './ui/debug';
+import { html, setHtml } from './ui/html';
 import { formatTime, Hud } from './ui/hud';
+import type { Prefs } from './ui/prefs';
 
 export interface PlayerSetup {
   name: string;
   slot: DeviceSlot;
+  /** lobby seat: suit colour */
+  seat: number;
+}
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+export const seatColor = (seat: number) => SUIT_COLORS[seat % SUIT_COLORS.length];
+
+/** Control hint of a player's devices for the bottom of his field. */
+function hintFor(slot: DeviceSlot, solo: boolean) {
+  if (slot.keys === 1 && !solo) return '←/→ lenken · ↑ Hocke · ↓ bremsen · Enter abstossen/springen · Shift rechts Kamera';
+  if (slot.keys !== null) return 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera · Esc Pause';
+  return 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen/springen · △ Kamera';
 }
 
 export interface GameOptions {
@@ -28,11 +44,15 @@ export interface GameOptions {
   best: BestTime | null;
   /** `?debug=1`: overlay with tuning sliders and the racing line */
   debug: boolean;
+  /** layout of two players, touch steering */
+  split2: Prefs['split2'];
+  touchSteer: Prefs['touchSteer'];
 }
 
 /** Result of one player's run. */
 export interface RunResult {
   name: string;
+  seat: number;
   ms: number;
   splits: number[];
   missed: number;
@@ -43,6 +63,13 @@ export interface RunResult {
 const PUSH_ANIM = 22;
 /** time between crossing the finish line and the result screen (ms) */
 const RESULT_DELAY = 2500;
+/** other skiers closer than this to a camera fade out (m), down to GHOST_MIN opacity */
+const GHOST_NEAR = 9;
+const GHOST_MIN = 0.3;
+/** overview camera of the fourth field: metres behind, above and ahead of the leader */
+const OVERVIEW_BACK = 28;
+const OVERVIEW_HIGH = 24;
+const OVERVIEW_AHEAD = 12;
 
 /** Snapshot of a skier for interpolating between two ticks. */
 interface Snap {
@@ -77,6 +104,11 @@ export class Game {
   private debug: DebugOverlay | null = null;
   /** performance.now() when everybody had finished (result screen follows) */
   private doneAt = 0;
+  private readonly rects: [number, number, number, number][];
+  /** 3 players: the fourth field shows the leader from above and the standings (concept 5.4) */
+  private overview: { camera: THREE.PerspectiveCamera; panel: HTMLDivElement; pos: THREE.Vector3 } | null = null;
+  private touch: TouchControls | null = null;
+  readonly renderScale = new RenderScale(targetFps);
   paused = false;
   onPause: () => void = () => {};
   /** race mode: everybody is through the finish */
@@ -88,22 +120,37 @@ export class Game {
   ) {
     this.sim = this.newSim();
     this.view = new TrackView(opts.track, this.sim.course);
-    const rects = viewportRects(opts.players.length);
+    const n = opts.players.length;
+    const solo = n === 1;
+    this.rects = viewportRects(n, opts.split2 === 'side');
+    // one shadow pass per viewport: with 3–4 fields only the skiers and buildings cast shadows
+    if (n >= 3 && graphics !== 'high') this.view.setTreeShadows(false);
     this.players = opts.players.map((setup, i) => {
-      const model = new SkierModel(SUIT_COLORS[i % SUIT_COLORS.length]);
+      const model = new SkierModel(seatColor(setup.seat));
       this.view.scene.add(model.group);
       const sk = this.sim.skiers[i];
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
       if (i === 0) cam.mode = input.prefs.camera;
-      const hint = setup.slot.pad !== null && setup.slot.keys === null
-        ? 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen/springen · △ Kamera'
-        : 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera · Esc Pause';
       const label = opts.mode === 'race' ? `${opts.track.name} · Rennen` : opts.track.name;
-      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hint}`);
-      hud.place(rects[i]);
+      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, solo ? undefined : { name: setup.name, color: hex(seatColor(setup.seat)) });
+      hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
       return { setup, model, cam, camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), hud, prev: snap(sk), pushAge: 99 };
     });
+    if (n === 3) {
+      const panel = document.createElement('div');
+      panel.className = 'hud-standings';
+      const [x, y, w, h] = this.rects[3] ?? [0.5, 0.5, 0.5, 0.5];
+      Object.assign(panel.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
+      hudLayer.appendChild(panel);
+      this.overview = { camera: new THREE.PerspectiveCamera(55, 1, 0.5, 9000), panel, pos: new THREE.Vector3() };
+      this.rects.push(this.rects[3] ?? [0.5, 0.5, 0.5, 0.5]);
+    }
+    // phones and tablets: on-screen controls for the touch player
+    if (isTouchDevice() && opts.players.some((p) => p.slot.touch)) {
+      this.touch = new TouchControls(hudLayer, opts.touchSteer);
+      input.touch = this.touch;
+    }
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
@@ -131,7 +178,7 @@ export class Game {
       this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
-    if (this.opts.mode === 'training') this.players[0].hud.message('Leertaste / ✕: abstossen!', performance.now(), 3);
+    if (this.opts.mode === 'training') for (const p of this.players) p.hud.message('Abstossen: Leertaste / Enter / ✕ / A', performance.now(), 3);
   }
 
   resume() {
@@ -172,12 +219,15 @@ export class Game {
 
   private frame(dt: number) {
     this.debug?.frame(dt);
+    const scale = this.renderScale.frame(dt);
+    if (scale !== null) setRenderScale(scale);
     if (this.paused) {
       this.render();
       return;
     }
     const controls = this.players.map((p) => input.controls(p.setup.slot, dt));
-    if (controls.some((c) => c.pause)) {
+    // Esc pauses also when nobody plays on the keyboard
+    if (controls.some((c) => c.pause) || input.consume(PAUSE_KEYS)) {
       this.onPause();
       return;
     }
@@ -215,6 +265,8 @@ export class Game {
 
     const alpha = this.acc / DT;
     const now = performance.now();
+    const order = standings(sim.racers, sim.skiers.map((s) => s.s));
+    this.updateOverview(order, dt);
     this.players.forEach((p, i) => {
       const sk = sim.skiers[i];
       const r = sim.racers[i];
@@ -233,6 +285,7 @@ export class Game {
       p.cam.update(dt, this.camTarget(sk, pos, heading), (x, z) => sim.track.heightAt(x, z, sk.hint).y);
       const speed = speedOf(sk);
       p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
+      p.hud.setPlace(order.indexOf(i) + 1, order.length);
       // countdown: 3 – 2 – 1 – LOS!
       if (sim.waiting) p.hud.countdown(String(Math.ceil((sim.startTick - sim.tick) / HZ)));
       else if (sim.startTick > 0 && sim.tick - sim.startTick < HZ) p.hud.countdown('LOS!');
@@ -250,7 +303,7 @@ export class Game {
         this.doneAt = Infinity;
         this.onFinish(this.players.map((p, i) => {
           const r = sim.racers[i];
-          return { name: p.setup.name, ms: r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes };
+          return { name: p.setup.name, seat: p.setup.seat, ms: r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes };
         }));
       }
     }
@@ -310,30 +363,75 @@ export class Game {
   /** the input manager owns the prefs; the App persists them */
   onPrefsChanged: () => void = () => {};
 
+  /** 3 players: camera high behind the leader, standings list in the fourth field. */
+  private updateOverview(order: number[], dt: number) {
+    const o = this.overview;
+    if (!o) return;
+    const sim = this.sim;
+    // high behind the leader along the piste, looking a little ahead of him
+    const lead = sim.skiers[order[0]];
+    const tg = sim.track.tangent(lead.s);
+    const want = new THREE.Vector3(lead.pos.x - tg.x * OVERVIEW_BACK, lead.pos.y + OVERVIEW_HIGH, lead.pos.z - tg.z * OVERVIEW_BACK);
+    o.pos.lerp(want, o.pos.lengthSq() ? Math.min(1, dt * 2) : 1);
+    o.camera.position.copy(o.pos);
+    o.camera.lookAt(lead.pos.x + tg.x * OVERVIEW_AHEAD, lead.pos.y, lead.pos.z + tg.z * OVERVIEW_AHEAD);
+    const rows = order.map((i, k) => {
+      const p = this.players[i], r = sim.racers[i];
+      const info = r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
+      return html`<li>${k + 1}. <i style="background:${hex(seatColor(p.setup.seat))}"></i>${p.setup.name}<span>${info}</span></li>`;
+    });
+    setHtml(o.panel, html`<h3>Stand</h3><ol>${rows}</ol>`);
+  }
+
   private render() {
-    const rects = viewportRects(this.players.length);
-    this.view.update(this.sim.skiers[0].pos);
-    renderViewports(
-      this.view.scene,
-      this.players.map((p, i) => {
-        const c = p.cam;
-        p.camera.position.set(c.position.x, c.position.y, c.position.z);
-        p.camera.lookAt(c.look.x, c.look.y, c.look.z);
-        if (Math.abs(p.camera.fov - c.fov) > 0.05) {
-          p.camera.fov = c.fov;
-          p.camera.updateProjectionMatrix();
-        }
-        // the own figure is hidden in the helmet view of a single player
-        p.model.group.visible = !(c.mode === 'helmet' && this.players.length === 1);
-        return { camera: p.camera, rect: rects[i] };
-      }),
-    );
+    const n = this.players.length;
+    const views: Viewport[] = this.players.map((p, i) => {
+      const c = p.cam;
+      p.camera.position.set(c.position.x, c.position.y, c.position.z);
+      p.camera.lookAt(c.look.x, c.look.y, c.look.z);
+      if (Math.abs(p.camera.fov - c.fov) > 0.05) {
+        p.camera.fov = c.fov;
+        p.camera.updateProjectionMatrix();
+      }
+      return {
+        camera: p.camera,
+        rect: this.rects[i],
+        before: () => {
+          // shadow box around this player; others close to this camera turn see-through
+          this.view.update(p.model.group.position);
+          this.players.forEach((q, j) => {
+            // the own figure is hidden in the helmet view
+            q.model.group.visible = !(j === i && c.mode === 'helmet');
+            const d = j === i ? Infinity : p.camera.position.distanceTo(q.model.group.position);
+            q.model.setOpacity(Math.max(GHOST_MIN, Math.min(1, d / GHOST_NEAR)));
+          });
+        },
+      };
+    });
+    const o = this.overview;
+    if (o && n === 3)
+      views.push({
+        camera: o.camera,
+        rect: this.rects[3],
+        before: () => {
+          this.view.update(this.sim.skiers[0].pos);
+          for (const q of this.players) {
+            q.model.group.visible = true;
+            q.model.setOpacity(1);
+          }
+        },
+      });
+    renderViewports(this.view.scene, views);
   }
 
   dispose() {
     cancelAnimationFrame(this.raf);
     audio.stopRide();
     input.inGame = false;
+    setRenderScale(1);
+    this.touch?.dispose();
+    if (input.touch === this.touch) input.touch = null;
+    this.overview?.panel.remove();
     this.debug?.dispose();
     for (const p of this.players) {
       p.hud.dispose();

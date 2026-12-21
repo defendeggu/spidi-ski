@@ -4,6 +4,8 @@ import { Game, type RunResult } from '../game';
 import { input } from '../input/input';
 import { Backdrop } from './backdrop';
 import { bestTime, submitTime } from './bestTimes';
+import { Seats } from '../input/seats';
+import { showLobby } from './lobby';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
 import { showControls, showCredits, showMain, showResults, showTracks, type Mode } from './menus';
@@ -23,12 +25,15 @@ export class App {
   readonly nav: MenuNav;
   game: Game | null = null;
   screen = '';
+  /** who plays on this device (lobby, concept 5.4); kept between races */
+  readonly seats = new Seats();
 
   constructor() {
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
-    this.nav = new MenuNav(this.ui, () => this.screen !== 'game');
+    // the lobby reads the gamepads itself (✕ joins there instead of clicking)
+    this.nav = new MenuNav(this.ui, () => this.screen !== 'game' && this.screen !== 'lobby');
     // `?track=<id>` jumps straight onto a piste for training, `?race=<id>` into a race (development)
     const direct = /[?&](track|race)=([a-z0-9-]+)/.exec(location.search);
     if (direct) showTracks(this, direct[1] === 'race' ? 'race' : 'training', direct[2]);
@@ -43,7 +48,7 @@ export class App {
     this.screen = name;
     this.ui.className = '';
     setHtml(this.ui, content);
-    this.nav.focusFirst();
+    this.nav.focusFirst(name);
   }
 
   bind(actions: Record<string, (el: HTMLElement) => void>) {
@@ -57,24 +62,29 @@ export class App {
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
   showTracks(mode: Mode) { showTracks(this, mode); }
+  showLobby(mode: Mode) { showLobby(this, mode); }
 
   // ---------------------------------------------------------------- running a session
 
   /**
-   * Training (free riding) or a race on a piste: one player on keyboard 1 and the first gamepad
-   * (splitscreen with more players follows in M3). Only the downhill is raced so far (concept 3.1).
+   * Training (free riding) or a race on a piste with the players of the lobby (splitscreen with 2–4).
+   * Without a lobby (`?race=`) one player drives with keyboard 1, the first gamepad and touch.
+   * Only the downhill is raced so far (concept 3.1).
    */
   startGame(track: TrackDef, mode: Mode) {
     this.backdrop.hide();
     this.game?.dispose();
     const discipline: Discipline = 'abfahrt';
+    const seated = this.seats.count ? this.seats.players() : [{ seat: 0, slot: { keys: 0, pad: 0, touch: true } }];
     const game = new Game(this.hudLayer, {
       track,
       mode,
       discipline,
       best: bestTime(track.id, discipline),
       debug: this.debug,
-      players: [{ name: this.prefs.name, slot: { keys: 0, pad: 0 } }],
+      split2: this.prefs.split2,
+      touchSteer: this.prefs.touchSteer,
+      players: seated.map((p) => ({ name: this.prefs.names[p.seat], slot: p.slot, seat: p.seat })),
     });
     this.game = game;
     // debug: reachable from the browser console
@@ -93,11 +103,11 @@ export class App {
     const g = this.game;
     if (!g) return;
     const before = bestTime(track.id, discipline);
-    const me = results[0];
-    // a run with missed gates still counts (arcade rules: +3 s per gate)
-    const record = submitTime(track.id, discipline, { ms: me.ms, splits: me.splits, name: me.name });
+    // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
+    const ranked = [...results].sort((a, b) => a.ms - b.ms);
+    const recordSeat = ranked.find((r) => submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
     g.pause();
-    showResults(this, track, results, before, record, {
+    showResults(this, track, ranked, before, recordSeat, {
       again: () => {
         g.restart();
         // the next run compares with the (possibly new) best time

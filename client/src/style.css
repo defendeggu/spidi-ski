@@ -171,6 +171,20 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .hud-count.show { animation: count-pop 1s ease-out forwards; }
 @keyframes count-pop { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.9); } }
 .hud.compact .hud-count { font-size: 72px; }
+.hud-player { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; color: #fff; }
+.hud-player i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 2px #fff; }
+.hud-place { position: absolute; right: 22px; top: 14px; font-size: 52px; color: #fff; line-height: 1; }
+.hud-place small { font-size: 20px; margin-left: 4px; color: var(--ice); }
+.hud.compact .hud-place { font-size: 36px; }
+.hud.compact .hud-track { display: none; }
+/* splitscreen: a thin frame separates the fields */
+.hud.compact { box-shadow: inset 0 0 0 1px rgba(0, 10, 30, 0.6); }
+.hud-standings { position: absolute; pointer-events: none; padding: 14px 18px; font-family: var(--race); font-style: italic; color: #fff; text-shadow: 2px 2px 0 rgba(0, 20, 50, 0.75); box-shadow: inset 0 0 0 1px rgba(0, 10, 30, 0.6); }
+.hud-standings h3 { margin: 0 0 6px; font-size: 18px; color: var(--ice); }
+.hud-standings ol { margin: 0; padding: 0; list-style: none; font-size: 20px; }
+.hud-standings li { display: flex; gap: 8px; align-items: center; }
+.hud-standings li i { width: 12px; height: 12px; border-radius: 3px; }
+.hud-standings li span { margin-left: auto; font-size: 16px; color: var(--ice); }
 .hud-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-family: Verdana, sans-serif; font-style: normal; font-size: 12px; opacity: 0.8; }
 .hud.compact .hud-time { font-size: 24px; }
 .hud.compact .hud-br { font-size: 42px; bottom: 14px; }
@@ -192,3 +206,45 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .debug-slider input { width: 100%; }
 .debug button { padding: 3px 8px; font-size: 12px; margin: 6px 4px 0 0; }
 .hud:has(~ .debug) .hud-br { right: 340px; }
+
+/* ---------------------------------------------------------------- local lobby */
+.seats { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 12px; width: 100%; margin: 8px 0; }
+.seat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; border-radius: 6px; border: 2px solid var(--c); min-height: 150px; justify-content: center; text-align: center; }
+.seat.free { border-style: dashed; opacity: 0.7; }
+.seat.free b { font-family: var(--race); font-style: italic; font-size: 20px; }
+.seat.free small { font-size: 12px; color: var(--ice); }
+.seat.taken { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 45%, transparent), rgba(10, 20, 50, 0.6)); }
+.seat-suit { width: 34px; height: 46px; border-radius: 14px 14px 6px 6px; background: var(--c); box-shadow: 0 0 0 3px #fff; }
+.seat input.name { width: 100%; max-width: 150px; text-align: center; }
+.seat small { font-size: 12px; color: #e4eeff; }
+.seat-leave { font-size: 12px; padding: 3px 8px; }
+.toggle.split { align-items: center; justify-content: center; }
+@media (max-width: 760px) { .seats { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------------------------------------------------------------- touch controls (phones, tablets) */
+.touch { position: absolute; inset: 0; z-index: 5; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+.touch-steer { position: absolute; left: 0; bottom: 0; width: 42%; height: 62%; pointer-events: auto; touch-action: none; }
+.touch-steer.tilt { pointer-events: none; }
+.touch-tilt-hint { position: absolute; left: 24px; bottom: 80px; font: 700 13px Verdana, sans-serif; color: #fff; opacity: 0.7; }
+.touch-track { position: absolute; left: 24px; bottom: 34px; width: 180px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.35); }
+.touch-knob { position: absolute; left: 90px; bottom: 16px; width: 54px; height: 54px; border-radius: 50%; background: rgba(143, 220, 255, .8); border: 3px solid #fff; transition: transform 0.05s; }
+.touch-right { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(2, 84px); grid-auto-rows: 84px; gap: 10px; pointer-events: auto; }
+.touch-btn { border-radius: 18px; border: 3px solid rgba(255,255,255,.55); background: rgba(10, 30, 70, .45); color: #fff; font: 900 15px Arial, sans-serif; touch-action: none; padding: 0; }
+.touch-btn.on { background: rgba(143, 220, 255, .75); color: #0a1838; }
+.touch-btn.tuck { grid-column: 2; grid-row: 1 / span 2; background: rgba(58, 160, 230, .5); }
+.touch-btn.jump { grid-column: 1; grid-row: 1; }
+.touch-btn.brake { grid-column: 1; grid-row: 2; }
+.touch-top { position: absolute; top: 12px; right: 140px; display: flex; gap: 8px; pointer-events: auto; }
+.touch-mini { width: 52px; height: 52px; border-radius: 14px; border: 2px solid rgba(255,255,255,.5); background: rgba(10,30,70,.45); font-size: 22px; touch-action: none; padding: 0; }
+.touch-rotate { display: none; position: absolute; inset: 0; background: rgba(5, 8, 30, .92); color: #fff; font: 700 22px Arial, sans-serif; align-items: center; justify-content: center; text-align: center; pointer-events: auto; }
+@media (orientation: portrait) { .touch-rotate { display: flex; } }
+/* touch layout: speed at the bottom centre between steering pad and buttons, no keyboard hints */
+.touch-on .hud-br { right: auto; left: 50%; bottom: 6px; width: 180px; margin-left: -90px; text-align: center; font-size: 46px; }
+.touch-on .hud-hint { display: none; }
+
+.result-table.ranking th { font-size: 12px; color: var(--ice); text-align: left; padding: 2px 10px; font-weight: normal; }
+.result-table.ranking td:nth-child(2) { text-align: left; }
+.result-table.ranking td:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.result-table.ranking tr.winner td { font-family: var(--race); font-style: italic; font-size: 20px; color: #ffe27a; }
+.result-table .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.touch-btn small { display: block; font-size: 10px; font-weight: 700; opacity: 0.8; }
