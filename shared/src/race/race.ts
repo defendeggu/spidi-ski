@@ -1,0 +1,151 @@
+import { clamp } from '../math';
+import type { Track } from '../track/track';
+import { GATE_WIDTH, type Discipline } from '../trackSchema';
+
+/**
+ * Race rules (concept chapter 5): countdown, gates with time penalty, split times and the finish line.
+ * Pure data and functions; the Sim keeps one RacerState per skier and the server decides with the same
+ * code (concept 7.2).
+ */
+export const RACE = {
+  /** countdown before the start signal (ms) */
+  countdownMs: 3000,
+  /** a missed gate costs this much time (ms) */
+  gatePenaltyMs: 3000,
+  /** the finish line lies this far before the end of the piste (the run-out follows) */
+  finishBeforeEnd: 35,
+  /** generated gates ('auto'): first one at this fraction, spacing in metres per discipline */
+  autoFirst: 0.06,
+  autoSpacing: { abfahrt: 120, riesenslalom: 30, superg: 55 } as Record<Discipline, number>,
+  /** generated gates swing this far towards the edge (fraction of the free room) */
+  autoSwing: 0.55,
+  /** keep this much room between a gate pole and the piste edge (m) */
+  edgeRoom: 2,
+} as const;
+
+export interface Gate {
+  /** position along the piste and lateral offset of the gate's centre (m) */
+  s: number;
+  d: number;
+  /** distance between the two poles (m) */
+  width: number;
+}
+
+export interface Course {
+  discipline: Discipline;
+  gates: Gate[];
+  /** split time lines (m along the piste) */
+  splits: number[];
+  finishS: number;
+}
+
+/** The gates, splits and finish line of a piste for one discipline. */
+export function buildCourse(track: Track, discipline: Discipline): Course {
+  const def = track.def;
+  const width = GATE_WIDTH[discipline];
+  const finishS = track.length - RACE.finishBeforeEnd;
+  const spec = def.gates?.[discipline];
+  let gates: Gate[] = [];
+  if (Array.isArray(spec)) {
+    gates = spec.map((g) => ({ s: g.at * track.length, d: g.offset, width }));
+  } else if (spec === 'auto') {
+    const step = RACE.autoSpacing[discipline];
+    let side = 1;
+    for (let s = RACE.autoFirst * track.length; s < finishS - 40; s += step) {
+      // keep away from kicker lips: a gate in the air cannot be passed
+      if (track.inJump(s, 25)) continue;
+      const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
+      gates.push({ s, d: side * room * RACE.autoSwing, width });
+      side = -side;
+    }
+  }
+  const splits = (def.splits ?? []).map((a) => a * track.length).filter((s) => s < finishS);
+  return { discipline, gates, splits, finishS };
+}
+
+/**
+ * Lateral offset of the racing line at s: through the centre of every gate, smooth in between, on the
+ * centre line before the first and after the last gate.
+ */
+export function lineOffset(course: Course, s: number) {
+  const g = course.gates;
+  if (g.length === 0) return 0;
+  const knots = [{ s: 0, d: 0 }, ...g, { s: course.finishS + 20, d: 0 }];
+  for (let i = 1; i < knots.length; i++) {
+    if (s <= knots[i].s) {
+      const a = knots[i - 1], b = knots[i];
+      const u = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1);
+      const e = (1 - Math.cos(u * Math.PI)) / 2;
+      return a.d + (b.d - a.d) * e;
+    }
+  }
+  return 0;
+}
+
+export const RACE_EV = {
+  /** one countdown second elapsed (3, 2, 1) */
+  beep: 1,
+  /** start signal */
+  go: 2,
+  gate: 4,
+  /** missed a gate: time penalty */
+  miss: 8,
+  split: 16,
+  finish: 32,
+} as const;
+
+export interface RacerState {
+  /** tick of the start signal */
+  startTick: number;
+  nextGate: number;
+  missed: number;
+  nextSplit: number;
+  /** race time at each split (ms, penalties included) */
+  splits: number[];
+  /** race time at the finish (ms, penalties included), 0 = still racing */
+  finishMs: number;
+  crashes: number;
+  /** RACE_EV bits of the last tick */
+  events: number;
+}
+
+export function createRacer(startTick: number): RacerState {
+  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, crashes: 0, events: 0 };
+}
+
+/** Race time (ms) at a tick, penalties included. */
+export function raceMs(r: RacerState, tick: number, dt: number) {
+  if (r.finishMs) return r.finishMs;
+  return Math.max(0, tick - r.startTick) * dt * 1000 + r.missed * RACE.gatePenaltyMs;
+}
+
+/**
+ * Checks what a skier passed between two ticks: gates (the crossing point must lie between the poles),
+ * split lines and the finish line. `from` and `to` are (s, d) on the piste.
+ */
+export function progressRacer(r: RacerState, course: Course, from: { s: number; d: number }, to: { s: number; d: number }, tick: number, dt: number) {
+  if (r.finishMs) return;
+  const crossD = (line: number) => from.d + (to.d - from.d) * clamp((line - from.s) / Math.max(1e-6, to.s - from.s), 0, 1);
+  while (r.nextGate < course.gates.length && to.s >= course.gates[r.nextGate].s) {
+    const g = course.gates[r.nextGate++];
+    // only a crossing from above counts; jumping past (a restart, teleport) is a miss
+    const inside = from.s < g.s && Math.abs(crossD(g.s) - g.d) <= g.width / 2;
+    if (inside) r.events |= RACE_EV.gate;
+    else {
+      r.missed++;
+      r.events |= RACE_EV.miss;
+    }
+  }
+  const time = raceMs(r, tick, dt);
+  while (r.nextSplit < course.splits.length && to.s >= course.splits[r.nextSplit]) {
+    r.nextSplit++;
+    r.splits.push(time);
+    r.events |= RACE_EV.split;
+  }
+  if (to.s >= course.finishS) {
+    // sub-tick timing: interpolate where between the two ticks the line was crossed
+    const u = from.s < course.finishS ? clamp((course.finishS - from.s) / Math.max(1e-6, to.s - from.s), 0, 1) : 1;
+    r.finishMs = Math.max(1, time - (1 - u) * dt * 1000);
+    r.events |= RACE_EV.finish;
+  }
+}

@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { makeInput } from '../skier/input';
+import { EV } from '../skier/skier';
+import { DT, HZ, Sim, botInput } from '../sim/sim';
+import { buildTrack } from '../track/track';
+import { straightSlope } from '../testTracks';
+import { TRACKS } from '../tracks/index';
+import { uebungshang } from '../tracks/uebungshang';
+import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, raceMs, type Course } from './race';
+
+const course = (): Course => ({ discipline: 'abfahrt', gates: [{ s: 100, d: 5, width: 12 }, { s: 200, d: -5, width: 12 }], splits: [150], finishS: 300 });
+
+describe('course', () => {
+  it('takes the gates of the piste data, the finish line before the run-out', () => {
+    const t = buildTrack(uebungshang);
+    const c = buildCourse(t, 'abfahrt');
+    expect(c.gates.map((g) => g.d)).toEqual([-5, 6, -4]);
+    expect(c.gates[0].s).toBeCloseTo(0.2 * t.length);
+    expect(c.splits).toHaveLength(3);
+    expect(c.finishS).toBeCloseTo(t.length - RACE.finishBeforeEnd);
+  });
+
+  it("generates alternating gates on the piste for 'auto', none at a kicker", () => {
+    const t = buildTrack(uebungshang);
+    const c = buildCourse(t, 'riesenslalom');
+    expect(c.gates.length).toBeGreaterThan(10);
+    c.gates.forEach((g, i) => {
+      expect(Math.abs(g.d) + g.width / 2).toBeLessThanOrEqual(t.widthAt(g.s) / 2);
+      expect(t.inJump(g.s, 25)).toBe(false);
+      if (i > 0) expect(Math.sign(g.d)).toBe(-Math.sign(c.gates[i - 1].d));
+    });
+  });
+
+  it('the racing line runs through the middle of every gate', () => {
+    const c = course();
+    for (const g of c.gates) expect(lineOffset(c, g.s)).toBeCloseTo(g.d);
+    expect(lineOffset(c, 0)).toBe(0);
+    expect(Math.abs(lineOffset(c, 150))).toBeLessThan(5);
+  });
+});
+
+describe('timing (concept 5)', () => {
+  it('a gate passed between the poles counts, one missed costs 3 s', () => {
+    const r = createRacer(0);
+    progressRacer(r, course(), { s: 99, d: 4 }, { s: 101, d: 6 }, 60, DT);
+    expect(r.events & RACE_EV.gate).toBeTruthy();
+    expect(r.missed).toBe(0);
+    r.events = 0;
+    progressRacer(r, course(), { s: 199, d: 8 }, { s: 201, d: 8 }, 120, DT);
+    expect(r.events & RACE_EV.miss).toBeTruthy();
+    expect(r.missed).toBe(1);
+    expect(raceMs(r, 120, DT)).toBeCloseTo(2000 + RACE.gatePenaltyMs);
+  });
+
+  it('records split times and the finish time between two ticks', () => {
+    const r = createRacer(0);
+    progressRacer(r, course(), { s: 149, d: 0 }, { s: 151, d: 0 }, 60, DT);
+    expect(r.splits).toHaveLength(1);
+    // two gates missed on the way (jumped from 151 to 301)
+    progressRacer(r, course(), { s: 299, d: 0 }, { s: 301, d: 0 }, 120, DT);
+    expect(r.events & RACE_EV.finish).toBeTruthy();
+    // finish line exactly between the two ticks: half a tick earlier, plus 2 × 3 s
+    expect(r.finishMs).toBeCloseTo(2000 - (DT * 1000) / 2 + 2 * RACE.gatePenaltyMs);
+    const before = r.finishMs;
+    progressRacer(r, course(), { s: 301, d: 0 }, { s: 310, d: 0 }, 180, DT);
+    expect(r.finishMs).toBe(before);
+  });
+
+  it('counts down 3 s with three beeps, the skiers wait, then the time starts', () => {
+    const sim = new Sim(straightSlope(15, 1000), 1, undefined, { countdownMs: RACE.countdownMs });
+    let beeps = 0, goTick = 0;
+    for (let k = 0; k < 4 * HZ; k++) {
+      sim.step([makeInput(0, 1)]);
+      if (sim.racers[0].events & RACE_EV.beep) beeps++;
+      if (sim.racers[0].events & RACE_EV.go) goTick = sim.tick;
+      if (k === 2 * HZ) expect(sim.skiers[0].vel.x ** 2 + sim.skiers[0].vel.z ** 2).toBe(0);
+    }
+    expect(beeps).toBe(3);
+    expect(goTick).toBe(3 * HZ);
+    expect(raceMs(sim.racers[0], sim.tick, DT)).toBeCloseTo(1000, -1);
+  });
+
+  it('after a fall the time runs on', () => {
+    const sim = new Sim(straightSlope(15, 1000));
+    for (let k = 0; k < 60; k++) sim.step([makeInput(0, 1)]);
+    sim.skiers[0].crashTicks = 30;
+    for (let k = 0; k < 60; k++) sim.step([makeInput(0, 1)]);
+    expect(raceMs(sim.racers[0], sim.tick, DT)).toBeCloseTo(2000, -1);
+  });
+});
+
+describe('piste test with gates (concept 10)', () => {
+  it.each(TRACKS.map((t) => [t.id, t] as const))('%s: the bot rides the downhill through all gates, without a fall', (_, def) => {
+    const sim = new Sim(def, 1, undefined, { discipline: 'abfahrt', countdownMs: RACE.countdownMs });
+    let crashes = 0;
+    for (let k = 0; k < 300 / DT && !sim.done; k++) {
+      sim.step([botInput(sim, 0)]);
+      if (sim.skiers[0].events & EV.crash) crashes++;
+    }
+    const r = sim.racers[0];
+    expect(r.finishMs).toBeGreaterThan(0);
+    expect(r.missed).toBe(0);
+    expect(crashes).toBe(0);
+    expect(r.splits).toHaveLength(sim.course.splits.length);
+  });
+});

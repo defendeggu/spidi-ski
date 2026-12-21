@@ -1,10 +1,10 @@
-import { TRACK_LIMITS, type TrackDef } from '../trackSchema';
+import { GATE_WIDTH, TRACK_LIMITS, type TrackDef } from '../trackSchema';
 import { TRACK_DS, Track } from './track';
 
 /**
  * Checks a piste (concept chapter 8): data within limits, the centre line runs downhill (flat traverses
  * allowed), curves are wide enough for the piste width. Returns readable error messages, empty = valid.
- * Jumps (landable) and gates (on the piste) are checked from milestone M2 on.
+ * Gates must lie on the piste; that jumps are landable is checked by the bot ride in sim.test.ts.
  */
 export function validateTrack(def: TrackDef): string[] {
   const err: string[] = [];
@@ -50,6 +50,16 @@ export function validateTrack(def: TrackDef): string[] {
       err.push(`Kurve bei ${(i * TRACK_DS).toFixed(0)} m zu eng: Radius ${r.toFixed(0)} m bei ${t.width[i].toFixed(0)} m Breite`);
       break;
     }
+  }
+  // gates: on the piste, in order
+  for (const [disc, gates] of Object.entries(def.gates ?? {})) {
+    if (!Array.isArray(gates)) continue;
+    gates.forEach((g, i) => {
+      if (g.at <= 0 || g.at >= 1) err.push(`gates.${disc}[${i}]: at ausserhalb 0..1`);
+      else if (Math.abs(g.offset) + GATE_WIDTH[disc as keyof typeof GATE_WIDTH] / 2 > t.widthAt(g.at * t.length) / 2)
+        err.push(`gates.${disc}[${i}]: Tor ragt über den Pistenrand`);
+      if (i > 0 && g.at <= gates[i - 1].at) err.push(`gates.${disc}[${i}]: at nicht aufsteigend`);
+    });
   }
   return err;
 }

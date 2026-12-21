@@ -19,6 +19,14 @@ export const EV = {
   land: 4,
   /** touched a safety net */
   net: 8,
+  /** fell (landing or net) */
+  crash: 16,
+  /** back on the skis after a fall */
+  restart: 32,
+  /** take-off with a well timed pre-jump */
+  jump: 64,
+  /** small hop on the jump button away from a kicker */
+  hop: 128,
 } as const;
 
 export interface SkierState {
@@ -43,8 +51,14 @@ export interface SkierState {
   onPiste: boolean;
   /** ticks until the next pole push */
   pushCooldown: number;
-  /** speed of the last landing into the ground (m/s), crashes use it from M2 on */
+  /** speed of the last landing into the ground (m/s) */
   lastImpact: number;
+  /** ticks left of a fall (0 = riding) */
+  crashTicks: number;
+  /** ticks left in which a take-off counts as pre-jump (after a press of the jump button) */
+  jumpBuffer: number;
+  /** buttons of the previous tick (to see presses) */
+  prevButtons: number;
   /** EV bits of the last tick */
   events: number;
 }
@@ -76,6 +90,9 @@ export function createSkier(track: Track, s: number, d: number): SkierState {
     onPiste: true,
     pushCooldown: 0,
     lastImpact: 0,
+    crashTicks: 0,
+    jumpBuffer: 0,
+    prevButtons: 0,
     events: 0,
   };
 }
@@ -87,10 +104,14 @@ export function speedOf(sk: SkierState) {
 /** One simulation tick of one skier. */
 export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuning, dt: number) {
   sk.events = 0;
-  const steer = clamp(inp.steer / 127, -1, 1);
+  const crashed = sk.crashTicks > 0;
+  const pressed = inp.buttons & ~sk.prevButtons;
+  sk.prevButtons = inp.buttons;
+  // a fallen skier tumbles without control
+  const steer = crashed ? 0 : clamp(inp.steer / 127, -1, 1);
   const k = Math.min(1, t.poseRate * dt);
-  sk.tuck += (clamp(inp.tuck / 127, 0, 1) - sk.tuck) * k;
-  sk.brake += (clamp(inp.brake / 127, 0, 1) - sk.brake) * k;
+  sk.tuck += ((crashed ? 0 : clamp(inp.tuck / 127, 0, 1)) - sk.tuck) * k;
+  sk.brake += ((crashed ? 0 : clamp(inp.brake / 127, 0, 1)) - sk.brake) * k;
   const v = sk.vel;
   let speed = len(v);
 
@@ -98,7 +119,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   const highness = Math.min(1, speed / (t.topSpeedUpright * KMH));
   const rate = t.steerRate * (1 + (t.steerHighSpeed - 1) * highness) * (1 - t.tuckSteerLoss * sk.tuck);
   sk.heading -= steer * rate * (sk.grounded ? 1 : t.airSteer) * dt;
-  if (t.assist > 0 && sk.grounded) {
+  if (t.assist > 0 && sk.grounded && !crashed) {
     // children's help: turn gently towards the centre line 25 m ahead
     const c = track.center(sk.s + 25);
     const want = headingOf(c.x - sk.pos.x, c.z - sk.pos.z);
@@ -124,10 +145,11 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
     v.y += (-GRAVITY + GRAVITY * n.y * n.y) * dt;
     v.z += GRAVITY * n.y * n.z * dt;
 
-    // friction, air drag, snowplough, deep snow
+    // friction, air drag, snowplough, deep snow, sliding on the body after a fall
     speed = len(v);
     let decel = t.snowFriction * GRAVITY * n.y + drag * speed * speed + sk.brake * t.brakeDecel;
     if (!sk.onPiste) decel += t.deepSnowDecel + t.deepSnowDrag * speed * speed;
+    if (crashed) decel += t.crashDecel;
     if (speed > 1e-6) {
       const f2 = Math.max(0, speed - decel * dt) / speed;
       v.x *= f2;
@@ -137,43 +159,63 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
 
     // edges: turn the velocity towards the skis up to the grip limit, beyond it skid
     speed = len(v);
-    const vf = dot(v, f);
-    const lat = { x: v.x - vf * f.x, y: v.y - vf * f.y, z: v.z - vf * f.z };
-    const vs = len(lat);
-    const grip = t.grip * (1 - t.tuckGripLoss * sk.tuck) * (1 - 0.4 * sk.brake);
-    const maxDv = grip * t.gripAccel * dt;
-    let slip = 0;
-    if (vs <= maxDv) {
-      // carving: the full speed goes where the skis point
-      const dir = vf >= 0 ? 1 : -1;
-      v.x = f.x * speed * dir;
-      v.y = f.y * speed * dir;
-      v.z = f.z * speed * dir;
-    } else {
-      const keep = (vs - maxDv) / vs;
-      v.x = vf * f.x + lat.x * keep;
-      v.y = vf * f.y + lat.y * keep;
-      v.z = vf * f.z + lat.z * keep;
-      // slip angle between skis and track: 20° and more is a full slide
-      slip = clamp(Math.asin(clamp(vs / Math.max(1, speed), 0, 1)) / 0.35, 0, 1);
-      const loss = Math.max(0, 1 - t.skidDrag * (vs / Math.max(1, speed)) * dt);
-      v.x *= loss;
-      v.y *= loss;
-      v.z *= loss;
-    }
-    sk.slip += (slip - sk.slip) * Math.min(1, 10 * dt);
+    if (!crashed) {
+      const vf = dot(v, f);
+      const lat = { x: v.x - vf * f.x, y: v.y - vf * f.y, z: v.z - vf * f.z };
+      const vs = len(lat);
+      const grip = t.grip * (1 - t.tuckGripLoss * sk.tuck) * (1 - 0.4 * sk.brake);
+      const maxDv = grip * t.gripAccel * dt;
+      let slip = 0;
+      if (vs <= maxDv) {
+        // carving: the full speed goes where the skis point
+        const dir = vf >= 0 ? 1 : -1;
+        v.x = f.x * speed * dir;
+        v.y = f.y * speed * dir;
+        v.z = f.z * speed * dir;
+      } else {
+        const keep = (vs - maxDv) / vs;
+        v.x = vf * f.x + lat.x * keep;
+        v.y = vf * f.y + lat.y * keep;
+        v.z = vf * f.z + lat.z * keep;
+        // slip angle between skis and track: 20° and more is a full slide
+        slip = clamp(Math.asin(clamp(vs / Math.max(1, speed), 0, 1)) / 0.35, 0, 1);
+        const loss = Math.max(0, 1 - t.skidDrag * (vs / Math.max(1, speed)) * dt);
+        v.x *= loss;
+        v.y *= loss;
+        v.z *= loss;
+      }
+      sk.slip += (slip - sk.slip) * Math.min(1, 10 * dt);
 
-    // poles: push off at low speed
-    speed = len(v);
-    if (sk.pushCooldown > 0) sk.pushCooldown--;
-    const pushMax = t.pushMaxSpeed * KMH;
-    if (inp.buttons & BTN.push && sk.pushCooldown === 0 && speed < pushMax && sk.brake < 0.5) {
-      const imp = t.pushImpulse * (1 - speed / pushMax);
-      v.x += f.x * imp;
-      v.y += f.y * imp;
-      v.z += f.z * imp;
-      sk.pushCooldown = Math.max(1, Math.round((t.pushIntervalMs / 1000) / dt));
-      sk.events |= EV.push;
+      // poles: push off at low speed
+      speed = len(v);
+      if (sk.pushCooldown > 0) sk.pushCooldown--;
+      const pushMax = t.pushMaxSpeed * KMH;
+      if (inp.buttons & BTN.push && sk.pushCooldown === 0 && speed < pushMax && sk.brake < 0.5) {
+        const imp = t.pushImpulse * (1 - speed / pushMax);
+        v.x += f.x * imp;
+        v.y += f.y * imp;
+        v.z += f.z * imp;
+        sk.pushCooldown = Math.max(1, Math.round((t.pushIntervalMs / 1000) / dt));
+        sk.events |= EV.push;
+      }
+
+      // jump button: just before a kicker's lip it arms the pre-jump, elsewhere a fast skier hops
+      if (sk.jumpBuffer > 0) sk.jumpBuffer--;
+      if (pressed & BTN.push && speed >= pushMax) {
+        const window = t.preJumpMs / 1000;
+        if (track.lipAhead(sk.s, speed * window + 1)) {
+          sk.jumpBuffer = Math.max(1, Math.round((2 * window) / dt));
+        } else if (t.hopSpeed > 0) {
+          v.x += n.x * t.hopSpeed;
+          v.y += n.y * t.hopSpeed;
+          v.z += n.z * t.hopSpeed;
+          sk.grounded = false;
+          sk.airTicks = 1;
+          sk.events |= EV.hop | EV.takeoff;
+        }
+      }
+    } else {
+      sk.slip += (1 - sk.slip) * Math.min(1, 10 * dt);
     }
   } else {
     v.y -= GRAVITY * dt;
@@ -200,10 +242,19 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   if (sk.grounded) {
     const n2 = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const vn = dot(v, n2);
-    if (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y) {
+    // off a kicker's lip, or the ground falls away faster than gravity pulls
+    if (track.lipCrossed(sk.s, ground.loc.s) || (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y)) {
       sk.grounded = false;
       sk.airTicks = 1;
       sk.events |= EV.takeoff;
+      if (sk.jumpBuffer > 0) {
+        // pre-jump: pop off the lip
+        v.x += n2.x * t.preJumpBoost;
+        v.y += n2.y * t.preJumpBoost;
+        v.z += n2.z * t.preJumpBoost;
+        sk.jumpBuffer = 0;
+        sk.events |= EV.jump;
+      }
     } else {
       // stay on the surface, keep the speed (the normal force does no work)
       const sp = len(v);
@@ -220,7 +271,10 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
     }
   } else {
     sk.airTicks++;
-    if (sk.pos.y <= ground.y) {
+    if (sk.pos.y <= ground.y && track.lipAhead(ground.loc.s, 0.5)) {
+      // still above the last bit of a kicker's ramp: glide on to the lip
+      sk.pos.y = ground.y;
+    } else if (sk.pos.y <= ground.y) {
       const n2 = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
       const vn = dot(v, n2);
       sk.lastImpact = Math.max(0, -vn);
@@ -233,6 +287,17 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       sk.grounded = true;
       sk.airTicks = 0;
       sk.events |= EV.land;
+      if (!crashed) {
+        // skis across the direction of flight cost speed, too far across or too hard a landing: fall
+        const angle = landingAngle(sk);
+        if (t.crashes >= 0.5 && (sk.lastImpact > t.crashImpact || angle > t.crashAngleDeg)) crash(sk, t, dt);
+        else if (angle > t.landLossDeg) {
+          const f = 1 - t.landLossMax * Math.min(1, (angle - t.landLossDeg) / Math.max(1, t.crashAngleDeg - t.landLossDeg));
+          v.x *= f;
+          v.y *= f;
+          v.z *= f;
+        }
+      }
     }
   }
 
@@ -256,6 +321,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       v.y *= keep;
       v.z *= keep;
       if (into > 1) sk.events |= EV.net;
+      if (into > t.netCrashSpeed && t.crashes >= 0.5 && sk.crashTicks === 0) crash(sk, t, dt);
     }
     // the net turns the skis along it (downhill), so nobody gets stuck pointing into it
     const along = headingOf(tg.x, tg.z);
@@ -284,4 +350,45 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   sk.s = ground.loc.s;
   sk.d = ground.loc.d;
   sk.onPiste = Math.abs(sk.d) <= track.widthAt(sk.s) / 2 && ground.loc.beyond <= 0;
+
+  // after a fall: back on the skis, on the piste, along the fall line
+  if (crashed && sk.crashTicks > 0) {
+    if (sk.crashTicks > 1 || sk.grounded) sk.crashTicks--;
+    if (sk.crashTicks === 0) restart(sk, track, t);
+  }
+}
+
+/** Angle (degrees) between the skis and the horizontal direction of travel. */
+function landingAngle(sk: SkierState) {
+  const hv = Math.hypot(sk.vel.x, sk.vel.z);
+  if (hv < 3) return 0;
+  const f = forward(sk.heading);
+  return (Math.acos(clamp((f.x * sk.vel.x + f.z * sk.vel.z) / hv, -1, 1)) * 180) / Math.PI;
+}
+
+function crash(sk: SkierState, t: Tuning, dt: number) {
+  sk.crashTicks = Math.max(1, Math.round(t.crashMs / 1000 / dt));
+  sk.jumpBuffer = 0;
+  sk.events |= EV.crash;
+}
+
+function restart(sk: SkierState, track: Track, t: Tuning) {
+  const s = clamp(sk.s, 0, track.length);
+  const room = Math.max(0, track.widthAt(s) / 2 - 4);
+  const d = clamp(sk.d, -room, room);
+  const p = track.pointAt(s, d);
+  const tg = track.tangent(s);
+  const loc = track.locate(p.x, p.z, sk.hint);
+  sk.pos = p;
+  sk.heading = headingOf(tg.x, tg.z);
+  sk.vel = { x: tg.x * t.restartSpeed, y: 0, z: tg.z * t.restartSpeed };
+  sk.s = loc.s;
+  sk.d = loc.d;
+  sk.hint = loc.i;
+  sk.grounded = true;
+  sk.airTicks = 0;
+  sk.slip = 0;
+  sk.lean = 0;
+  sk.onPiste = true;
+  sk.events |= EV.restart;
 }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildTrack, placeDecor, rng, TERRAIN, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import { buildCourse, buildTrack, lineOffset, placeDecor, rng, TERRAIN, TRACK_DS, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
-import { bannerTexture, grooveTexture, netTexture, snowTexture } from './textures';
+import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } from './textures';
 
 /** How far the terrain mesh reaches beyond the centre line's bounding box (m). */
 const MARGIN = 170;
@@ -13,18 +13,23 @@ const SUN = new THREE.Vector3(0.45, 0.62, 0.35).normalize();
 /**
  * The 3D world of a piste (concept 4.1 and 9): terrain mesh from the shared height function, the
  * groomed piste on top, safety nets and edge markers, instanced forest and rocks, start and finish
- * arch, sky and distant mountains. One scene for all viewports (splitscreen draws it per camera).
+ * arch, gates and kicker markings, sky and distant mountains. One scene for all viewports (splitscreen draws it per camera).
  */
 export class TrackView {
   readonly scene = new THREE.Scene();
   readonly track: Track;
+  readonly course: Course;
   private sun: THREE.DirectionalLight;
   private disposables: { dispose(): void }[] = [];
   private racingLine: THREE.Line | null = null;
 
-  constructor(readonly def: TrackDef) {
+  constructor(
+    readonly def: TrackDef,
+    course?: Course,
+  ) {
     this.track = buildTrack(def);
     const t = this.track;
+    this.course = course ?? buildCourse(t, def.disciplines[0] ?? 'abfahrt');
     this.scene.fog = new THREE.Fog(0xd6e6f5, 260, 1500);
 
     const sky = new Sky();
@@ -57,6 +62,8 @@ export class TrackView {
     this.buildNets(t);
     this.buildDecor(t);
     this.buildArches(t);
+    this.buildGates(t, this.course);
+    this.buildKickers(t);
     this.buildMountains(t);
   }
 
@@ -120,12 +127,18 @@ export class TrackView {
   // ---------------------------------------------------------------- groomed piste
 
   private buildPiste(t: Track) {
+    // rows every 2 m, every sample on a kicker so the lip stays sharp
     const ds = 2, cols = 10;
-    const rows = Math.floor(t.length / ds) + 1;
+    const rowS: number[] = [];
+    for (let s = 0; s < t.length; s += ds) rowS.push(s);
+    for (const j of t.jumps) for (let s = Math.ceil(j.start); s <= j.end + TRACK_DS; s += TRACK_DS) rowS.push(s);
+    rowS.push(t.length);
+    const sorted = [...new Set(rowS.map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
+    const rows = sorted.length;
     const pos = new Float32Array(rows * (cols + 1) * 3);
     const uv = new Float32Array(rows * (cols + 1) * 2);
     for (let r = 0; r < rows; r++) {
-      const s = Math.min(t.length, r * ds);
+      const s = sorted[r];
       const w = t.widthAt(s);
       for (let k = 0; k <= cols; k++) {
         const d = (k / cols - 0.5) * w;
@@ -321,6 +334,80 @@ export class TrackView {
     this.own(hutGeo, hutMat, roofGeo, roofMat);
   }
 
+  // ---------------------------------------------------------------- gates
+
+  /** Downhill gates: two pairs of poles with a flag panel between them, red (blue in the giant slalom every second gate). */
+  private buildGates(t: Track, course: Course) {
+    if (course.gates.length === 0) return;
+    const poleGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6).translate(0, 0.95, 0);
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0xf4f6fa });
+    const flagGeo = new THREE.PlaneGeometry(0.9, 0.75).translate(0, 1.4, 0);
+    const red = flagTexture('#d8222e'), blue = flagTexture('#1f56c8');
+    const redMat = new THREE.MeshLambertMaterial({ map: red, side: THREE.DoubleSide });
+    const blueMat = new THREE.MeshLambertMaterial({ map: blue, side: THREE.DoubleSide });
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, course.gates.length * 4);
+    const mtx = new THREE.Matrix4();
+    let n = 0;
+    course.gates.forEach((g, i) => {
+      const tg = t.tangent(g.s);
+      const yaw = Math.atan2(-tg.x, -tg.z);
+      const mat = course.discipline === 'riesenslalom' && i % 2 ? blueMat : redMat;
+      for (const side of [-1, 1]) {
+        // the panel faces uphill; its poles stand 0.45 m apart across the piste
+        const d = g.d + side * (g.width / 2);
+        for (const off of [-0.45, 0.45]) {
+          const p = t.pointAt(g.s, d + side * off);
+          mtx.makeTranslation(p.x, p.y, p.z);
+          poles.setMatrixAt(n++, mtx);
+        }
+        const c = t.pointAt(g.s, d);
+        const flag = new THREE.Mesh(flagGeo, mat);
+        flag.position.set(c.x, c.y, c.z);
+        flag.rotation.y = yaw;
+        flag.castShadow = graphics !== 'low';
+        this.scene.add(flag);
+      }
+    });
+    poles.count = n;
+    this.scene.add(poles);
+    this.own(poleGeo, poleMat, flagGeo, red, blue, redMat, blueMat);
+  }
+
+  // ---------------------------------------------------------------- kickers
+
+  /** Blue dye lines across the piste at the start of the ramp and at the lip (like on real race pistes). */
+  private buildKickers(t: Track) {
+    if (t.jumps.length === 0) return;
+    const mat = new THREE.MeshBasicMaterial({ color: 0x2a62d8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const geos: THREE.BufferGeometry[] = [];
+    const strip = (s: number, len: number) => {
+      const cols = 10;
+      const pos: number[] = [];
+      const idx: number[] = [];
+      for (let k = 0; k <= cols; k++) {
+        const d = (k / cols - 0.5) * t.widthAt(s);
+        for (const ds of [0, len]) {
+          const p = t.pointAt(s + ds, d);
+          pos.push(p.x, p.y + 0.05, p.z);
+        }
+        if (k < cols) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      geos.push(g);
+    };
+    for (const j of t.jumps) {
+      strip(j.start, 0.5);
+      strip(j.lip - 0.6, 0.55);
+    }
+    for (const g of geos) {
+      this.scene.add(new THREE.Mesh(g, mat));
+      this.own(g);
+    }
+    this.own(mat);
+  }
+
   // ---------------------------------------------------------------- mountains on the horizon
 
   private buildMountains(t: Track) {
@@ -370,13 +457,13 @@ export class TrackView {
     this.sun.target.position.set(focus.x, focus.y, focus.z);
   }
 
-  /** Debug: the centre line as a racing-line hint. */
+  /** Debug: the racing line through the gates (the bot follows it). */
   showRacingLine(on: boolean) {
     if (on && !this.racingLine) {
       const t = this.track;
       const pts: THREE.Vector3[] = [];
       for (let s = 0; s <= t.length; s += 2) {
-        const p = t.pointAt(s, 0);
+        const p = t.pointAt(s, lineOffset(this.course, s));
         pts.push(new THREE.Vector3(p.x, p.y + 0.15, p.z));
       }
       const g = new THREE.BufferGeometry().setFromPoints(pts);

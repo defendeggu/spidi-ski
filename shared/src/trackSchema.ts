@@ -21,7 +21,7 @@ export interface BankKey {
 }
 
 export type TrackFeature =
-  /** jump ramp (kicker) at `at`: height and length in metres (milestone M2) */
+  /** jump ramp (kicker) with its lip at `at`: height and run-up length in metres */
   | { type: 'jump'; at: number; height: number; length: number }
   /** rolling waves between `from` and `to`: amplitude in metres, wave length in metres */
   | { type: 'waves'; from: number; to: number; amp: number; length?: number };
@@ -72,3 +72,6 @@ export const TRACK_LIMITS = {
   radiusFactor: 1.6,
   minLength: 150,
 } as const;
+
+/** Width between the two poles of a gate per discipline (m): few wide direction gates in the downhill. */
+export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 12, riesenslalom: 7, superg: 9 };

@@ -2,6 +2,41 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.3.0] – 2026-12-21 · M2 Sprünge, Stürze, Rennen
+
+### Neu
+- **Schanzen (Kicker)** im Pistenformat: Anlauf, der zur Kante hin steiler wird, dahinter ein Buckel zurück auf den Hang. Die Schanze liegt nur auf der Piste und läuft am Rand aus. Wer über die Kante fährt, hebt ab. Blaue Farblinien markieren Anlauf und Kante.
+- **Sprungtaste** (gleiche Taste wie Abstossen): Kurz vor der Kante gedrückt (Pre-Jump, Fenster 150 ms) springt man höher und weiter. Bei Tempo auf flachem Stück gibt es einen kleinen Hüpfer, langsam stösst man weiter mit den Stöcken ab.
+- **Landung und Sturz**: Wer schräg landet, verliert Tempo. Ab 35° zwischen Ski und Flugrichtung oder bei zu hartem Aufprall stürzt man, ebenso bei einem schnellen Netz-Treffer. Der Sturz ist eine gespielte Rolle mit Liegen und Aufstehen. Nach 1,5 s geht es auf der Piste weiter, die Zeit läuft mit. Im Debug-Overlay lassen sich Stürze abschalten (Kindermodus).
+- **Rennmodus** (Hauptmenü → *Rennen*): 3-s-Countdown mit Piepsern und „LOS!“, Richtungstore (rote Flaggen, 12 m breit, verpasst = +3 s), drei Zwischenzeiten mit Vergleich zur Bestzeit (grün schneller, rot langsamer), Ziellinie mit Zeitmessung zwischen zwei Ticks.
+- **Ergebnis-Bildschirm**: Endzeit auf Hundertstel, neue Bestzeit, Zwischenzeiten mit Abstand, verpasste Tore, Stürze; *Nochmal*, *Andere Piste*, *Hauptmenü*.
+- **Lokale Bestzeiten** pro Piste (im Browser gespeichert), sichtbar in der Pistenwahl.
+- HUD: Countdown, Torzähler mit verpassten Toren, Zwischenzeit. Ton für Countdown, Tor, verpasstes Tor, Zwischenzeit, Sprung und Sturz.
+- Ideallinie durch die Tore (`shared/src/race/race.ts`): Danach fahren der Bot und die Debug-Anzeige. Generierte Tore (`'auto'`) für spätere Disziplinen.
+- Debug-Overlay: Sturz- und Sprung-Regler, Sturz-Zustand, Pre-Jump-Bereitschaft, Rennzeit und Tore; Knopf *Vor die Schanze*. Figuren-Ansicht `?figur=1&p=6` zeigt den Sturz. `?race=<id>` startet direkt ein Rennen.
+- Tests: Schanze (Flugzeit, Pre-Jump weiter, zu früh gedrückt), Hüpfer, Sturz bei schräger oder harter Landung und am Netz, Neustart auf der Piste, Kindermodus, Countdown, Tore, Strafzeit, Zwischenzeiten, Zielzeit, lokale Bestzeiten. **Der Bot fährt den Übungshang durch alle Tore ohne Sturz ins Ziel.**
+
+### Geändert
+- Übungshang: Schanze 2 m hoch, sanftere Wellen (1 m, 30 m lang).
+- Die Ziellinie (35 m vor dem Pistenende) ist jetzt Teil der gemeinsamen Spiellogik.
+- Der Referenz-Hash der Simulation ist neu, alte Aufzeichnungen passen nicht mehr.
+
+### Behoben
+- Der Test der Tastatur-Lenkung (seit 0.2.1) lief in Node nicht, weil er das Eingabe-Modul mit Browser-Zugriff lud. Die Lenk-Rampe liegt jetzt in `client/src/input/keyRamp.ts` ohne DOM.
+
+## [0.2.1] – 2026-12-21
+
+### Geändert
+- **Realistischere Skifahrer-Figur**: Gelenk-Skelett mit menschlichen Proportionen (ca. 1,75 m), abgerundete Gliedmassen, Beine per Zwei-Knochen-IK (die Schuhe bleiben auf den Ski), Rennanzug mit weissen Seitenstreifen, Helm mit verspiegelter Brille, Handschuhe, Skischuhe mit Schnallen, Stöcke mit Teller, Ski mit Belag, Bindung und aufgebogener Schaufel. Sportlichere Grundhaltung (Knie und Hüfte gebeugt).
+- **Tastatur lenkt weich**: Der Einschlag baut sich in 0,3 s auf und geht in 0,12 s zurück. Kurzes Antippen lenkt fein, Halten voll – bei Tempo rutscht man nicht mehr sofort weg.
+
+### Behoben
+- Pflug: die Skispitzen gingen auseinander statt zusammen.
+- Die Arme waren nach innen abgespreizt, die Stöcke kreuzten sich vor den Beinen.
+
+### Neu
+- Entwickler-Ansicht `?figur=1`: die Figur aus der Nähe, Haltungen im Wechsel (`&p=0..5` hält eine Haltung, `&a=<Grad>` einen Blickwinkel, `&z=1` Nahaufnahme Kopf).
+
 ## [0.2.0] – 2026-12-21 · M1 Fahren auf der Testpiste
 
 ### Neu

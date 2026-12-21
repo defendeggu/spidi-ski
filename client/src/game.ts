@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { angleDiff, DT, EV, makeInput, Sim, speedOf, BTN, type SkierState, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import {
+  angleDiff, BTN, DT, EV, HZ, makeInput, RACE, RACE_EV, raceMs, Sim, speedOf, ticks,
+  type Discipline, type SkierState, type TrackDef, type Vec3,
+} from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { input, rumble, type DeviceSlot } from './input/input';
 import { renderViewports } from './renderer';
 import { SkierModel, SUIT_COLORS } from './render/skierModel';
 import { TrackView } from './render/trackView';
+import { formatDiff, type BestTime } from './ui/bestTimes';
 import { DebugOverlay } from './ui/debug';
 import { formatTime, Hud } from './ui/hud';
 
@@ -17,14 +21,28 @@ export interface PlayerSetup {
 export interface GameOptions {
   track: TrackDef;
   players: PlayerSetup[];
+  /** training: start at once, free riding; race: countdown, result screen at the finish */
+  mode: 'training' | 'race';
+  discipline: Discipline;
+  /** best run of this piste (split comparison) */
+  best: BestTime | null;
   /** `?debug=1`: overlay with tuning sliders and the racing line */
   debug: boolean;
 }
 
-/** the finish line lies this far before the end of the piste (the run-out follows) */
-export const FINISH_BEFORE_END = 35;
+/** Result of one player's run. */
+export interface RunResult {
+  name: string;
+  ms: number;
+  splits: number[];
+  missed: number;
+  crashes: number;
+}
+
 /** a pole push animates this many ticks */
 const PUSH_ANIM = 22;
+/** time between crossing the finish line and the result screen (ms) */
+const RESULT_DELAY = 2500;
 
 /** Snapshot of a skier for interpolating between two ticks. */
 interface Snap {
@@ -42,13 +60,12 @@ interface Player {
   prev: Snap;
   /** ticks since the last pole push */
   pushAge: number;
-  finishTick: number;
 }
 
 /**
  * A running session on one piste: the simulation at a fixed 60 Hz, rendering in between with
  * interpolation, one camera, HUD and viewport per player (splitscreen with scissor viewports).
- * Milestone M1 is free training; countdown, gates and results follow in M2.
+ * Race mode: countdown, gates with penalties, split times, result screen.
  */
 export class Game {
   sim: Sim;
@@ -58,15 +75,19 @@ export class Game {
   private raf = 0;
   private last = 0;
   private debug: DebugOverlay | null = null;
+  /** performance.now() when everybody had finished (result screen follows) */
+  private doneAt = 0;
   paused = false;
   onPause: () => void = () => {};
+  /** race mode: everybody is through the finish */
+  onFinish: (results: RunResult[]) => void = () => {};
 
   constructor(
     hudLayer: HTMLElement,
     readonly opts: GameOptions,
   ) {
-    this.sim = new Sim(opts.track, opts.players.length);
-    this.view = new TrackView(opts.track);
+    this.sim = this.newSim();
+    this.view = new TrackView(opts.track, this.sim.course);
     const rects = viewportRects(opts.players.length);
     this.players = opts.players.map((setup, i) => {
       const model = new SkierModel(SUIT_COLORS[i % SUIT_COLORS.length]);
@@ -75,13 +96,23 @@ export class Game {
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
       if (i === 0) cam.mode = input.prefs.camera;
       const hint = setup.slot.pad !== null && setup.slot.keys === null
-        ? 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen · △ Kamera'
-        : 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen · C Kamera · Esc Pause';
-      const hud = new Hud(hudLayer, opts.track.name, `${opts.debug ? 'Debug · ' : ''}${hint}`);
+        ? 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen/springen · △ Kamera'
+        : 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera · Esc Pause';
+      const label = opts.mode === 'race' ? `${opts.track.name} · Rennen` : opts.track.name;
+      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hint}`);
       hud.place(rects[i]);
-      return { setup, model, cam, camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), hud, prev: snap(sk), pushAge: 99, finishTick: 0 };
+      hud.setGates(0, this.sim.course.gates.length, 0);
+      return { setup, model, cam, camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), hud, prev: snap(sk), pushAge: 99 };
     });
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
+  }
+
+  private newSim() {
+    const o = this.opts;
+    return new Sim(o.track, o.players.length, this.sim?.tuning, {
+      discipline: o.discipline,
+      countdownMs: o.mode === 'race' ? RACE.countdownMs : 0,
+    });
   }
 
   private camTarget(sk: SkierState, pos: Vec3, heading: number): CamTarget {
@@ -100,7 +131,7 @@ export class Game {
       this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
-    this.players[0].hud.message('Leertaste / ✕: abstossen!', performance.now(), 3);
+    if (this.opts.mode === 'training') this.players[0].hud.message('Leertaste / ✕: abstossen!', performance.now(), 3);
   }
 
   resume() {
@@ -117,13 +148,16 @@ export class Game {
 
   /** Back to the start with a fresh simulation (keeps the live tuning of the debug overlay). */
   restart() {
-    this.sim = new Sim(this.opts.track, this.players.length, this.sim.tuning);
+    this.sim = this.newSim();
+    this.doneAt = 0;
     this.players.forEach((p, i) => {
       const sk = this.sim.skiers[i];
       p.prev = snap(sk);
       p.pushAge = 99;
-      p.finishTick = 0;
       p.cam.snap(this.camTarget(sk, sk.pos, sk.heading));
+      p.hud.setGates(0, this.sim.course.gates.length, 0);
+      p.hud.countdown('');
+      p.hud.message('', performance.now(), 0.01);
     });
     this.acc = 0;
   }
@@ -142,7 +176,7 @@ export class Game {
       this.render();
       return;
     }
-    const controls = this.players.map((p) => input.controls(p.setup.slot));
+    const controls = this.players.map((p) => input.controls(p.setup.slot, dt));
     if (controls.some((c) => c.pause)) {
       this.onPause();
       return;
@@ -159,6 +193,7 @@ export class Game {
 
     const sim = this.sim;
     let events = sim.skiers.map(() => 0);
+    let raceEvents = sim.skiers.map(() => 0);
     let first = true;
     this.acc += dt;
     while (this.acc >= DT) {
@@ -166,28 +201,23 @@ export class Game {
       this.players.forEach((p, i) => (p.prev = snap(sim.skiers[i])));
       sim.step(
         controls.map((c, i) => {
-          if (this.players[i].finishTick) return makeInput(0, 0, 1);
+          // after the finish: snowplough to a stop
+          if (sim.racers[i].finishMs) return makeInput(0, 0, 1);
           return makeInput(c.steer, c.tuck, c.brake, c.push || (first && c.pushTapped) ? BTN.push : 0);
         }),
       );
       if (first) input.tickDone();
       first = false;
       events = events.map((e, i) => e | sim.skiers[i].events);
-      this.players.forEach((p, i) => {
-        p.pushAge = sim.skiers[i].events & EV.push ? 0 : p.pushAge + 1;
-        if (!p.finishTick && sim.skiers[i].s >= sim.track.length - FINISH_BEFORE_END) {
-          p.finishTick = sim.tick;
-          audio.finish();
-          p.hud.message(`Im Ziel! ${formatTime(sim.tick * DT)} · Esc → Neustart`, performance.now(), 0);
-        }
-      });
+      raceEvents = raceEvents.map((e, i) => e | sim.racers[i].events);
+      this.players.forEach((p, i) => (p.pushAge = sim.skiers[i].events & EV.push ? 0 : p.pushAge + 1));
     }
 
     const alpha = this.acc / DT;
     const now = performance.now();
     this.players.forEach((p, i) => {
       const sk = sim.skiers[i];
-      const ev = events[i];
+      const r = sim.racers[i];
       const pos = {
         x: p.prev.pos.x + (sk.pos.x - p.prev.pos.x) * alpha,
         y: p.prev.pos.y + (sk.pos.y - p.prev.pos.y) * alpha,
@@ -198,27 +228,83 @@ export class Game {
       p.model.update(pos, heading, normal, {
         tuck: sk.tuck, brake: sk.brake, lean: sk.lean, slip: sk.slip, grounded: sk.grounded,
         push: p.pushAge < PUSH_ANIM ? p.pushAge / PUSH_ANIM : 0,
+        crash: sk.crashTicks > 0 ? 1 - sk.crashTicks / ticks(sim.tuning.crashMs) : 0,
       });
       p.cam.update(dt, this.camTarget(sk, pos, heading), (x, z) => sim.track.heightAt(x, z, sk.hint).y);
       const speed = speedOf(sk);
-      const time = (p.finishTick || sim.tick) * DT;
-      p.hud.update(speed * 3.6, formatTime(time), sk.s / (sim.track.length - FINISH_BEFORE_END), now);
-      // sounds and vibration
-      if (ev & EV.push) audio.push();
-      if (ev & EV.land) {
-        audio.land(sk.lastImpact);
-        if (sk.lastImpact > 3) rumble(p.setup.slot.pad, Math.min(1, sk.lastImpact / 10), 0.3, 120);
-      }
-      if (ev & EV.net) {
-        audio.net();
-        rumble(p.setup.slot.pad, 0.8, 0.5, 200);
-      }
-      if (sk.slip > 0.4 && sk.grounded && speed > 8) rumble(p.setup.slot.pad, 0, sk.slip * 0.4, 60);
+      p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
+      // countdown: 3 – 2 – 1 – LOS!
+      if (sim.waiting) p.hud.countdown(String(Math.ceil((sim.startTick - sim.tick) / HZ)));
+      else if (sim.startTick > 0 && sim.tick - sim.startTick < HZ) p.hud.countdown('LOS!');
+      else p.hud.countdown('');
+      this.raceFeedback(p, i, raceEvents[i], now);
+      this.skierFeedback(p, sk, events[i], speed);
     });
     // the wind follows player 1 (one set of loops is enough also in splitscreen)
     const s0 = sim.skiers[0];
-    audio.ride(speedOf(s0), s0.slip, s0.grounded);
+    audio.ride(sim.waiting ? 0 : speedOf(s0), s0.slip, s0.grounded);
+    // result screen a moment after the last player crossed the line
+    if (this.opts.mode === 'race' && sim.done) {
+      if (!this.doneAt) this.doneAt = now;
+      else if (now - this.doneAt > RESULT_DELAY) {
+        this.doneAt = Infinity;
+        this.onFinish(this.players.map((p, i) => {
+          const r = sim.racers[i];
+          return { name: p.setup.name, ms: r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes };
+        }));
+      }
+    }
     this.render();
+  }
+
+  /** Sounds and HUD for countdown, gates, splits and finish. */
+  private raceFeedback(p: Player, i: number, ev: number, now: number) {
+    const sim = this.sim;
+    const r = sim.racers[i];
+    // sounds only once in splitscreen for the shared countdown
+    if (i === 0 && ev & RACE_EV.beep) audio.beep();
+    if (i === 0 && ev & RACE_EV.go) audio.beep(true);
+    if (ev & (RACE_EV.gate | RACE_EV.miss)) p.hud.setGates(r.nextGate - r.missed, sim.course.gates.length, r.missed);
+    if (ev & RACE_EV.gate) audio.gate();
+    if (ev & RACE_EV.miss) {
+      audio.miss();
+      p.hud.message(`Tor verpasst! +${RACE.gatePenaltyMs / 1000} s`, now, 2);
+      rumble(p.setup.slot.pad, 0.6, 0.2, 250);
+    }
+    if (ev & RACE_EV.split) {
+      const k = r.splits.length - 1;
+      const t = r.splits[k];
+      const ref = this.opts.best?.splits[k];
+      audio.split();
+      p.hud.showSplit(formatTime(t / 1000, true), ref ? formatDiff(t - ref) : null, ref ? t < ref : false, now);
+    }
+    if (ev & RACE_EV.finish) {
+      audio.finish();
+      const best = this.opts.best;
+      const diff = best ? `  ${formatDiff(r.finishMs - best.ms)}` : '';
+      const tail = this.opts.mode === 'training' ? ' · Esc → Neustart' : '';
+      p.hud.message(`Im Ziel! ${formatTime(r.finishMs / 1000, true)}${diff}${tail}`, now, 0);
+    }
+  }
+
+  /** Sounds, vibration and messages from the skier physics. */
+  private skierFeedback(p: Player, sk: SkierState, ev: number, speed: number) {
+    const pad = p.setup.slot.pad;
+    if (ev & EV.push) audio.push();
+    if (ev & (EV.jump | EV.hop)) audio.jump();
+    if (ev & EV.jump) p.hud.message('Pre-Jump!', performance.now(), 1);
+    if (ev & EV.crash) {
+      audio.crash();
+      rumble(pad, 1, 0.8, 400);
+    } else if (ev & EV.land) {
+      audio.land(sk.lastImpact);
+      if (sk.lastImpact > 3) rumble(pad, Math.min(1, sk.lastImpact / 10), 0.3, 120);
+    }
+    if (ev & EV.net) {
+      audio.net();
+      rumble(pad, 0.8, 0.5, 200);
+    }
+    if (sk.slip > 0.4 && sk.grounded && speed > 8) rumble(pad, 0, sk.slip * 0.4, 60);
   }
 
   /** the input manager owns the prefs; the App persists them */

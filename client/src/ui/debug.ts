@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, speedOf, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
+import { DEFAULT_TUNING, DT, raceMs, speedOf, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
 import type { Game } from '../game';
 import { html, setHtml } from './html';
 
@@ -29,8 +29,8 @@ export class DebugOverlay {
     setHtml(this.root, html`
       <div class="debug-head">Debug</div>
       <pre class="debug-stats" data-d="stats"></pre>
-      <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (Mittellinie)</label>
-      <div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button></div>
+      <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (durch die Tore)</label>
+      <div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}</div>
       <details open>
         <summary>Fahrgefühl (tuning.ts)</summary>
         ${TUNING_SLIDERS.map((s) => html`
@@ -46,6 +46,8 @@ export class DebugOverlay {
     on('start', () => this.game.teleport(6));
     on('mid', () => this.game.teleport(len / 2));
     on('end', () => this.game.teleport(len - 120));
+    const jump = this.game.sim.track.jumps[0];
+    if (jump) on('kicker', () => this.game.teleport(jump.start - 60));
     this.root.querySelector<HTMLInputElement>('[data-d="line"]')!.addEventListener('change', (e) => {
       this.line = (e.target as HTMLInputElement).checked;
       this.game.view.showRacingLine(this.line);
@@ -75,6 +77,7 @@ export class DebugOverlay {
     this.elapsed = 0;
     const sim = this.game.sim;
     const sk = sim.skiers[0];
+    const r = sim.racers[0];
     const n = sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const f = (v: number, d = 2) => v.toFixed(d).padStart(7);
     this.stats.textContent = [
@@ -86,6 +89,8 @@ export class DebugOverlay {
       `Hocke ${f(sk.tuck)}  Bremse ${f(sk.brake)}`,
       `Rutsch ${f(sk.slip)}  Neigung ${f(sk.lean)}`,
       `Landung ${sk.lastImpact.toFixed(1)} m/s`,
+      `Sturz   ${sk.crashTicks ? `${sk.crashTicks} Ticks` : '–'}  Pre-Jump ${sk.jumpBuffer ? 'bereit' : '–'}`,
+      `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');
   }

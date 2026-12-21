@@ -1,5 +1,6 @@
 import { loadPrefs } from '../ui/prefs';
 import { isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
+import { rampSteer } from './keyRamp';
 
 /**
  * Keyboard layouts (concept 5.1). Player 1 on WASD + space, player 2 on the arrow keys + Enter / right Ctrl.
@@ -86,14 +87,17 @@ class InputManager {
     return now && !was;
   }
 
-  /** Reads the devices of one skier. */
-  controls(slot: DeviceSlot): Controls {
+  /** smoothed keyboard steering per keyboard layout (keys are digital, skis are not) */
+  private keySteer = [0, 0];
+
+  /** Reads the devices of one skier for a frame of `dt` seconds. */
+  controls(slot: DeviceSlot, dt = 1 / 60): Controls {
     let steer = 0, tuck = 0, brake = 0, push = false, camera = false, pause = false, usesPad = false;
     const id = `${slot.keys}:${slot.pad}`;
     if (slot.keys !== null) {
       const k = KEYS[slot.keys];
       const d = (codes: readonly string[]) => (this.isDown(codes) ? 1 : 0);
-      steer = d(k.right) - d(k.left);
+      steer = this.keySteer[slot.keys] = rampSteer(this.keySteer[slot.keys], d(k.right) - d(k.left), dt);
       tuck = d(k.tuck);
       brake = d(k.brake);
       push = this.isDown(k.push);

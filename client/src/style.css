@@ -140,6 +140,15 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .track-pick b { font-family: var(--race); font-style: italic; font-size: 19px; text-transform: uppercase; }
 .track-pick span { font-size: 13px; color: #e4eeff; }
 .track-pick small { font-size: 12px; color: var(--ice); }
+.track-pick small.best { color: #ffe27a; }
+.results .result-time { font-family: var(--race); font-style: italic; font-size: 56px; color: #fff; text-shadow: 2px 2px 0 rgba(0, 20, 50, 0.75); }
+.results .result-record { font-family: var(--race); font-style: italic; font-size: 24px; color: #ffe27a; }
+.results .result-best { font-size: 15px; color: var(--ice); }
+.result-table { border-collapse: collapse; margin: 6px 0 10px; min-width: 320px; }
+.result-table td { padding: 4px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.result-table td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.results .faster { color: #6dff8f; }
+.results .slower { color: #ff6d6d; }
 
 /* ------------------------------------------------------------ HUD (one per viewport) */
 .hud { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; font-family: var(--race); font-style: italic; text-shadow: 2px 2px 0 rgba(0, 20, 50, 0.75); }
@@ -152,6 +161,16 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .hud-br small { font-size: 18px; margin-left: 6px; color: var(--ice); }
 .hud-msg { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 30px; color: #fff; opacity: 0; transition: opacity 0.3s; }
 .hud-msg.show { opacity: 1; }
+.hud-split { font-size: 22px; color: #fff; opacity: 0; transition: opacity 0.3s; }
+.hud-split.show { opacity: 1; }
+.hud-split.faster { color: #6dff8f; }
+.hud-split.slower { color: #ff6d6d; }
+.hud-gates { font-size: 16px; color: var(--ice); }
+.hud-gates.missed { color: #ffb36d; }
+.hud-count { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 120px; color: #fff; opacity: 0; }
+.hud-count.show { animation: count-pop 1s ease-out forwards; }
+@keyframes count-pop { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.9); } }
+.hud.compact .hud-count { font-size: 72px; }
 .hud-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-family: Verdana, sans-serif; font-style: normal; font-size: 12px; opacity: 0.8; }
 .hud.compact .hud-time { font-size: 24px; }
 .hud.compact .hud-br { font-size: 42px; bottom: 14px; }

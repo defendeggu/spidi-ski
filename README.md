@@ -8,22 +8,23 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Übungshang Seetal](docs/uebungshang.png)
 
-## Stand: Version 0.2.0 (Meilensteine M0 und M1)
+## Stand: Version 0.3.0 (Meilensteine M0 bis M2)
 
-**Training auf dem Übungshang „Seetal“**: freie Fahrt mit Carven, Rutschen, Hocke, Pflug, Abstossen, kleinen
-Sprüngen über Wellen, Tiefschnee und Sicherheitsnetzen; Verfolger- und Helmkamera; Tastatur und Gamepad.
-Countdown, Tore, Zeiten und Ergebnis folgen mit M2, Splitscreen mit M3.
+**Rennen und Training auf dem Übungshang „Seetal“**: Countdown, Richtungstore (verpasst = +3 s),
+Zwischenzeiten, Ziel mit Ergebnis-Bildschirm und lokaler Bestzeit. Schanze mit Pre-Jump, Stürze bei schräger
+oder harter Landung, danach Neustart auf der Piste. Dazu Carven, Rutschen, Hocke, Pflug, Abstossen,
+Tiefschnee und Sicherheitsnetze; Verfolger- und Helmkamera; Tastatur und Gamepad. Splitscreen folgt mit M3.
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
 | Lenken | `A` / `D` | linker Stick | linker Stick |
 | Hocke | `W` | R2 (analog) | RT (analog) |
 | Bremsen | `S` | L2 | LT |
-| Abstossen | Leertaste | ✕ | A |
+| Abstossen / Sprung | Leertaste | ✕ | A |
 | Kamera | `C` | △ | Y |
 | Pause | `Esc` | Start | Start |
 
-Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand) und `?track=uebungshang` (direkt auf die Piste).
+Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=uebungshang` (direkt ins Training), `?race=uebungshang` (direkt ins Rennen) und `?figur=1` (Figur aus der Nähe).
 
 ![Hauptmenü](docs/menu.png)
 
