@@ -5,6 +5,7 @@ dist
 # permanente Daten (Vorlagen: data/*.template.json)
 data/*
 !data/*.template.json
+!data/.gitkeep
 
 # lokale Umgebung (z. B. SPIDI_SKI_PORT für docker compose)
 .env

@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { loadPrefs, type GraphicsLevel } from './ui/prefs';
+
+/**
+ * Graphics level (main menu; 'auto' = low on phones and tablets, medium elsewhere; concept 7.4):
+ * - high: antialiasing, up to 1.5× pixel ratio, soft shadows
+ * - medium: antialiasing, 1× pixel ratio, shadows
+ * - low: no antialiasing, lower resolution on big screens, no real-time shadows
+ * Antialiasing is fixed when the WebGL context is created, so a change of the setting reloads the page.
+ */
+const pref = loadPrefs().graphics;
+const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+export const graphics: Exclude<GraphicsLevel, 'auto'> = pref === 'auto' ? (coarse ? 'low' : 'medium') : pref;
+export const lowGraphics = graphics === 'low';
+
+/** One WebGL renderer for the whole app (menus and races; splitscreen uses scissor viewports). */
+export const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance' });
+renderer.setPixelRatio(graphics === 'high' ? Math.min(window.devicePixelRatio, 1.5) : graphics === 'medium' ? 1 : window.innerWidth >= 1400 ? 0.75 : 1);
+renderer.domElement.id = 'view';
+renderer.shadowMap.enabled = !lowGraphics;
+renderer.shadowMap.type = graphics === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app')!.prepend(renderer.domElement);
+
+function resize() {
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+window.addEventListener('resize', resize);
+resize();
+
+export interface Viewport {
+  camera: THREE.PerspectiveCamera;
+  /** fractions of the canvas: x, y (from top), w, h */
+  rect: [number, number, number, number];
+}
+
+export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
+  const size = renderer.getSize(new THREE.Vector2());
+  renderer.setScissorTest(true);
+  for (const v of views) {
+    const [fx, fy, fw, fh] = v.rect;
+    const x = fx * size.x, w = fw * size.x, h = fh * size.y;
+    const y = size.y - (fy * size.y + h);
+    renderer.setViewport(x, y, w, h);
+    renderer.setScissor(x, y, w, h);
+    const aspect = w / h;
+    if (Math.abs(v.camera.aspect - aspect) > 1e-3) {
+      v.camera.aspect = aspect;
+      v.camera.updateProjectionMatrix();
+    }
+    renderer.render(scene, v.camera);
+  }
+  renderer.setScissorTest(false);
+}

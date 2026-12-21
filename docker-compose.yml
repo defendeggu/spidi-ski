@@ -1,0 +1,20 @@
+services:
+  spidi-ski:
+    build: .
+    image: spidi-ski:latest
+    container_name: spidi-ski
+    restart: unless-stopped
+    ports:
+      - "${SPIDI_SKI_PORT:-8092}:8092"
+    volumes:
+      # permanente Daten (ab M6: leaderboard.json, profiles.json; git-ignoriert)
+      - ./data:/app/data
+    # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 512m

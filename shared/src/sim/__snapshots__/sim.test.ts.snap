@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`simulation (concept 7.3) > reference hash (renew deliberately with \`npx vitest run -u\` after physics or piste changes) 1`] = `"06a4db68"`;

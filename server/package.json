@@ -1,0 +1,17 @@
+{
+  "name": "@spidi-ski/server",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/index.cjs"
+  },
+  "dependencies": {
+    "@spidi-ski/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
+  }
+}

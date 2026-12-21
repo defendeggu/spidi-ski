@@ -121,7 +121,7 @@ Eine Piste ist ein **3D-Spline (Mittellinie)** mit Breite, Querneigung und Eleme
 | „Gletscherblick“ | steil, schmal, hohe Tempi |
 | Nachtrennen | Flutlicht, Fackeln |
 
-Fantasienamen, keine echten Rennen/Marken nachbauen.
+Fantasienamen für die eigenen Pisten. Ab M8 zusätzlich **echte Weltcup-Strecken** nach offenen Geodaten (siehe M8) – Orts- und Pistennamen ja, aber keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Personen.
 
 ### 4.3 Prozedurale Pisten (Ausbau)
 
@@ -386,6 +386,22 @@ Lobby/Host, Uhr-Abgleich, gemeinsamer Start, Interpolation, Server-Schiedsrichte
 Replay-Prüfung auf dem Server, Top 50, Ghost-Fahrer, Profile, Weltcup-Modus, Riesenslalom und Super-G.
 **Abnahme**: Manipulierte Zeit wird abgelehnt, Ghost läuft synchron, Weltcup über 3 Pisten.
 
+### M7 – Releases + Windows-App (1.1.0)
+Wie Spidi Race: GitHub-Releases pro Versions-Tag und eine installierbare Windows-App.
+- `desktop/`: Electron-App, bündelt Server (`server/`) und Client (`client/dist`), startet lokal auf einem freien Port; Rangliste/Profile im Benutzerordner
+- `.github/workflows/desktop.yml`: bei Tag `v*` auf `windows-latest` testen, bauen, Installer (`.exe`, electron-builder/NSIS) erzeugen und ans GitHub-Release hängen; Release-Notes aus dem passenden CHANGELOG-Abschnitt; manuell startbar (`workflow_dispatch`)
+- CI prüft die Desktop-App zusätzlich (typecheck + Bundle ohne Electron-Binary)
+- Release-Ablauf dokumentiert (README): Version in `package.json` + CHANGELOG, Tag `vX.Y.Z` pushen
+**Abnahme**: Tag `v1.1.0` erzeugt ein GitHub-Release mit Windows-Installer; Installation auf Windows 11 startet das Spiel mit Gamepad und Splitscreen.
+
+### M8 – Originalpisten (1.2.0)
+Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (Chuenisbärgli), Wengen (Lauberhorn).
+- Linienführung aus OpenStreetMap (`piste:type=downhill`, ODbL → Quellenangabe in Credits), Höhen aus offenen Höhenmodellen (swisstopo swissALTI3D für CH, Copernicus DEM für AT/US)
+- `scripts/import-track.mjs`: GPX/OSM-Linie + Höhenmodell → `TrackDef` (Kontrollpunkte, Breite, Querneigung, Sprünge an markanten Kanten); Gelände optional als echtes Höhenfeld statt aus dem Spline abgeleitet
+- Markante Passagen als Features (z. B. Mausefalle, Hundschopf, Ziel-S), Torsetzung nach Rennprofil
+- Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
+**Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
+
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
 - Funpark mit Tricks
@@ -430,9 +446,11 @@ Konzept: docs/KONZEPT.md.
 
 ## 14. Offene Entscheidungen
 
-- [ ] Arcade (Booster, Tricks) oder eher realistisch? Vorschlag: realistisch-arcadig, Booster nur als Option
-- [ ] Figuren: eigene Low-Poly-Skifahrer oder CC0-Modelle anpassen?
-- [ ] Splitscreen bei 2 Spielern: horizontal oder vertikal als Standard?
-- [ ] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy?
+- [x] Arcade (Booster, Tricks) oder eher realistisch? → **Entschieden (2026-12-21): realistisch-arcadig**, Booster nur als Option
+- [x] Figuren: eigene Low-Poly-Skifahrer oder CC0-Modelle anpassen? → **Entschieden: eigene Low-Poly-Skifahrer** (prozedural, Haltungs-Blending)
+- [x] Splitscreen bei 2 Spielern: horizontal oder vertikal als Standard? → **Entschieden: übereinander (horizontal geteilt)**
+- [x] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy? → **Entschieden: Lenkfeld**, Neigung als Option
 - [ ] Internet-Betrieb (über Reverse-Proxy im Homelab) oder nur LAN?
 - [ ] Maximale Spielerzahl im Netz (Vorschlag 8)
+- [x] Releases mit Windows-Installer? → **Entschieden (2026-12-21): ja, Meilenstein M7** (wie Spidi Race, GitHub Actions)
+- [x] Originalpisten? → **Entschieden (2026-12-21): ja, als eigener Meilenstein M8** am Schluss (echte Strecken, keine Marken/Personen)

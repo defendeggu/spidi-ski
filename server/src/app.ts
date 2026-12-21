@@ -1,0 +1,103 @@
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, isAbsolute, join, normalize, relative } from 'node:path';
+import { createGzip } from 'node:zlib';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.glb': 'model/gltf-binary',
+  '.md': 'text/markdown; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.ogg': 'audio/ogg',
+};
+/** text formats worth compressing (models and images are already compact) */
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.md']);
+
+/** No WebAssembly needed: the ski physics is plain TypeScript (concept 7.1). */
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'content-security-policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+};
+
+export interface AppOptions {
+  staticDir: string;
+}
+
+/**
+ * HTTP server (static client, health check); not yet listening. Taken from Spidi Race / Spidi Run.
+ * The WebSocket lobby joins in milestone M5, the leaderboard in M6.
+ */
+export function createApp({ staticDir }: AppOptions) {
+  function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
+    let file = normalize(join(staticDir, pathname));
+    // the resolved file must stay inside the static folder (no sibling folders with the same prefix)
+    const rel = relative(staticDir, file);
+    if (rel.startsWith('..') || isAbsolute(rel)) {
+      res.writeHead(403, SECURITY_HEADERS).end();
+      return;
+    }
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(staticDir, 'index.html');
+    if (!existsSync(file)) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' })
+        .end('Client nicht gebaut – bitte "npm run build" ausführen oder im Dev-Modus Port 5173 verwenden.');
+      return;
+    }
+    const st = statSync(file);
+    const ext = extname(file);
+    const gzip = COMPRESSIBLE.has(ext) && st.size > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+    const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}${gzip ? '-gz' : ''}"`;
+    const headers: Record<string, string> = {
+      ...SECURITY_HEADERS,
+      'content-type': TYPES[ext] ?? 'application/octet-stream',
+      'cache-control': file.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      etag,
+      'last-modified': st.mtime.toUTCString(),
+      vary: 'Accept-Encoding',
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers).end();
+      return;
+    }
+    if (gzip) headers['content-encoding'] = 'gzip';
+    else headers['content-length'] = String(st.size);
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    const stream = createReadStream(file);
+    (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
+  }
+
+  const server = createServer((req, res) => {
+    let url: URL, pathname: string;
+    try {
+      url = new URL(req.url ?? '/', 'http://localhost');
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      res.writeHead(400, SECURITY_HEADERS).end();
+      return;
+    }
+    if (url.pathname === '/health') {
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, SECURITY_HEADERS).end();
+      return;
+    }
+    serveStatic(req, res, pathname);
+  });
+
+  return { server };
+}

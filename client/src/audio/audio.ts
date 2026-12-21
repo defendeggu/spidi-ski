@@ -1,0 +1,137 @@
+/**
+ * Sound effects synthesized live with WebAudio (like Spidi Race): no files, works offline.
+ * The context starts on the first user gesture (browser autoplay rules).
+ */
+class Audio {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  muted = false;
+
+  unlock() {
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioContext();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.35;
+        this.master.connect(this.ctx.destination);
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  }
+
+  /** A tone gliding from f0 to f1 Hz, starting `delay` seconds from now. */
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3, delay = 0) {
+    const c = this.ctx;
+    if (!c || !this.master || this.muted) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  /** Filtered noise burst (thump, swish). */
+  private noise(dur: number, freq: number, vol = 0.3, type: BiquadFilterType = 'lowpass') {
+    const c = this.ctx;
+    if (!c || !this.master || this.muted) return;
+    const src = c.createBufferSource();
+    src.buffer = this.noiseBuffer(c);
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = c.createGain();
+    const t = c.currentTime;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t, Math.random() * 1.5, dur + 0.05);
+  }
+
+  private buf: AudioBuffer | null = null;
+  private noiseBuffer(c: AudioContext) {
+    if (!this.buf) {
+      this.buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+      const d = this.buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return this.buf;
+  }
+
+  // ---------------------------------------------------------------- riding loops (wind, edges)
+
+  private loops: { wind: GainNode; windF: BiquadFilterNode; edge: GainNode; edgeF: BiquadFilterNode; srcs: AudioBufferSourceNode[] } | null = null;
+
+  /** Starts the continuous riding sounds (concept 7.1: wind depends on the speed, scraping edges). */
+  startRide() {
+    const c = this.ctx;
+    if (!c || !this.master || this.loops) return;
+    const mk = (type: BiquadFilterType, freq: number, q: number) => {
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuffer(c);
+      src.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.master!);
+      src.start();
+      return { src, f, g };
+    };
+    const w = mk('lowpass', 400, 0.7);
+    const e = mk('bandpass', 2400, 1.2);
+    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, srcs: [w.src, e.src] };
+  }
+
+  /** Per frame: speed in m/s, slip 0..1, on the ground. */
+  ride(speed: number, slip: number, grounded: boolean) {
+    const l = this.loops, c = this.ctx;
+    if (!l || !c) return;
+    const t = c.currentTime;
+    const v = Math.min(1, speed / 33);
+    l.wind.gain.setTargetAtTime(this.muted ? 0 : 0.05 + v * v * 0.5, t, 0.1);
+    l.windF.frequency.setTargetAtTime(250 + v * 1400, t, 0.1);
+    const scrape = grounded ? Math.min(1, slip * 1.5) * Math.min(1, speed / 10) : 0;
+    l.edge.gain.setTargetAtTime(this.muted ? 0 : scrape * 0.35 + (grounded ? v * 0.04 : 0), t, 0.05);
+    l.edgeF.frequency.setTargetAtTime(1800 + slip * 1600, t, 0.1);
+  }
+
+  stopRide() {
+    this.loops?.srcs.forEach((s) => s.stop());
+    this.loops = null;
+  }
+
+  push() {
+    this.noise(0.07, 3000, 0.12, 'highpass');
+  }
+  land(impact: number) {
+    this.noise(0.18, 300, Math.min(0.6, 0.15 + impact * 0.08));
+  }
+  net() {
+    this.tone(180, 90, 0.25, 'triangle', 0.25);
+    this.noise(0.2, 900, 0.3, 'bandpass');
+  }
+  finish() {
+    // cowbells and a short fanfare in the finish area
+    [880, 1175, 880, 1175].forEach((f, i) => this.tone(f, f * 0.99, 0.18, 'triangle', 0.12, i * 0.14));
+    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i === 3 ? 0.5 : 0.14, 'square', 0.1, 0.6 + i * 0.12));
+  }
+
+  menuMove() {
+    this.tone(600, 650, 0.04, 'square', 0.06);
+  }
+  menuOk() {
+    this.tone(700, 1050, 0.08, 'square', 0.1);
+  }
+}
+
+export const audio = new Audio();
