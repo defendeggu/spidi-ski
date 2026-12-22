@@ -1,0 +1,40 @@
+import type { TrackDef } from '../trackSchema';
+
+/** Steep and narrow above the tree line (concept 4.2): high speeds, little room, few trees. */
+export const gletscherblick: TrackDef = {
+  id: 'gletscherblick',
+  name: 'Gletscherblick',
+  description: 'Steil und schmal über der Waldgrenze – für Profis.',
+  seed: 2803,
+  disciplines: ['abfahrt'],
+  spline: [
+    [0, 2600, 0],
+    [0, 2591, -50],
+    [0, 2545, -130],
+    [0, 2499, -210],
+    [-11, 2462, -279],
+    [-42, 2424, -342],
+    [-68, 2381, -407],
+    [-65, 2337, -477],
+    [-45, 2283, -554],
+    [-24, 2229, -631],
+    [-19, 2189, -706],
+    [-43, 2149, -777],
+    [-77, 2101, -849],
+    [-98, 2053, -927],
+    [-110, 2022, -996],
+    [-122, 1991, -1065],
+    [-140, 1969, -1122],
+    [-172, 1947, -1172],
+    [-237, 1926, -1249],
+    [-282, 1921, -1303],
+  ],
+  width: [{ at: 0, w: 30 }, { at: 0.15, w: 24 }, { at: 0.5, w: 22 }, { at: 0.8, w: 26 }, { at: 1, w: 42 }],
+  bank: [{ at: 0.3, deg: 6 }, { at: 0.7, deg: 5 }],
+  features: [{ type: 'jump', at: 0.36, height: 1.6, length: 16 }],
+  gates: {
+    abfahrt: [{ at: 0.22, offset: 3 }, { at: 0.45, offset: -3 }, { at: 0.62, offset: 3 }, { at: 0.82, offset: -4 }],
+  },
+  splits: [0.33, 0.66],
+  decor: { forest: 0.12, rocks: 0.9, spectators: 'ziel', time: 'tag' },
+};
