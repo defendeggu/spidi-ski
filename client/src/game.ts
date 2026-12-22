@@ -138,7 +138,7 @@ export class Game {
     // one shadow pass per viewport: with 3–4 fields only the skiers and buildings cast shadows
     if (n >= 3 && graphics !== 'high') this.view.setTreeShadows(false);
     this.players = opts.players.map((setup, i) => {
-      const model = new SkierModel(seatColor(setup.seat));
+      const model = new SkierModel(seatColor(setup.seat), setup.seat + 1);
       this.view.scene.add(model.group);
       const sk = this.sim.skiers[i];
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
@@ -311,6 +311,7 @@ export class Game {
       p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
       p.hud.setTimeLeft(r.finishMs || r.dnf ? Infinity : (sim.dnfTick - sim.tick) / HZ);
       p.hud.setPlace(order.indexOf(i) + 1, order.length);
+      this.gateHint(p, i, pos);
       // countdown: 3 – 2 – 1 – LOS!
       if (sim.waiting) p.hud.countdown(String(Math.ceil((sim.startTick - sim.tick) / HZ)));
       else if (sim.startTick > 0 && sim.tick - sim.startTick < HZ) p.hud.countdown('LOS!');
@@ -336,6 +337,23 @@ export class Game {
       }
     }
     this.render();
+  }
+
+  /** index of a player's next gate, null after the last one or the end of the run */
+  private nextGate(i: number) {
+    const r = this.sim.racers[i];
+    return r.finishMs || r.dnf || r.nextGate >= this.sim.course.gates.length ? null : r.nextGate;
+  }
+
+  /** HUD arrow: where the next gate is, seen from the camera, and how far. */
+  private gateHint(p: Player, i: number, pos: Vec3) {
+    const k = this.nextGate(i);
+    if (k === null) return p.hud.setNextGate(null);
+    const g = this.sim.course.gates[k];
+    const c = this.sim.track.pointAt(g.s, g.d);
+    const dx = c.x - pos.x, dz = c.z - pos.z;
+    const vx = p.cam.look.x - p.cam.position.x, vz = p.cam.look.z - p.cam.position.z;
+    p.hud.setNextGate(Math.atan2(vx * dz - vz * dx, vx * dx + vz * dz), Math.hypot(dx, dz));
   }
 
   /** Sounds and HUD for countdown, gates, splits and finish. */
@@ -457,6 +475,7 @@ export class Game {
         before: () => {
           // shadow box around this player; others close to this camera turn see-through
           this.view.update(p.model.group.position);
+          this.view.showNextGate(this.nextGate(i), p.camera.position);
           this.snow.setViewportHeight(renderer.domElement.height * this.rects[i][3]);
           this.players.forEach((q, j) => {
             // the own figure is hidden in the helmet view
@@ -474,6 +493,7 @@ export class Game {
         rect: this.rects[3],
         before: () => {
           this.view.update(o.lead);
+          this.view.showNextGate(null, o.camera.position);
           this.snow.setViewportHeight(renderer.domElement.height * this.rects[3][3]);
           for (const q of this.players) {
             q.model.group.visible = true;

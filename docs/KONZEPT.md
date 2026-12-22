@@ -315,7 +315,7 @@ Validierung (`trackSchema.ts`) prüft: Spline monoton abwärts (ausser Ziehwege)
 - **Himmel**: Sky-Shader mit Sonnenstand, Bergpanorama als Silhouetten-Ebenen
 - **Partikel**: Schneespray beim Carven/Bremsen, Pulverwolke bei Sturz, Schneefall (Wetter)
 - **Post-FX**: Tonemapping (ACES), leichter Bloom, Bewegungsunschärfe/Speedlines ab hohem Tempo
-- **Figuren**: einfache Low-Poly-Skifahrer (eigene oder CC0), Animation per Haltungs-Blending (aufrecht ↔ Hocke, Lenken, Luft). Kein aufwendiges Rigging nötig.
+- **Figuren**: eigene, im Code modellierte Skifahrer: eine glatte Körperoberfläche mit Knochengerüst, Arme und Beine per IK, Haltungs-Blending (aufrecht ↔ Hocke, Kurve, Stoss, Luft, Sturz). Seit 0.5.2, vorher Low-Poly.
 - **Assets**: nur CC0 (Kenney Winter-/Nature-Kits, Quaternius, ambientCG-Texturen), über `scripts/fetch-assets.mjs` zur Build-Zeit, Fallback auf prozedurale Formen
 - Keine Marken, keine echten Weltcup-Logos oder Personen
 
@@ -358,7 +358,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-22: Version 0.5.1.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-22: Version 0.5.2.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -368,7 +368,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M3 Splitscreen, Lobby | 0.4.0 | ✅ umgesetzt, FPS und 4 Gamepads noch selbst prüfen |
 | M4 Grafik, Sound | 0.5.0 | 🟡 umgesetzt, Abnahme „sieht modern aus“ offen |
 | M4.1 Fehler beheben | 0.5.1 | ✅ erledigt |
-| M4.2 Bildqualität | 0.5.2 | ⏭️ als Nächstes |
+| M4.2 Bildqualität | 0.5.2 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M5 Netzwerk | 0.6.0 | geplant |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | geplant |
 | M7 Releases, Windows-App | 1.1.0 | geplant |

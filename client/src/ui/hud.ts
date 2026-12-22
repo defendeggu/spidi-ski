@@ -34,6 +34,7 @@ export class Hud {
         <div class="hud-gates" data-h="gates"></div>
       </div>
       <div class="hud-limit" data-h="limit"></div>
+      <div class="hud-gate" data-h="gate"><i></i><span></span></div>
       <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
       <div class="hud-place" data-h="place"></div>
@@ -52,10 +53,27 @@ export class Hud {
     this.place = q('place');
     this.lines = q('lines');
     this.limit = q('limit');
+    this.gate = q('gate');
   }
 
   private lines: HTMLElement;
   private limit: HTMLElement;
+  private gate: HTMLElement;
+  private lastGate = '';
+
+  /** Arrow to the next gate: `angle` from the view direction (rad, positive = right), distance in m. null: hidden. */
+  setNextGate(angle: number | null, dist = 0) {
+    // steps of 5 m and 5 degrees: calm to read and few changes of the page
+    const deg = angle === null ? 0 : Math.round((angle * 180) / Math.PI / 5) * 5;
+    const text = angle === null ? '' : `${Math.max(5, Math.round(dist / 5) * 5)} m`;
+    const key = `${deg}|${text}`;
+    if (key === this.lastGate) return;
+    this.lastGate = key;
+    this.gate.classList.toggle('show', angle !== null);
+    (this.gate.firstElementChild as HTMLElement).style.transform = `rotate(${deg}deg)`;
+    this.gate.lastElementChild!.textContent = text;
+  }
+
   private lastLimit = '';
   private lastLines = -1;
 
