@@ -6,10 +6,12 @@ describe('prefs', () => {
     const p = parsePrefs('{"name":"Adi","graphics":"low"}');
     expect(p.names).toEqual(['Adi', ...DEFAULT_NAMES.slice(1)]);
     expect(p.graphics).toBe('low');
+    expect(parsePrefs('{"volume":0}').volume).toBe(0);
   });
 
   it('falls back to the defaults for broken values', () => {
-    const p = parsePrefs('{"graphics":"ultra","deadZone":3,"split2":"diagonal","names":[42,"Bea"]}');
+    const p = parsePrefs('{"graphics":"ultra","deadZone":3,"split2":"diagonal","names":[42,"Bea"],"volume":7}');
+    expect(p.volume).toBe(0.6);
     expect(p.graphics).toBe('auto');
     expect(p.deadZone).toBe(0.15);
     expect(p.split2).toBe('stacked');

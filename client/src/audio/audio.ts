@@ -1,3 +1,6 @@
+/** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.5.0) */
+const MASTER = 0.58;
+
 /**
  * Sound effects synthesized live with WebAudio (like Spidi Race): no files, works offline.
  * The context starts on the first user gesture (browser autoplay rules).
@@ -5,14 +8,24 @@
 class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  muted = false;
+  private volume = 0.6;
+
+  get muted() {
+    return this.volume === 0;
+  }
+
+  /** Volume 0 (off) .. 1, also for the sounds playing right now. */
+  setVolume(v: number) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.volume * MASTER, this.ctx.currentTime, 0.02);
+  }
 
   unlock() {
     if (!this.ctx) {
       try {
         this.ctx = new AudioContext();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.35;
+        this.master.gain.value = this.volume * MASTER;
         this.master.connect(this.ctx.destination);
       } catch {
         return;

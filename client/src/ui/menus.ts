@@ -2,6 +2,7 @@ import { buildTrack, TRACKS, type TrackDef } from '@spidi-ski/shared';
 import { seatColor, type RunResult } from '../game';
 import { padKindAt } from '../input/input';
 import { requestTilt } from '../input/touch';
+import { audio } from '../audio/audio';
 import type { App } from './app';
 import { bestTime, formatDiff, type BestTime } from './bestTimes';
 import { html } from './html';
@@ -28,6 +29,7 @@ export function showMain(app: App) {
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
       ${graphicsToggle(app)}
+      ${soundToggle(app)}
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
@@ -35,14 +37,44 @@ export function showMain(app: App) {
 }
 
 export function graphicsToggle(app: App) {
-  return html`<div class="toggle graphics" title="Hoch: Kantenglättung, weiche Schatten · Mittel: Laptop mit 4 Spielern · Niedrig: ohne Schatten, für Handys">
+  return html`<div class="toggle graphics" title="Hoch: Kantenglättung, feinere Schatten · Mittel: Laptop mit 4 Spielern · Niedrig: ohne Schatten, für Handys">
     <span>Grafik</span>
     ${GRAPHICS.map((g) => html`<button class="${app.prefs.graphics === g.id ? 'sel' : ''}" data-a="gfx" data-id="${g.id}">${g.label}</button>`)}
   </div>`;
 }
 
+const VOLUMES = [
+  { v: 0, label: 'Aus' },
+  { v: 0.25, label: 'Leise' },
+  { v: 0.6, label: 'Normal' },
+  { v: 1, label: 'Laut' },
+];
+
+/** Volume buttons (main menu and pause); `bindSound` makes them work without redrawing the screen. */
+export function soundToggle(app: App) {
+  return html`<div class="toggle graphics" title="Taste M: Ton aus / an">
+    <span>Ton</span>
+    ${VOLUMES.map((x) => html`<button class="${app.prefs.volume === x.v ? 'sel' : ''}" data-a="vol" data-v="${x.v}">${x.label}</button>`)}
+  </div>`;
+}
+
+export function setVolume(app: App, v: number) {
+  app.prefs.volume = v;
+  app.savePrefs();
+  audio.setVolume(v);
+  app.ui.querySelectorAll<HTMLElement>('[data-a="vol"]').forEach((b) => b.classList.toggle('sel', Number(b.dataset.v) === v));
+}
+
+export const bindSound = (app: App) => ({
+  vol: (el: HTMLElement) => {
+    setVolume(app, Number(el.dataset.v));
+    audio.menuOk();
+  },
+});
+
 export function bindMain(app: App, more: Record<string, (el: HTMLElement) => void>) {
   app.bind({
+    ...bindSound(app),
     ...more,
     controls: () => app.showControls(),
     credits: () => app.showCredits(),
@@ -111,14 +143,15 @@ export function showResults(
   const diff = (ms: number, ref: number | undefined) =>
     ref ? html`<span class="${ms < ref ? 'faster' : 'slower'}">${formatDiff(ms - ref)}</span>` : '';
   const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+  const time = (r: RunResult) => (r.dnf ? 'nicht im Ziel' : t(r.ms));
   const recordRun = results.find((r) => r.seat === recordSeat);
   const best = recordRun
     ? html`<div class="result-record">Neue Bestzeit${results.length > 1 ? html`: ${recordRun.name}` : ''}!${before ? html` <small>(vorher ${t(before.ms)})</small>` : ''}</div>`
-    : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${diff(results[0].ms, before.ms)}</div>` : '';
+    : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${results[0].dnf ? '' : diff(results[0].ms, before.ms)}</div>` : '';
   const me = results[0];
   const body = results.length === 1
     ? html`
-      <div class="result-time">${t(me.ms)}</div>
+      <div class="result-time">${time(me)}</div>
       ${best}
       <table class="result-table">
         ${me.splits.map((s, i) => html`<tr><td>Zwischenzeit ${i + 1}</td><td>${t(s)}</td><td>${diff(s, before?.splits[i])}</td></tr>`)}
@@ -130,13 +163,14 @@ export function showResults(
       <table class="result-table ranking">
         <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
         ${results.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}">
-          <td>${k + 1}.</td><td><i class="dot" style="background:${hex(seatColor(r.seat))}"></i>${r.name}</td><td>${t(r.ms)}</td>
-          <td>${k ? `+${((r.ms - me.ms) / 1000).toFixed(2)}` : ''}</td><td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
+          <td>${k + 1}.</td><td><i class="dot" style="background:${hex(seatColor(r.seat))}"></i>${r.name}</td><td>${time(r)}</td>
+          <td>${k && !r.dnf ? `+${((r.ms - me.ms) / 1000).toFixed(2)}` : ''}</td><td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
       </table>`;
   app.setScreen('results', html`
     <div class="menu panel overlay results">
       <h2>${track.name} · Ziel</h2>
       ${body}
+      ${app.debug ? html`<p class="hint">Debug-Modus: Die Zeit zählt nicht als Bestzeit.</p>` : ''}
       <button class="big" data-a="again" autofocus>Nochmal</button>
       <button class="big secondary" data-a="other">Andere Piste</button>
       <button class="big secondary" data-a="quit">Hauptmenü</button>
@@ -161,6 +195,7 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <tr><td>Abstossen / Sprung</td><td>${k('Leertaste')}</td><td>${k('Enter')} / ${k('Strg rechts')}</td><td>✕</td><td>A</td></tr>
         <tr><td>Kamera wechseln</td><td>${k('C')}</td><td>${k('Shift rechts')}</td><td>△</td><td>Y</td></tr>
         <tr><td>Pause</td><td colspan="2">${k('Esc')} / ${k('P')}</td><td>Start / Options</td><td>Start</td></tr>
+        <tr><td>Ton aus / an</td><td colspan="2">${k('M')}</td><td colspan="2">im Menü und in der Pause</td></tr>
       </table>
       <p class="hint">Handy und Tablet (quer halten): links lenken, rechts Hocke, Bremse und Sprung. Mehrere Spieler: im Rennen- oder Trainingsmenü
       drückt jeder seine Taste zum Beitreten – bis zu 4 im Splitscreen, Spieler 3 und 4 mit Gamepad.</p>

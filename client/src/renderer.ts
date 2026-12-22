@@ -3,7 +3,7 @@ import { loadPrefs, type GraphicsLevel } from './ui/prefs';
 
 /**
  * Graphics level (main menu; 'auto' = low on phones and tablets, medium elsewhere; concept 7.4):
- * - high: antialiasing, up to 1.5× pixel ratio, soft shadows
+ * - high: antialiasing, up to 1.5× pixel ratio, finer shadows
  * - medium: antialiasing, 1× pixel ratio, shadows
  * - low: no antialiasing, lower resolution on big screens, no real-time shadows
  * Antialiasing is fixed when the WebGL context is created, so a change of the setting reloads the page.
@@ -27,7 +27,8 @@ export function setRenderScale(scale: number) {
 export const targetFps = lowGraphics ? 30 : 60;
 renderer.domElement.id = 'view';
 renderer.shadowMap.enabled = !lowGraphics;
-renderer.shadowMap.type = graphics === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+// Three.js dropped PCFSoftShadowMap; the levels differ in the resolution of the shadow map (trackView.ts)
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.getElementById('app')!.prepend(renderer.domElement);

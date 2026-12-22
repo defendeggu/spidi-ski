@@ -33,6 +33,7 @@ export class Hud {
         <div class="hud-split" data-h="split"></div>
         <div class="hud-gates" data-h="gates"></div>
       </div>
+      <div class="hud-limit" data-h="limit"></div>
       <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
       <div class="hud-place" data-h="place"></div>
@@ -50,10 +51,21 @@ export class Hud {
     this.gates = q('gates');
     this.place = q('place');
     this.lines = q('lines');
+    this.limit = q('limit');
   }
 
   private lines: HTMLElement;
+  private limit: HTMLElement;
+  private lastLimit = '';
   private lastLines = -1;
+
+  /** Time limit of the race (s): shown for the last minute. */
+  setTimeLeft(s: number) {
+    const text = s <= 60 ? `Noch ${Math.max(0, Math.ceil(s))} s` : '';
+    if (text === this.lastLimit) return;
+    this.lastLimit = text;
+    this.limit.textContent = text;
+  }
 
   /** Live placing in splitscreen ("2. / 4"), empty for a single player. */
   setPlace(place: number, of: number) {
