@@ -11,7 +11,7 @@ Erledigte Punkte abhaken und in den CHANGELOG übernehmen.
 | Architektur | gut | Simulation sauber getrennt und numerisch robust; `game.ts` vor M5 aufteilen |
 | Sicherheit | ein ernster Fehler | Server liess sich von aussen zum Absturz bringen (S1, behoben in 0.5.1) |
 | Funktionen | Kern steht, Lücken | Rennen ohne Zieleinlauf endete nie (F1, behoben in 0.5.1) |
-| Grafik | M4-Ziel nicht erreicht | Graue Wand unter den Bergen (G1), Tore kaum sichtbar (G2) |
+| Grafik | mit 0.5.2 überarbeitet | Freigabe und FPS auf echter Grafikkarte offen |
 
 ## 0.5.1 – Fehler beheben ✅
 
@@ -41,22 +41,27 @@ Erledigt mit Version 0.5.1. Speicher (A1) nachgemessen: GPU-Puffer nach zwei Pis
 
 ## 0.5.2 – Bildqualität
 
-Die Abnahme von M4 („sieht modern aus“) ist aus meiner Sicht **nicht erfüllt**. Reihenfolge nach Wirkung:
+Umgesetzt mit Version 0.5.2, **Freigabe durch Adrian offen**. Vergleich mit 0.5.0: [vergleich-0.5.2.jpg](vergleich-0.5.2.jpg).
 
-- [ ] **G1 Graue Wand unter den Bergen** (gemessen, auf allen drei Pisten). Unter der Schneegrenze ist das
+- [x] **G1 Graue Wand unter den Bergen** (gemessen, auf allen drei Pisten). Unter der Schneegrenze ist das
   Panorama eine einfarbige Fläche und füllt bis zu einem Drittel des Bildes. Lösung: Berge mit echtem Relief
   und Licht, der Fuss verschwindet im Talnebel, Himmel, Nebel und Horizont in einer Farbe.
-- [ ] **G2 Tore kaum sichtbar** (gemessen). 35 m vor dem Tor ist ein Torflag rund 8 Pixel breit (Bild 960 px),
+- [x] **G2 Tore kaum sichtbar** (gemessen). 35 m vor dem Tor ist ein Torflag rund 8 Pixel breit (Bild 960 px),
   das Rennen besteht aber aus Toren. Lösung: grössere Torflaggen, Farbe auf dem Schnee, nächstes Tor
   hervorgehoben, Richtungshinweis im HUD. Betrifft auch die Spielbarkeit, darum fast so wichtig wie G1.
-- [ ] **G3 Harte weisse Kante** am Rand des Geländes, vor allem am Gletscherblick (gemessen).
-- [ ] **G4 Schnee ohne Struktur** (gemessen). Rillen, Steilheit und Wellen sind kaum zu sehen, dadurch fehlt das
+- [x] **G3 Harte weisse Kante** am Rand des Geländes, vor allem am Gletscherblick (gemessen).
+- [x] **G4 Schnee ohne Struktur** (gemessen). Rillen, Steilheit und Wellen sind kaum zu sehen, dadurch fehlt das
   Tempogefühl. Lösung: tieferer Sonnenstand, stärkere Rillen, farbige Schatten.
-- [ ] **G5 Pulverwolke verdeckt die Figur** (gemessen). Feinere Körner, die hinter dem Fahrer bleiben.
-- [ ] **G6 Figur wirkt wie eine Gliederpuppe** (gemessen). Startnummer, zweite Farbe, Brille, tiefere Grundhaltung.
+- [x] **G5 Pulverwolke verdeckt die Figur** (gemessen). Feinere Körner, die hinter dem Fahrer bleiben.
+- [x] **G6 Figur wirkt wie eine Gliederpuppe** (gemessen). Startnummer, zweite Farbe, Brille, tiefere Grundhaltung.
+- [x] **Ursache von G4 gefunden**: Die gewalzte Piste war seit M1 unsichtbar, weil ihre Dreiecke nach unten zeigten.
+  Ein Test prüft das jetzt auf allen Pisten.
+- [ ] **Rechenlast** (gemessen mit Software-Rendering, 640×360, ein Fahrer): Niedrig 101 → 140 ms, Mittel 320 → 628 ms
+  pro Bild. Auf einer echten Grafikkarte ist das Verhältnis ein anderes, darum dort FPS prüfen, vor allem im Splitscreen.
 - [ ] **G7 Bloom** nochmals prüfen. Im CHANGELOG stand der Himmel als Ursache für den Grauschleier. Das war eine
-  Vermutung, nachgewiesen ist nur, dass der Schleier ohne Bloom-Durchgang verschwindet.
-- [ ] **G8 README-Bilder** erneuern: Das Menübild stammt noch aus v0.1.0, der Splitscreen aus v0.4.0.
+  Vermutung, nachgewiesen ist nur, dass der Schleier ohne Bloom-Durchgang verschwindet. In 0.5.2 nicht geprüft: Der
+  Himmel ist neu, und jeder Zusatzdurchgang kostet im Splitscreen viermal. Erst nach der FPS-Messung sinnvoll.
+- [x] **G8 README-Bilder** erneuern: Das Menübild stammt noch aus v0.1.0, der Splitscreen aus v0.4.0.
 
 Abnahme: feste Kamerapunkte auf jeder Piste, Vorher-Nachher-Bilder im PR, Freigabe durch Adrian auf echter Grafikkarte.
 

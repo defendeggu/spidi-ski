@@ -79,6 +79,7 @@ export class DebugOverlay {
     const sk = sim.skiers[0];
     const r = sim.racers[0];
     const n = sim.track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
+    const gate = sim.course.gates[r.nextGate];
     const f = (v: number, d = 2) => v.toFixed(d).padStart(7);
     this.stats.textContent = [
       `FPS     ${this.fps}   Tick ${sim.tick}   Auflösung ${Math.round(this.game.renderScale.scale * 100)} %`,
@@ -91,6 +92,7 @@ export class DebugOverlay {
       `Landung ${sk.lastImpact.toFixed(1)} m/s`,
       `Sturz   ${sk.crashTicks ? `${sk.crashTicks} Ticks` : '–'}  Pre-Jump ${sk.jumpBuffer ? 'bereit' : '–'}`,
       `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${r.dnf ? '  DNF' : ''}`,
+      `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,

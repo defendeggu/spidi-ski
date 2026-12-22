@@ -16,18 +16,12 @@ function prng(seed: number) {
   return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-/** Groomed snow: corduroy grooves along the fall line (texture v runs down the piste) with glitter. */
+/** Groomed snow: grains and small lumps (the corduroy grooves are in snowMaterial.ts). */
 export function grooveTexture() {
   const r = prng(7);
   const c = canvas(256, 256, (g) => {
     g.fillStyle = '#f3f7fd';
     g.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 8) {
-      g.fillStyle = 'rgba(150, 175, 215, 0.22)';
-      g.fillRect(x, 0, 3, 256);
-      g.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      g.fillRect(x + 4, 0, 2, 256);
-    }
     for (let i = 0; i < 900; i++) {
       g.fillStyle = r() < 0.5 ? 'rgba(170, 190, 225, 0.25)' : 'rgba(255, 255, 255, 0.9)';
       g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 3);
@@ -113,5 +107,24 @@ export function flagTexture(color: string) {
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Start number: white bib with a dark number and a stripe in the suit colour. */
+export function bibTexture(number: number, color: number) {
+  const c = canvas(256, 256, (g) => {
+    g.fillStyle = '#f6f8fc';
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    g.fillRect(0, 226, 256, 18);
+    g.fillStyle = '#141a28';
+    g.font = '900 176px Arial Black, Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(number), 128, 118);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
