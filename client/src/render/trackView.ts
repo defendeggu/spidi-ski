@@ -627,6 +627,11 @@ export class TrackView {
 
   dispose() {
     this.showRacingLine(false);
+    // per instance buffers and the shadow map are not covered by geometry and material
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
+    this.sun.dispose();
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }

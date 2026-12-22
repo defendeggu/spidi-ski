@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.1] – 2026-12-22 · M4.1 Fehler beheben
+
+### Behoben
+- **Server-Absturz durch abgebrochene Downloads**: Jeder Abbruch liess eine Datei offen, bis der Prozess abstürzte. Dateien werden jetzt immer geschlossen, Lesefehler ergeben Status 503.
+- **Rennen ohne Ende**: 60 Sekunden nach dem ersten Zieleinlauf, spätestens nach 10 Minuten, ist Schluss. Wer dann noch fährt, steht als „nicht im Ziel“ am Ende der Rangliste. Die letzte Minute zeigt das HUD an.
+- **Bestzeiten** werden im Debug-Modus nicht mehr gespeichert (verstellte Regler, Teleport).
+- Stürze nach der Ziellinie zählen nicht mehr.
+- Fehlende Dateien unter `/assets/` ergeben 404 statt der Startseite.
+- Splitscreen mit 3 Spielern: Der Schatten im Übersichtsfeld folgt dem Führenden, das Startbanner verdeckt die Sicht nicht mehr.
+- Grafikspeicher wird beim Verlassen einer Piste vollständig freigegeben.
+- Das Hauptmenü passt auf Handys im Querformat, hohe Menüs lassen sich scrollen.
+- Grafikstufe Hoch: Die von Three.js entfernten weichen Schatten sind durch feinere ersetzt.
+
+### Neu
+- **Lautstärke** (Aus, Leise, Normal, Laut) im Hauptmenü und in der Pause, Taste **M** schaltet stumm.
+- Das Spiel pausiert, wenn der Tab in den Hintergrund geht.
+- Debug-Overlay: DNF und Zeitlimit.
+
 ## [0.5.0] – 2026-12-21 · M4 Grafik-Polish + Sound
 
 ### Neu

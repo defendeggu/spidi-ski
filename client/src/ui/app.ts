@@ -8,8 +8,8 @@ import { Seats } from '../input/seats';
 import { showLobby } from './lobby';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { showControls, showCredits, showMain, showResults, showTracks, type Mode } from './menus';
-import { savePrefs } from './prefs';
+import { bindSound, setVolume, showControls, showCredits, soundToggle, showMain, showResults, showTracks, type Mode } from './menus';
+import { DEFAULT_PREFS, savePrefs } from './prefs';
 
 /**
  * Menu and game orchestration (like Spidi Race / Spidi Run). The screens live in menus.ts; they receive
@@ -32,6 +32,18 @@ export class App {
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+    audio.setVolume(this.prefs.volume);
+    // M: sound off / on everywhere, back to the volume from before
+    let loud = this.prefs.volume || DEFAULT_PREFS.volume;
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyM' || e.repeat || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+      if (this.prefs.volume) loud = this.prefs.volume;
+      setVolume(this, this.prefs.volume ? 0 : loud);
+    });
+    // another tab or app in front: pause, otherwise wind and crowd go on without a picture
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause();
+    });
     // the lobby reads the gamepads itself (✕ joins there instead of clicking)
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game' && this.screen !== 'lobby');
     // `?track=<id>` jumps straight onto a piste for training, `?race=<id>` into a race (development)
@@ -104,8 +116,9 @@ export class App {
     if (!g) return;
     const before = bestTime(track.id, discipline);
     // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
-    const ranked = [...results].sort((a, b) => a.ms - b.ms);
-    const recordSeat = ranked.find((r) => submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
+    const ranked = [...results].sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms);
+    // debug mode (tuning sliders, teleport) never sets a best time
+    const recordSeat = this.debug ? -1 : ranked.find((r) => !r.dnf && submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
     g.pause();
     showResults(this, track, ranked, before, recordSeat, {
       again: () => {
@@ -133,9 +146,11 @@ export class App {
         <button class="big" data-a="restart">Neustart</button>
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="quit">Hauptmenü</button>
+        ${soundToggle(this)}
       </div>`);
     this.ui.classList.add('dim');
     this.bind({
+      ...bindSound(this),
       resume: () => this.resume(),
       restart: () => {
         g.restart();

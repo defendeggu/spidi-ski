@@ -12,6 +12,10 @@ export const RACE = {
   countdownMs: 3000,
   /** a missed gate costs this much time (ms) */
   gatePenaltyMs: 3000,
+  /** after the first one is through the finish the others have this long, then they are out (DNF) (ms) */
+  dnfAfterFirstMs: 60000,
+  /** a race ends at the latest after this time (ms) */
+  maxMs: 600000,
   /** the finish line lies this far before the end of the piste (the run-out follows) */
   finishBeforeEnd: 35,
   /** generated gates ('auto'): first one at this fraction, spacing in metres per discipline */
@@ -92,6 +96,8 @@ export const RACE_EV = {
   miss: 8,
   split: 16,
   finish: 32,
+  /** out of time: did not finish */
+  dnf: 64,
 } as const;
 
 export interface RacerState {
@@ -104,13 +110,15 @@ export interface RacerState {
   splits: number[];
   /** race time at the finish (ms, penalties included), 0 = still racing */
   finishMs: number;
+  /** did not finish (time limit of the race) */
+  dnf: boolean;
   crashes: number;
   /** RACE_EV bits of the last tick */
   events: number;
 }
 
 export function createRacer(startTick: number): RacerState {
-  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, crashes: 0, events: 0 };
+  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, dnf: false, crashes: 0, events: 0 };
 }
 
 /** Race time (ms) at a tick, penalties included. */
@@ -124,7 +132,7 @@ export function raceMs(r: RacerState, tick: number, dt: number) {
  * split lines and the finish line. `from` and `to` are (s, d) on the piste.
  */
 export function progressRacer(r: RacerState, course: Course, from: { s: number; d: number }, to: { s: number; d: number }, tick: number, dt: number) {
-  if (r.finishMs) return;
+  if (r.finishMs || r.dnf) return;
   const crossD = (line: number) => from.d + (to.d - from.d) * clamp((line - from.s) / Math.max(1e-6, to.s - from.s), 0, 1);
   while (r.nextGate < course.gates.length && to.s >= course.gates[r.nextGate].s) {
     const g = course.gates[r.nextGate++];
@@ -152,7 +160,7 @@ export function progressRacer(r: RacerState, course: Course, from: { s: number; 
 
 /**
  * Order of the skiers for the standings (concept 6.1): finished ones by their time, then the ones still
- * racing by how far down the piste they are. Returns skier indices, leader first.
+ * racing by how far down the piste they are, at last the ones who are out (DNF). Returns skier indices, leader first.
  */
 export function standings(racers: readonly RacerState[], progress: readonly number[]): number[] {
   return racers
@@ -161,6 +169,7 @@ export function standings(racers: readonly RacerState[], progress: readonly numb
       const fa = racers[a].finishMs, fb = racers[b].finishMs;
       if (fa && fb) return fa - fb || a - b;
       if (fa || fb) return fa ? -1 : 1;
+      if (racers[a].dnf !== racers[b].dnf) return racers[a].dnf ? 1 : -1;
       return progress[b] - progress[a] || a - b;
     });
 }

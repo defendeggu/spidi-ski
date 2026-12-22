@@ -1,5 +1,5 @@
 import { angleDiff, clamp } from '../math';
-import { buildCourse, createRacer, lineOffset, progressRacer, RACE_EV, type Course, type RacerState } from '../race/race';
+import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
 import { EV, headingOf, createSkier, speedOf, stepSkier, type SkierState } from '../skier/skier';
 import { BTN, makeInput, NO_INPUT, type SkierInput } from '../skier/input';
 import { DEFAULT_TUNING, type Tuning } from '../skier/tuning';
@@ -21,6 +21,8 @@ export interface SimOptions {
   discipline?: Discipline;
   /** countdown before the start (ms); 0 = start at once (training) */
   countdownMs?: number;
+  /** race: who is too slow is out (RACE.dnfAfterFirstMs, RACE.maxMs), so every race ends */
+  timeLimit?: boolean;
 }
 
 /**
@@ -34,6 +36,8 @@ export class Sim {
   readonly racers: RacerState[];
   /** tick of the start signal (the skiers wait until then) */
   readonly startTick: number;
+  /** tick at which everybody still racing is out (Infinity: no limit) */
+  dnfTick: number;
   tick = 0;
 
   constructor(
@@ -46,6 +50,7 @@ export class Sim {
     this.track = buildTrack(def);
     this.course = buildCourse(this.track, opts.discipline ?? def.disciplines[0] ?? 'abfahrt');
     this.startTick = opts.countdownMs ? ticks(opts.countdownMs) : 0;
+    this.dnfTick = opts.timeLimit ? this.startTick + ticks(RACE.maxMs) : Infinity;
     this.skiers = Array.from({ length: count }, (_, i) => createSkier(this.track, START_S, (i - (count - 1) / 2) * START_SPACING));
     this.racers = this.skiers.map(() => createRacer(this.startTick));
   }
@@ -55,9 +60,9 @@ export class Sim {
     return this.tick < this.startTick;
   }
 
-  /** Has everybody crossed the finish line? */
+  /** Has everybody crossed the finish line (or is out)? */
   get done() {
-    return this.racers.every((r) => r.finishMs > 0);
+    return this.racers.every((r) => r.finishMs > 0 || r.dnf);
   }
 
   step(inputs: readonly SkierInput[]) {
@@ -76,9 +81,17 @@ export class Sim {
       const from = { s: sk.s, d: sk.d };
       stepSkier(sk, inputs[i] ?? NO_INPUT, this.track, this.tuning, DT);
       const r = this.racers[i];
-      if (sk.events & EV.crash) r.crashes++;
+      if (sk.events & EV.crash && !r.finishMs && !r.dnf) r.crashes++;
       progressRacer(r, this.course, from, sk, this.tick, DT);
+      // the first one in the finish starts the clock for the others
+      if (r.events & RACE_EV.finish && this.dnfTick < Infinity) this.dnfTick = Math.min(this.dnfTick, this.tick + ticks(RACE.dnfAfterFirstMs));
     });
+    if (this.tick >= this.dnfTick)
+      for (const r of this.racers)
+        if (!r.finishMs && !r.dnf) {
+          r.dnf = true;
+          r.events |= RACE_EV.dnf;
+        }
   }
 
   /** Puts a skier to a position on the piste (debug); gates jumped over count as missed. */

@@ -8,7 +8,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 0.5.0 (Meilensteine M0 bis M4)
+## Stand: Version 0.5.1 (Meilensteine M0 bis M4.1)
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),

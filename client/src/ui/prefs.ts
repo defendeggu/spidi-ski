@@ -15,6 +15,8 @@ export interface Prefs {
   split2: 'stacked' | 'side';
   /** phones and tablets: steering pad or tilting the device */
   touchSteer: 'pad' | 'tilt';
+  /** volume 0 (off) .. 1 */
+  volume: number;
 }
 
 const KEY = 'spidi-ski-prefs';
@@ -28,6 +30,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   camera: 'chase',
   split2: 'stacked',
   touchSteer: 'pad',
+  volume: 0.6,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -41,6 +44,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.camera === 'chase' || o.camera === 'helmet') p.camera = o.camera;
     if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
     if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
+    if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
     if (Array.isArray(o.names)) o.names.slice(0, 4).forEach((n, i) => typeof n === 'string' && n.trim() && (p.names[i] = n.slice(0, 16)));
     // up to 0.3: one name for the single player
     else if (typeof o.name === 'string' && o.name.trim()) p.names[0] = o.name.slice(0, 16);

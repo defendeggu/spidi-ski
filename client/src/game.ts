@@ -56,6 +56,8 @@ export interface RunResult {
   name: string;
   seat: number;
   ms: number;
+  /** ran out of time */
+  dnf: boolean;
   splits: number[];
   missed: number;
   crashes: number;
@@ -115,7 +117,7 @@ export class Game {
   private doneAt = 0;
   private readonly rects: [number, number, number, number][];
   /** 3 players: the fourth field shows the leader from above and the standings (concept 5.4) */
-  private overview: { camera: THREE.PerspectiveCamera; panel: HTMLDivElement; pos: THREE.Vector3 } | null = null;
+  private overview: { camera: THREE.PerspectiveCamera; panel: HTMLDivElement; pos: THREE.Vector3; lead: THREE.Vector3 } | null = null;
   private touch: TouchControls | null = null;
   readonly renderScale = new RenderScale(targetFps);
   readonly snow = new SnowParticles();
@@ -155,7 +157,7 @@ export class Game {
       const [x, y, w, h] = this.rects[3] ?? [0.5, 0.5, 0.5, 0.5];
       Object.assign(panel.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
       hudLayer.appendChild(panel);
-      this.overview = { camera: new THREE.PerspectiveCamera(55, 1, 0.5, 9000), panel, pos: new THREE.Vector3() };
+      this.overview = { camera: new THREE.PerspectiveCamera(55, 1, 0.5, 9000), panel, pos: new THREE.Vector3(), lead: new THREE.Vector3() };
       this.rects.push(this.rects[3] ?? [0.5, 0.5, 0.5, 0.5]);
     }
     // phones and tablets: on-screen controls for the touch player
@@ -172,6 +174,7 @@ export class Game {
     return new Sim(o.track, o.players.length, this.sim?.tuning, {
       discipline: o.discipline,
       countdownMs: o.mode === 'race' ? RACE.countdownMs : 0,
+      timeLimit: o.mode === 'race',
     });
   }
 
@@ -268,8 +271,8 @@ export class Game {
       this.players.forEach((p, i) => (p.prev = snap(sim.skiers[i])));
       sim.step(
         controls.map((c, i) => {
-          // after the finish: snowplough to a stop
-          if (sim.racers[i].finishMs) return makeInput(0, 0, 1);
+          // after the finish (or out of time): snowplough to a stop
+          if (sim.racers[i].finishMs || sim.racers[i].dnf) return makeInput(0, 0, 1);
           return makeInput(c.steer, c.tuck, c.brake, c.push || (first && c.pushTapped) ? BTN.push : 0);
         }),
       );
@@ -306,6 +309,7 @@ export class Game {
       p.cam.update(dt, this.camTarget(sk, pos, heading), (x, z) => sim.track.heightAt(x, z, sk.hint).y);
       const speed = speedOf(sk);
       p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
+      p.hud.setTimeLeft(r.finishMs || r.dnf ? Infinity : (sim.dnfTick - sim.tick) / HZ);
       p.hud.setPlace(order.indexOf(i) + 1, order.length);
       // countdown: 3 – 2 – 1 – LOS!
       if (sim.waiting) p.hud.countdown(String(Math.ceil((sim.startTick - sim.tick) / HZ)));
@@ -327,7 +331,7 @@ export class Game {
         this.doneAt = Infinity;
         this.onFinish(this.players.map((p, i) => {
           const r = sim.racers[i];
-          return { name: p.setup.name, seat: p.setup.seat, ms: r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes };
+          return { name: p.setup.name, seat: p.setup.seat, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes };
         }));
       }
     }
@@ -354,6 +358,10 @@ export class Game {
       const ref = this.opts.best?.splits[k];
       audio.split();
       p.hud.showSplit(formatTime(t / 1000, true), ref ? formatDiff(t - ref) : null, ref ? t < ref : false, now);
+    }
+    if (ev & RACE_EV.dnf) {
+      audio.miss();
+      p.hud.message('Zeit abgelaufen – nicht im Ziel', now, 0);
     }
     if (ev & RACE_EV.finish) {
       audio.finish();
@@ -418,13 +426,16 @@ export class Game {
     // high behind the leader along the piste, looking a little ahead of him
     const lead = sim.skiers[order[0]];
     const tg = sim.track.tangent(lead.s);
-    const want = new THREE.Vector3(lead.pos.x - tg.x * OVERVIEW_BACK, lead.pos.y + OVERVIEW_HIGH, lead.pos.z - tg.z * OVERVIEW_BACK);
+    // at the start: stay in front of the start arch, its banner would hide the skiers
+    const back = Math.max(2, Math.min(OVERVIEW_BACK, lead.s - 3));
+    const want = new THREE.Vector3(lead.pos.x - tg.x * back, lead.pos.y + OVERVIEW_HIGH, lead.pos.z - tg.z * back);
+    o.lead.set(lead.pos.x, lead.pos.y, lead.pos.z);
     o.pos.lerp(want, o.pos.lengthSq() ? Math.min(1, dt * 2) : 1);
     o.camera.position.copy(o.pos);
     o.camera.lookAt(lead.pos.x + tg.x * OVERVIEW_AHEAD, lead.pos.y, lead.pos.z + tg.z * OVERVIEW_AHEAD);
     const rows = order.map((i, k) => {
       const p = this.players[i], r = sim.racers[i];
-      const info = r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
+      const info = r.dnf ? 'nicht im Ziel' : r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
       return html`<li>${k + 1}. <i style="background:${hex(seatColor(p.setup.seat))}"></i>${p.setup.name}<span>${info}</span></li>`;
     });
     setHtml(o.panel, html`<h3>Stand</h3><ol>${rows}</ol>`);
@@ -462,7 +473,7 @@ export class Game {
         camera: o.camera,
         rect: this.rects[3],
         before: () => {
-          this.view.update(this.sim.skiers[0].pos);
+          this.view.update(o.lead);
           this.snow.setViewportHeight(renderer.domElement.height * this.rects[3][3]);
           for (const q of this.players) {
             q.model.group.visible = true;

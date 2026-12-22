@@ -358,7 +358,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-22: Version 0.5.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-22: Version 0.5.1.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -367,8 +367,8 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M2 Sprünge, Rennen | 0.3.0 | ✅ erledigt |
 | M3 Splitscreen, Lobby | 0.4.0 | ✅ umgesetzt, FPS und 4 Gamepads noch selbst prüfen |
 | M4 Grafik, Sound | 0.5.0 | 🟡 umgesetzt, Abnahme „sieht modern aus“ offen |
-| M4.1 Fehler beheben | 0.5.1 | ⏭️ als Nächstes |
-| M4.2 Bildqualität | 0.5.2 | geplant |
+| M4.1 Fehler beheben | 0.5.1 | ✅ erledigt |
+| M4.2 Bildqualität | 0.5.2 | ⏭️ als Nächstes |
 | M5 Netzwerk | 0.6.0 | geplant |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | geplant |
 | M7 Releases, Windows-App | 1.1.0 | geplant |

@@ -89,6 +89,52 @@ describe('timing (concept 5)', () => {
   });
 });
 
+describe('time limit (DNF)', () => {
+  const race = (n: number) => new Sim(uebungshang, n, undefined, { discipline: 'abfahrt', timeLimit: true });
+
+  it('ends the race a minute after the first finish when somebody stands still', () => {
+    const sim = race(2);
+    let first = 0;
+    for (let k = 0; k < 300 * HZ && !sim.done; k++) {
+      sim.step([botInput(sim, 0), makeInput(0, 0, 1)]);
+      if (!first && sim.racers[0].finishMs) first = sim.tick;
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(sim.done).toBe(true);
+    expect(sim.tick - first).toBe((RACE.dnfAfterFirstMs / 1000) * HZ);
+    expect(sim.racers.map((r) => r.dnf)).toEqual([false, true]);
+    expect(sim.racers[1].events & RACE_EV.dnf).toBeTruthy();
+  });
+
+  it('ends a race nobody finishes, but never a training run', () => {
+    const sim = race(1), training = new Sim(uebungshang, 1);
+    const still = [makeInput(0, 0, 1)];
+    for (let k = 0; k < (RACE.maxMs / 1000) * HZ; k++) {
+      sim.step(still);
+      training.step(still);
+    }
+    expect(sim.racers[0].dnf).toBe(true);
+    expect(training.done).toBe(false);
+  });
+
+  it('falls after the finish do not count', () => {
+    const sim = race(1);
+    while (!sim.done) sim.step([botInput(sim, 0)]);
+    const before = sim.racers[0].crashes;
+    const sk = sim.skiers[0];
+    sk.grounded = false;
+    sk.pos.y += 20;
+    sk.vel.y = -25;
+    let fell = false;
+    for (let k = 0; k < 120; k++) {
+      sim.step([makeInput(0, 0, 1)]);
+      fell ||= !!(sk.events & EV.crash);
+    }
+    expect(fell).toBe(true);
+    expect(sim.racers[0].crashes).toBe(before);
+  });
+});
+
 describe('piste test with gates (concept 10)', () => {
   it.each(TRACKS.map((t) => [t.id, t] as const))('%s: the bot rides the downhill through all gates, without a fall', (_, def) => {
     const sim = new Sim(def, 1, undefined, { discipline: 'abfahrt', countdownMs: RACE.countdownMs });
@@ -111,6 +157,8 @@ describe('standings', () => {
     r[1].finishMs = 50000;
     r[3].finishMs = 48000;
     expect(standings(r, [300, 900, 500, 900])).toEqual([3, 1, 2, 0]);
+    r[0].dnf = true;
+    expect(standings(r, [999, 900, 500, 900])).toEqual([3, 1, 2, 0]);
     expect(standings(r.map(() => createRacer(0)), [10, 10, 30, 5])).toEqual([2, 0, 1, 3]);
   });
 });

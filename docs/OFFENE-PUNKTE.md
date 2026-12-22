@@ -9,32 +9,34 @@ Erledigte Punkte abhaken und in den CHANGELOG übernehmen.
 | Bereich | Urteil | Wichtigster Punkt |
 | --- | --- | --- |
 | Architektur | gut | Simulation sauber getrennt und numerisch robust; `game.ts` vor M5 aufteilen |
-| Sicherheit | ein ernster Fehler | Server lässt sich von aussen zum Absturz bringen (S1) |
-| Funktionen | Kern steht, Lücken | Rennen ohne Zieleinlauf endet nie (F1) |
+| Sicherheit | ein ernster Fehler | Server liess sich von aussen zum Absturz bringen (S1, behoben in 0.5.1) |
+| Funktionen | Kern steht, Lücken | Rennen ohne Zieleinlauf endete nie (F1, behoben in 0.5.1) |
 | Grafik | M4-Ziel nicht erreicht | Graue Wand unter den Bergen (G1), Tore kaum sichtbar (G2) |
 
-## 0.5.1 – Fehler beheben
+## 0.5.1 – Fehler beheben ✅
 
-- [ ] **S1 Server-Absturz durch abgebrochene Downloads** (gemessen). `server/src/app.ts` leitet Dateien mit
+Erledigt mit Version 0.5.1. Speicher (A1) nachgemessen: GPU-Puffer nach zwei Pistenwechseln vorher 704 → 761, jetzt 647 → 647.
+
+- [x] **S1 Server-Absturz durch abgebrochene Downloads** (gemessen). `server/src/app.ts` leitet Dateien mit
   `pipe()` weiter. Bricht der Browser ab, bleibt die Datei offen: 200 Abbrüche = 200 offene Dateien. Ist das
   Limit erreicht (Container: 1024), beendet ein unbehandelter Fehler (`EMFILE`) den Prozess. Docker startet neu,
   laufende M5-Rennen wären weg. Lösung: `stream.pipeline()` mit Fehlerbehandlung, Test mit Abbrüchen.
-- [ ] **F1 Rennen ohne Ende** (gemessen in der Simulation: ohne Eingaben auch nach 10 Minuten nicht fertig).
+- [x] **F1 Rennen ohne Ende** (gemessen in der Simulation: ohne Eingaben auch nach 10 Minuten nicht fertig).
   Im Splitscreen warten alle auf den letzten Fahrer, es gibt weder Zeitlimit noch Aufgabe. Lösung: DNF nach
   Zeitlimit ab dem ersten Zieleinlauf, in `shared/` mit Test. M5 braucht dasselbe für Verbindungsabbrüche.
-- [ ] **F2 Bestzeiten mit verstelltem Tuning** (gelesen). Mit `?debug=1` gefahrene Zeiten zählen als Bestzeit,
+- [x] **F2 Bestzeiten mit verstelltem Tuning** (gelesen). Mit `?debug=1` gefahrene Zeiten zählen als Bestzeit,
   auch mit verstellten Reglern oder nach Teleport. Lösung: im Debug-Modus nicht speichern.
-- [ ] **F3 Kein Ton-Schalter** (gelesen). `audio.muted` existiert, aber nichts setzt es. Lösung: Lautstärke und
+- [x] **F3 Kein Ton-Schalter** (gelesen). `audio.muted` existiert, aber nichts setzt es. Lösung: Lautstärke und
   Stumm im Menü und in der Pause.
-- [ ] **F4 Keine Pause beim Tab-Wechsel** (gelesen). Das Bild steht, Wind und Publikum laufen weiter.
-- [ ] **F5 Schatten im Übersichtsfeld** (gelesen). Bei 3 Spielern folgt der Schatten im vierten Feld Spieler 1
+- [x] **F4 Keine Pause beim Tab-Wechsel** (gelesen). Das Bild steht, Wind und Publikum laufen weiter.
+- [x] **F5 Schatten im Übersichtsfeld** (gelesen). Bei 3 Spielern folgt der Schatten im vierten Feld Spieler 1
   statt dem Führenden. Beim Start verdeckt zudem das START-Banner die Sicht.
-- [ ] **F6 Stürze nach dem Ziel** zählen im Ergebnis mit (gelesen).
-- [ ] **S2 Fehlende Dateien unter `/assets/`** liefern die Startseite mit Status 200 statt 404 (gemessen). Nach
+- [x] **F6 Stürze nach dem Ziel** zählen im Ergebnis mit (gelesen).
+- [x] **S2 Fehlende Dateien unter `/assets/`** liefern die Startseite mit Status 200 statt 404 (gemessen). Nach
   einem Update lädt ein alter Tab so HTML statt JavaScript.
-- [ ] **G0 „Weiche Schatten“ auf Hoch gibt es nicht mehr** (gemessen). Three.js 0.187 meldet, dass
+- [x] **G0 „Weiche Schatten“ auf Hoch gibt es nicht mehr** (gemessen). Three.js 0.187 meldet, dass
   `PCFSoftShadowMap` entfernt ist und nimmt normale Schatten. Code und Menütext anpassen.
-- [ ] **A1 Aufräumen** (gelesen). `InstancedMesh` und die Schattenkarte werden beim Verlassen einer Piste nicht
+- [x] **A1 Aufräumen** (gelesen). `InstancedMesh` und die Schattenkarte werden beim Verlassen einer Piste nicht
   freigegeben. Speicherverlauf über mehrere Rennen messen, dann `dispose()` ergänzen.
 
 ## 0.5.2 – Bildqualität
