@@ -4,7 +4,7 @@ Ski-Abfahrtsrennen im Browser – Schwesterprojekt von [Spidi Race](https://gith
 und [Spidi Run](https://github.com/defendeggu/spidi-run), im gleichen Stil und mit der gleichen Technik:
 Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Gamepad (PlayStation & Xbox).
 
-Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
+Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · [Offene Punkte](docs/OFFENE-PUNKTE.md)
 
 ![Gletscherblick](docs/gletscherblick.png)
 

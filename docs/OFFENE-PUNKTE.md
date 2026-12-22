@@ -1,0 +1,109 @@
+# Review und offene Punkte (Stand 0.5.0, nach M4)
+
+Durchgesehen am 2026-12-22: Architektur, Sicherheit, Funktionen und Grafik. „Gemessen“ heisst: mit einem
+Skript oder Screenshot nachgewiesen. „Gelesen“ heisst: aus dem Code geschlossen, nicht ausgelöst.
+Erledigte Punkte abhaken und in den CHANGELOG übernehmen.
+
+## Kurzfassung
+
+| Bereich | Urteil | Wichtigster Punkt |
+| --- | --- | --- |
+| Architektur | gut | Simulation sauber getrennt und numerisch robust; `game.ts` vor M5 aufteilen |
+| Sicherheit | ein ernster Fehler | Server lässt sich von aussen zum Absturz bringen (S1) |
+| Funktionen | Kern steht, Lücken | Rennen ohne Zieleinlauf endet nie (F1) |
+| Grafik | M4-Ziel nicht erreicht | Graue Wand unter den Bergen (G1), Tore kaum sichtbar (G2) |
+
+## 0.5.1 – Fehler beheben
+
+- [ ] **S1 Server-Absturz durch abgebrochene Downloads** (gemessen). `server/src/app.ts` leitet Dateien mit
+  `pipe()` weiter. Bricht der Browser ab, bleibt die Datei offen: 200 Abbrüche = 200 offene Dateien. Ist das
+  Limit erreicht (Container: 1024), beendet ein unbehandelter Fehler (`EMFILE`) den Prozess. Docker startet neu,
+  laufende M5-Rennen wären weg. Lösung: `stream.pipeline()` mit Fehlerbehandlung, Test mit Abbrüchen.
+- [ ] **F1 Rennen ohne Ende** (gemessen in der Simulation: ohne Eingaben auch nach 10 Minuten nicht fertig).
+  Im Splitscreen warten alle auf den letzten Fahrer, es gibt weder Zeitlimit noch Aufgabe. Lösung: DNF nach
+  Zeitlimit ab dem ersten Zieleinlauf, in `shared/` mit Test. M5 braucht dasselbe für Verbindungsabbrüche.
+- [ ] **F2 Bestzeiten mit verstelltem Tuning** (gelesen). Mit `?debug=1` gefahrene Zeiten zählen als Bestzeit,
+  auch mit verstellten Reglern oder nach Teleport. Lösung: im Debug-Modus nicht speichern.
+- [ ] **F3 Kein Ton-Schalter** (gelesen). `audio.muted` existiert, aber nichts setzt es. Lösung: Lautstärke und
+  Stumm im Menü und in der Pause.
+- [ ] **F4 Keine Pause beim Tab-Wechsel** (gelesen). Das Bild steht, Wind und Publikum laufen weiter.
+- [ ] **F5 Schatten im Übersichtsfeld** (gelesen). Bei 3 Spielern folgt der Schatten im vierten Feld Spieler 1
+  statt dem Führenden. Beim Start verdeckt zudem das START-Banner die Sicht.
+- [ ] **F6 Stürze nach dem Ziel** zählen im Ergebnis mit (gelesen).
+- [ ] **S2 Fehlende Dateien unter `/assets/`** liefern die Startseite mit Status 200 statt 404 (gemessen). Nach
+  einem Update lädt ein alter Tab so HTML statt JavaScript.
+- [ ] **G0 „Weiche Schatten“ auf Hoch gibt es nicht mehr** (gemessen). Three.js 0.187 meldet, dass
+  `PCFSoftShadowMap` entfernt ist und nimmt normale Schatten. Code und Menütext anpassen.
+- [ ] **A1 Aufräumen** (gelesen). `InstancedMesh` und die Schattenkarte werden beim Verlassen einer Piste nicht
+  freigegeben. Speicherverlauf über mehrere Rennen messen, dann `dispose()` ergänzen.
+
+## 0.5.2 – Bildqualität
+
+Die Abnahme von M4 („sieht modern aus“) ist aus meiner Sicht **nicht erfüllt**. Reihenfolge nach Wirkung:
+
+- [ ] **G1 Graue Wand unter den Bergen** (gemessen, auf allen drei Pisten). Unter der Schneegrenze ist das
+  Panorama eine einfarbige Fläche und füllt bis zu einem Drittel des Bildes. Lösung: Berge mit echtem Relief
+  und Licht, der Fuss verschwindet im Talnebel, Himmel, Nebel und Horizont in einer Farbe.
+- [ ] **G2 Tore kaum sichtbar** (gemessen). 35 m vor dem Tor ist ein Torflag rund 8 Pixel breit (Bild 960 px),
+  das Rennen besteht aber aus Toren. Lösung: grössere Torflaggen, Farbe auf dem Schnee, nächstes Tor
+  hervorgehoben, Richtungshinweis im HUD. Betrifft auch die Spielbarkeit, darum fast so wichtig wie G1.
+- [ ] **G3 Harte weisse Kante** am Rand des Geländes, vor allem am Gletscherblick (gemessen).
+- [ ] **G4 Schnee ohne Struktur** (gemessen). Rillen, Steilheit und Wellen sind kaum zu sehen, dadurch fehlt das
+  Tempogefühl. Lösung: tieferer Sonnenstand, stärkere Rillen, farbige Schatten.
+- [ ] **G5 Pulverwolke verdeckt die Figur** (gemessen). Feinere Körner, die hinter dem Fahrer bleiben.
+- [ ] **G6 Figur wirkt wie eine Gliederpuppe** (gemessen). Startnummer, zweite Farbe, Brille, tiefere Grundhaltung.
+- [ ] **G7 Bloom** nochmals prüfen. Im CHANGELOG stand der Himmel als Ursache für den Grauschleier. Das war eine
+  Vermutung, nachgewiesen ist nur, dass der Schleier ohne Bloom-Durchgang verschwindet.
+- [ ] **G8 README-Bilder** erneuern: Das Menübild stammt noch aus v0.1.0, der Splitscreen aus v0.4.0.
+
+Abnahme: feste Kamerapunkte auf jeder Piste, Vorher-Nachher-Bilder im PR, Freigabe durch Adrian auf echter Grafikkarte.
+
+## Architektur
+
+**Bewährt**
+- `shared/` ohne DOM und Three.js, eine Höhenfunktion für Physik, Server und Bild.
+- **Die Simulation ist numerisch robust** (gemessen). Mit künstlichen Rundungsfehlern in `sin`, `cos`, `atan2` und
+  `hypot`, wie sie zwischen Browsern vorkommen, bleibt der Hash auf allen Pisten gleich, die Zeit weicht um
+  weniger als 0,000001 ms ab. Noch nicht geprüft: ein echter Lauf in Firefox und Safari.
+- **Sie ist schnell** (gemessen). Eine ganze Abfahrt rechnet in 16 bis 76 ms.
+
+**Vor M5**
+- [ ] `game.ts` aufteilen: Simulationsschritt, Darstellung pro Fahrer, Rennablauf. Fremde Fahrer aus dem Netz
+  brauchen einen zweiten Datenweg.
+- [ ] **Schiedsrichter-Modell entscheiden.** Das Konzept lässt Clients Positionen melden und prüft sie auf
+  Plausibilität. Weil die Simulation so schnell und robust ist, kann der Server die **Eingaben** selbst
+  nachrechnen. Das ist sicherer, spart die Plausibilitätsregeln und nimmt die Replay-Prüfung von M6 vorweg.
+
+## Sicherheit
+
+In Ordnung: Escaping in `html.ts`, CSP ohne fremde Skripte, Schutz vor Pfad-Tricks, gehärteter Container
+(read-only, ohne Capabilities, User `node`), `npm audit` ohne Befund. Dependabot-Warnungen sind auf GitHub
+ausgeschaltet (Einstellung im Repo).
+
+Für M5 und M6 als Abnahmekriterium:
+- [ ] WebSocket: Origin-Prüfung, maximale Nachrichtengrösse, Nachrichten pro Sekunde, maximale Räume und
+  Verbindungen pro IP, Timeout. Jede Nachricht über `protocol.ts` geprüft, mit Tests für kaputte Eingaben.
+- [ ] Ein Fehler in einem Raum darf den Prozess nicht beenden.
+- [ ] Replays: Länge begrenzen, immer mit `DEFAULT_TUNING` nachrechnen, Prüfungen pro IP begrenzen.
+- [ ] Vor Internet-Betrieb: Reverse-Proxy mit TLS, echte Client-IP nur vom eigenen Proxy übernehmen.
+
+## Abweichungen vom Konzept
+
+| Punkt | Konzept | Stand 0.5.0 | Nächster Schritt |
+| --- | --- | --- | --- |
+| Windschatten | Kap. 3.2 | fehlt | mit M5 |
+| Kinder-Hilfsmodus | Kap. 1 und 3.3 | Lenkhilfe und „kein Sturz“ nur im Debug-Overlay | Schalter pro Spieler in der Lobby, 0.5.1 oder M6 |
+| Baum-Kollision | Kap. 3.2 | nicht nötig, die Netze halten vorher auf | Konzept so belassen oder Lücken in den Netzen |
+| Riesenslalom, Super-G | Kap. 3.1 | Torregeln vorhanden, nicht wählbar | M6 |
+| Bäume mit LOD | Kap. 7.4 | Blöcke, keine Billboards | erst nach FPS-Messung |
+| Bloom | Kap. 9 | Vignette | G7 |
+| CC0-Assets | Kap. 9 | alles prozedural | offen lassen |
+
+## Selbst prüfen (hier nicht möglich)
+
+Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
+
+- [ ] 60 FPS auf dem Laptop mit 4 Spielern (Mittel), 30 FPS auf dem Handy (Abnahme M3).
+- [ ] 4 Gamepads gleichzeitig, PlayStation und Xbox (Abnahme M3).
+- [ ] Fahrgefühl der zwei neuen Pisten, Lautstärke und Klang (Abnahme M4).
+- [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
