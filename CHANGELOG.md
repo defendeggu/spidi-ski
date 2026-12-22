@@ -20,7 +20,7 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 - Tests: Skispuren (Abstand, Unterbrechung, feste Länge).
 
 ### Hinweise
-- Ein Bloom-Effekt war geplant. Er hat mit dem Himmel-Shader das ganze Bild verschleiert und wurde durch die Vignette ersetzt.
+- Ein Bloom-Effekt war geplant. Er hat das ganze Bild verschleiert (Ursache nicht abschliessend geklärt) und wurde durch die Vignette ersetzt.
 - `npm run assets` (CC0-Modelle) ist noch nicht nötig: Alle Modelle und Texturen entstehen weiterhin prozedural im Code.
 
 ## [0.4.0] – 2026-12-21 · M3 Splitscreen + Lobby

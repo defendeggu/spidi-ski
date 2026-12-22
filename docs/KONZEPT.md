@@ -358,6 +358,22 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
+**Stand 2026-12-22: Version 0.5.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+
+| Meilenstein | Version | Stand |
+| --- | --- | --- |
+| M0 Gerüst | 0.1.0 | ✅ erledigt |
+| M1 Fahren | 0.2.0 | ✅ erledigt |
+| M2 Sprünge, Rennen | 0.3.0 | ✅ erledigt |
+| M3 Splitscreen, Lobby | 0.4.0 | ✅ umgesetzt, FPS und 4 Gamepads noch selbst prüfen |
+| M4 Grafik, Sound | 0.5.0 | 🟡 umgesetzt, Abnahme „sieht modern aus“ offen |
+| M4.1 Fehler beheben | 0.5.1 | ⏭️ als Nächstes |
+| M4.2 Bildqualität | 0.5.2 | geplant |
+| M5 Netzwerk | 0.6.0 | geplant |
+| M6 Rangliste, Ghosts, Profile | 1.0.0 | geplant |
+| M7 Releases, Windows-App | 1.1.0 | geplant |
+| M8 Originalpisten | 1.2.0 | geplant |
+
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
 **Abnahme**: `docker compose up -d --build` → Menü auf :8092, CI grün.
@@ -378,13 +394,22 @@ Geräte-Slot-Zuweisung, 2- und 4-Felder-Layout, HUD pro Feld, Touch-Steuerung, G
 Schnee-Shader, Spuren, Partikel, Himmel/Berge, Post-FX, Figuren-Animation, Audio. Zweite und dritte Piste.
 **Abnahme**: Screenshots im README, subjektive Abnahme „sieht modern aus“.
 
+### M4.1 – Fehler beheben (0.5.1)
+Befunde aus dem Review: Server-Absturz durch abgebrochene Downloads, DNF und Zeitlimit, keine Bestzeiten im Debug-Modus, Ton-Schalter, Pause beim Tab-Wechsel, Aufräumen.
+**Abnahme**: 2000 abgebrochene Downloads ohne Leck und Absturz (Test), ein Splitscreen-Rennen endet auch, wenn ein Fahrer stehen bleibt.
+
+### M4.2 – Bildqualität (0.5.2)
+Berge mit Relief und Talnebel statt grauer Wand, gut sichtbare Tore mit Richtungshinweis, Schnee mit Struktur und tieferer Sonne, bessere Figur, README-Bilder neu.
+**Abnahme**: Vorher-Nachher-Bilder von festen Kamerapunkten auf allen Pisten, Tore aus 80 m erkennbar, Freigabe durch Adrian auf echter Grafikkarte.
+
 ### M5 – Netzwerk-Modus (0.6.0)
 Lobby/Host, Uhr-Abgleich, gemeinsamer Start, Interpolation, Server-Schiedsrichter, Splitscreen + Netz kombiniert.
-**Abnahme**: 2 Geräte × 2 Spieler im LAN, Zieleinlauf überall gleich, Abbruch eines Clients stört nicht.
+Vorher: `game.ts` aufteilen, Schiedsrichter-Modell entscheiden (Kap. 14). Dazu Windschatten (Kap. 3.2).
+**Abnahme**: 2 Geräte × 2 Spieler im LAN, Zieleinlauf überall gleich, Abbruch eines Clients stört nicht. Grenzen für Nachrichtengrösse, Rate, Räume und Verbindungen greifen, kaputte Nachrichten beenden den Server nicht (Tests).
 
 ### M6 – Rangliste, Ghosts, Profile (1.0.0)
 Replay-Prüfung auf dem Server, Top 50, Ghost-Fahrer, Profile, Weltcup-Modus, Riesenslalom und Super-G.
-**Abnahme**: Manipulierte Zeit wird abgelehnt, Ghost läuft synchron, Weltcup über 3 Pisten.
+**Abnahme**: Manipulierte Zeit wird abgelehnt, überlange Replays auch, gleiches Replay ergibt in Chrome, Firefox und Safari die gleiche Zeit, Ghost läuft synchron, Weltcup über 3 Pisten.
 
 ### M7 – Releases + Windows-App (1.1.0)
 Wie Spidi Race: GitHub-Releases pro Versions-Tag und eine installierbare Windows-App.
@@ -452,5 +477,7 @@ Konzept: docs/KONZEPT.md.
 - [x] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy? → **Entschieden: Lenkfeld**, Neigung als Option
 - [ ] Internet-Betrieb (über Reverse-Proxy im Homelab) oder nur LAN?
 - [ ] Maximale Spielerzahl im Netz (Vorschlag 8)
+- [ ] Schiedsrichter im Netz: Server rechnet die Eingaben selbst nach (Vorschlag) oder prüft gemeldete Positionen auf Plausibilität (Kap. 6.2)?
+- [ ] Kinder-Hilfsmodus: Schalter pro Spieler schon in 0.5.1 oder mit den Profilen in M6?
 - [x] Releases mit Windows-Installer? → **Entschieden (2026-12-21): ja, Meilenstein M7** (wie Spidi Race, GitHub Actions)
 - [x] Originalpisten? → **Entschieden (2026-12-21): ja, als eigener Meilenstein M8** am Schluss (echte Strecken, keine Marken/Personen)
