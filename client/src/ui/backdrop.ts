@@ -37,7 +37,8 @@ export class Backdrop {
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.1, (now - this.last) / 1000);
+      // the first timestamp can lie before show(): a negative step would hurl the camera away
+      const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.frame(dt);
     };
@@ -74,11 +75,15 @@ export class Backdrop {
     const c = this.cam!;
     c.update(dt, { pos, vel: sk.vel, heading, tuck: sk.tuck }, null);
     const orbit = c.yaw + 0.9 + Math.sin(this.time * 0.12) * 0.7;
-    const r = 9;
+    const r = 6;
     const cx = c.focus.x - Math.sin(orbit) * -r, cz = c.focus.z - Math.cos(orbit) * -r;
-    const cy = Math.max(c.focus.y + 3.5, sim.track.heightAt(cx, cz, sk.hint).y + 1.5);
+    const cy = Math.max(c.focus.y + 2.1, sim.track.heightAt(cx, cz, sk.hint).y + 1.5);
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(c.focus.x, c.focus.y + 1, c.focus.z);
+    // the menu covers the left side: look past the skier, so he rides on the right (not on narrow screens)
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const shift = aspect > 1.2 ? 0.36 : 0;
+    const dx = c.focus.x - cx, dz = c.focus.z - cz;
+    this.camera.lookAt(c.focus.x + dz * shift, c.focus.y + 1.1, c.focus.z - dx * shift);
     view.update(pos);
     renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }

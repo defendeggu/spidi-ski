@@ -45,7 +45,7 @@ export class SnowParticles {
           gl_Position = projectionMatrix * mv;
           // capped size, faded right in front of the lens: a cloud must not cover the whole field
           gl_PointSize = min(size * uScale / max(0.5, -mv.z), uScale * 0.12);
-          vAlpha = alpha * smoothstep(1.5, 5.0, -mv.z);
+          vAlpha = alpha * smoothstep(2.5, 7.0, -mv.z);
         }`,
       fragmentShader: /* glsl */ `
         varying float vAlpha;
@@ -95,20 +95,20 @@ export class SnowParticles {
         { x: p.x + rx * side * 0.25 + (Math.random() - 0.5) * 0.6, y: p.y + 0.08, z: p.z + rz * side * 0.25 + (Math.random() - 0.5) * 0.6 },
         { x: vel.x * 0.55 + rx * s, y: 0.6 + Math.random() * 1.4, z: vel.z * 0.55 + rz * s },
         0.4 + Math.random() * 0.4,
-        0.12 + Math.random() * 0.16,
+        0.05 + Math.random() ** 2 * 0.17,
       );
     }
   }
 
-  /** A burst of powder (fall: big, landing: small). */
+  /** A burst of powder low over the snow, fine grains, so the skier stays visible (fall: big, landing: small). */
   burst(p: Vec3, vel: Vec3, count: number, spread: number) {
     for (let k = 0; k < count; k++) {
       const a = Math.random() * Math.PI * 2, r = Math.random() * spread;
       this.spawn(
-        { x: p.x + Math.cos(a) * 0.4, y: p.y + 0.2 + Math.random() * 0.5, z: p.z + Math.sin(a) * 0.4 },
-        { x: vel.x * 0.4 + Math.cos(a) * r, y: 0.8 + Math.random() * spread * 0.6, z: vel.z * 0.4 + Math.sin(a) * r },
-        0.8 + Math.random() * 0.9,
-        0.35 + Math.random() * 0.5,
+        { x: p.x + Math.cos(a) * 0.5, y: p.y + 0.05 + Math.random() * 0.15, z: p.z + Math.sin(a) * 0.5 },
+        { x: vel.x * 0.55 + Math.cos(a) * r, y: 0.4 + Math.random() * spread * 0.55, z: vel.z * 0.55 + Math.sin(a) * r },
+        0.5 + Math.random() * 0.7,
+        0.05 + Math.random() ** 2 * 0.22,
       );
     }
   }

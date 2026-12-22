@@ -2,6 +2,30 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.2] – 2026-12-22 · M4.2 Bildqualität
+
+### Neu
+- **Neue Skifahrer**: ein durchgehender, runder Körper statt einzelner Zylinder und Kugeln. Knie, Hüfte und Schultern biegen sich ohne Nähte.
+  - Rennanzug mit Streifen, Startnummer pro Spieler, Helm mit Brille, Schalenschuhe, taillierte Ski, gebogene Stöcke.
+  - Haltungen neu: flache Hocke, Kurvenlage mit gestrecktem Aussenbein, Stockstoss, Sturz mit rudernden Armen.
+- **Berge als echtes Gelände** mit Licht, Fels, Wald und Dunst in den Tälern. Sie schliessen lückenlos an die Piste an.
+- **Himmel, Sonne, Schatten**: tiefe Wintersonne von der Seite, blaue Schatten, eigener Himmel mit Schleierwolken.
+- **Tore gut sichtbar**: grosse leuchtende Flaggen, rote Linie im Schnee, gelbe Pfeile über dem nächsten Tor und ein Richtungspfeil mit Distanz im HUD.
+- Blaue Farblinien entlang der Rennlinie, wie auf echten Pisten.
+- Tannen mit Ästen und Schnee.
+- Das Hauptmenü zeigt den Skifahrer gross neben den Knöpfen.
+- Debug-Overlay: nächstes Tor.
+- Tests: Haltungen und Gelenke, geschlossene Körperoberfläche, sichtbare Pistenfläche.
+
+### Behoben
+- **Die gewalzte Piste war seit 0.2.0 unsichtbar**, ihre Fläche zeigte nach unten. Jetzt sieht man Rillen, Walzspuren und eisige Stellen. Auch die blauen Linien an den Schanzen waren betroffen.
+- Schneestaub ist feiner und verdeckt den Fahrer nicht mehr.
+- Graue Wand unter den Bergen und harte weisse Kante am Geländerand entfernt.
+- Die Menükamera flog beim ersten Laden manchmal weg.
+
+### Hinweise
+- Das Bild braucht mehr Rechenleistung als 0.5.0. Bei zu wenig Bildern pro Sekunde sinkt die Auflösung automatisch, sonst hilft die Stufe *Niedrig*.
+
 ## [0.5.1] – 2026-12-22 · M4.1 Fehler beheben
 
 ### Behoben
