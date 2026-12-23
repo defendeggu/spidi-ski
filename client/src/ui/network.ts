@@ -1,6 +1,7 @@
 import { DISCIPLINE_NAMES, distinctLooks, NET, TRACKS, trackById, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
+import { desktopHost } from '../desktop';
 import { Net } from '../net/net';
 import { NetRace } from '../net/netRace';
 import { cssColor, suitColor } from '../render/skierModel';
@@ -86,10 +87,11 @@ export class NetworkSession {
       this.notice = '';
       this.net.send({ type: 'join', room, players: this.players().map(({ name, help, look }) => ({ name, help, look })) });
     };
+    const host = desktopHost();
     this.app.setScreen('net-rooms', html`
       <div class="menu panel wide">
         <h2>Netzwerk · Raum wählen</h2>
-        <p class="hint">Alle Geräte öffnen die gleiche Adresse im Browser. Jemand eröffnet einen Raum, die anderen treten bei. Pro Gerät 1 bis 2 Spieler, höchstens ${NET.maxSkiers} im Rennen.</p>
+        <p class="hint">${host ? html`Die anderen Geräte öffnen <b>http://${host}</b> im Browser.` : 'Alle Geräte öffnen die gleiche Adresse im Browser.'} Jemand eröffnet einen Raum, die anderen treten bei. Pro Gerät 1 bis 2 Spieler, höchstens ${NET.maxSkiers} im Rennen.</p>
         ${this.noticeHtml()}
         <div class="tracks">
           <button class="track-pick" data-a="new" autofocus><b>+ Neuer Raum</b><span>Du wählst die Piste und startest das Rennen.</span></button>

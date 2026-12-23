@@ -8,7 +8,7 @@ Erledigte Punkte abhaken und in den CHANGELOG übernehmen.
 
 | Bereich | Urteil | Wichtigster Punkt |
 | --- | --- | --- |
-| Architektur | gut | Simulation sauber getrennt und numerisch robust; `game.ts` vor M5 aufteilen |
+| Architektur | gut | Simulation sauber getrennt und numerisch robust; `game.ts` aufgeteilt (0.6.0) |
 | Sicherheit | ein ernster Fehler | Server liess sich von aussen zum Absturz bringen (S1, behoben in 0.5.1) |
 | Funktionen | Kern steht, Lücken | Rennen ohne Zieleinlauf endete nie (F1, behoben in 0.5.1) |
 | Grafik | mit 0.5.2 überarbeitet | Freigabe und FPS auf echter Grafikkarte offen |
@@ -117,3 +117,4 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
 - [ ] Netzwerk-Rennen mit 2 echten Geräten × 2 Spielern im LAN (Abnahme M5). Geprüft sind bisher zwei Browser-Fenster auf einem Rechner.
 - [ ] Rangliste in Safari (iPhone, iPad oder Mac): Ein Rennen fahren, die Zeit muss einen Rang bekommen (Abnahme M6).
+- [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

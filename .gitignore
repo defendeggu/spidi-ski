@@ -7,6 +7,9 @@ data/*
 !data/*.template.json
 !data/.gitkeep
 
+# Windows-App: Build-Ergebnisse
+desktop/release
+
 # lokale Umgebung (z. B. SPIDI_SKI_PORT für docker compose)
 .env
 .env.*

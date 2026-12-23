@@ -2,6 +2,18 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.1.0] – 2026-12-23 · M7 Releases und Windows-App
+
+### Neu
+- **Windows-App** mit Installer: Spiel und Server laufen in einem eigenen Fenster, ohne Docker und ohne Browser. `F11` schaltet das Vollbild um.
+  - Andere Geräte im Heimnetz können mitspielen. Die Netzwerk-Lobby zeigt die Adresse, die sie im Browser öffnen.
+  - Rangliste, Profile und Einstellungen bleiben bei Updates und beim Deinstallieren erhalten.
+- **GitHub-Releases**: Jeder Versions-Tag baut den Installer auf Windows, installiert und startet ihn zur Probe und hängt ihn mit den Neuerungen ans Release.
+
+### Intern
+- Neuer Ordner `desktop/` (Electron, eigenes `package.json`). Docker und die Web-Version laden kein Electron.
+- CI prüft Typen und Bundle der App.
+
 ## [1.0.0] – 2026-12-23 · M6 Rangliste, Ghosts, Profile
 
 ### Neu
