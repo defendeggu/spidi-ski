@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { seamless } from './bells';
+import { seamless } from './samples';
 
-describe('loop of the recorded bells', () => {
+describe('loop of a recording', () => {
   it('goes on at its end where it begins', () => {
     const d = Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i / 40)), out = seamless(d, 50, 100);
     expect(out).toHaveLength(850);

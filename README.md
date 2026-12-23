@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.5.0 (Meilensteine M0 bis M11)
+## Stand: Version 1.6.0 (Meilensteine M0 bis M12)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -34,6 +34,7 @@ auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die best
 Sieben Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*, dazu vier **Originalpisten** nach offenen
 Geodaten: *Kitzbühel · Streif*, *Wengen · Lauberhorn*, *Adelboden · Chuenisbärgli* und *Beaver Creek · Golden Eagle*. Gewalzte Pisten mit Skispuren,
 Schneegischt, ein Bergpanorama, am Lauberhorn das Brüggli-S mit Brücke und die Unterführung der Bergbahn, Rennläufer mit Startnummer, eine Zielarena mit Publikum und Ton.
+Neben den Pisten springen Gämsen und Steinböcke herum.
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -124,7 +125,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0).
 
 **Release erstellen:**
 
@@ -143,7 +144,7 @@ und CHANGELOG nicht zusammen, bricht er ab.
 
 ## Aufnahmen
 
-Die Kuhglocken sind Aufnahmen von Sadiquecat und Kinoton auf Freesound, beide CC0. Quellen: [client/src/audio/samples](client/src/audio/samples/README.md).
+Kuhglocken (Sadiquecat, Kinoton) und Jubel (FoolBoyMedia, kyles) sind Aufnahmen von Freesound, alle CC0. Quellen: [client/src/audio/samples](client/src/audio/samples/README.md).
 
 Die Pisten sind nachempfunden. Es gibt keine Verbindung zu Veranstaltern, Skigebieten oder Marken.
 

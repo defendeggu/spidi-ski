@@ -78,6 +78,12 @@ export class DebugOverlay {
     on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
   }
 
+  /** How many animals live here and how far the nearest one is. */
+  private wild(p: { x: number; z: number }) {
+    const list = this.game.view.wildlife?.animals ?? [];
+    return list.length ? `${list.length}  nächstes ${Math.min(...list.map((a) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z))).toFixed(0)} m` : '–';
+  }
+
   frame(dt: number) {
     this.frames++;
     this.elapsed += dt;
@@ -111,6 +117,7 @@ export class DebugOverlay {
       `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,
       ...this.netLines(),
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
+      `Tiere   ${this.wild(sk.pos)}`,
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');
