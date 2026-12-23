@@ -117,7 +117,7 @@ export class App {
   startGame(track: TrackDef, mode: Mode, discipline: Discipline = this.prefs.discipline, ghost?: GhostRun) {
     // against a ghost the opponents stay at home
     const bots = ghost ? undefined : { count: this.prefs.bots, level: this.prefs.botLevel };
-    const game = this.runGame({ track, mode, discipline, ghost, bots, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
+    const game = this.runGame({ track, mode, discipline, ghost, bots, single: mode === 'race' && !this.cup, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
     game.onFinish = (results) => this.finished(game, results);
   }
 
@@ -170,7 +170,7 @@ export class App {
   }
 
   /** Starts a session on a piste, whatever mode it is. */
-  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost' | 'bots'>, onPause: () => void) {
+  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost' | 'bots' | 'single'>, onPause: () => void) {
     this.backdrop.hide();
     this.game?.dispose();
     const game = new Game(this.hudLayer, {

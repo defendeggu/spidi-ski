@@ -29,6 +29,9 @@ export function validateTrack(def: TrackDef): string[] {
     const ats = f.type === 'jump' ? [f.at] : [f.from, f.to];
     if (ats.some((a) => a < 0 || a > 1)) err.push(`features[${i}] (${f.type}): ausserhalb 0..1`);
   }
+  sorted(def.landmarks, 'landmarks');
+  sorted(def.sections, 'sections');
+  if (def.sections?.some((x) => !x.name.trim())) err.push('sections: Name fehlt');
   const ramp = def.startRamp;
   if (ramp && !(ramp.height > 0 && ramp.length > 0 && (2 * ramp.height) / ramp.length <= L.maxStartGrade)) err.push('startRamp: zu steil oder ungültig');
   if (err.length) return err;

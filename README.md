@@ -9,11 +9,12 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.3.0 (Meilensteine M0 bis M9)
+## Stand: Version 1.4.0 (Meilensteine M0 bis M10)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
 Im Ziel warten eine runde Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
+Wer im Einzelrennen dreimal stürzt, scheidet aus und wird vom Rettungshelikopter ausgeflogen.
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten
 und wählt seine Steuerung: Pfeiltasten, WASD, ein Gamepad oder Touch. Eine Karte oben rechts zeigt, wo alle fahren. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
@@ -32,7 +33,7 @@ auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die best
 
 Sieben Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*, dazu vier **Originalpisten** nach offenen
 Geodaten: *Kitzbühel · Streif*, *Wengen · Lauberhorn*, *Adelboden · Chuenisbärgli* und *Beaver Creek · Golden Eagle*. Gewalzte Pisten mit Skispuren,
-Schneegischt, ein Bergpanorama, Rennläufer mit Startnummer, eine Zielarena mit Publikum und Ton.
+Schneegischt, ein Bergpanorama, am Lauberhorn das Brüggli-S mit Brücke und die Unterführung der Bergbahn, Rennläufer mit Startnummer, eine Zielarena mit Publikum und Ton.
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
@@ -54,6 +55,12 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 ![Zielraum mit runder Tribüne](docs/zielarena.png)
 
 ![Kitzbühel · Streif](docs/streif.png)
+
+![Lauberhorn: Unterführung bei der Wasserstation](docs/wasserstation.png)
+
+![Lauberhorn: Brüggli-S mit Brücke](docs/brueggli.png)
+
+![Nach drei Stürzen fliegt der Helikopter den Patienten aus](docs/rettung.png)
 
 ![Skispuren im Schnee](docs/skispuren.png)
 
@@ -115,7 +122,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0).
 
 **Release erstellen:**
 

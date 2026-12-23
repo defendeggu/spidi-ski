@@ -121,6 +121,8 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Bildzeit von Tribüne und Fahnen auf „Mittel“, höchstens 10 % (Abnahme M8). Mit Software-Rendering gemessen: 9 bis 11 %, mit starker Streuung, also an der Grenze. Mit der runden Tribüne (1.3.0) sind es dort rund 22 %, also über der Grenze. Auf einer echten Grafikkarte nachmessen; wenn nötig, auf „Mittel“ weniger Zuschauer.
 - [ ] Fahrgefühl: Startrampe und Abstossen, Sturzgrenzen an Toren und Netzen, Stärke der Computergegner.
 - [ ] Originalpisten (Abnahme M9): Fahrgefühl der vier Strecken, Bildrate und Ladezeit, vor allem am Lauberhorn.
+- [ ] Klang im Zielstadion und des Helikopters anhören (Abnahme M10). Gemessen: Der Jubel liegt bei der Einfahrt rund 8 dB über dem Fahrtwind. Gehört hat ihn noch niemand.
+- [ ] Lauberhorn: Fahrgefühl über die Brücke und durch die Unterführung, Bildrate auf „Mittel“ (Abnahme M10).
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

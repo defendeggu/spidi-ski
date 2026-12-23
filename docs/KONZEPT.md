@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.3.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.4.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -380,6 +380,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M7 Releases, Windows-App | 1.1.0 | 🟡 umgesetzt, Test auf eigenem Windows 11 mit Gamepad offen |
 | M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
 | M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
+| M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang, Fahrgefühl und Bildrate auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -452,6 +453,14 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Zusätzlich: runde Tribüne um den Zielraum, Zusammenstösse zwischen Fahrern, Karte oben rechts, Wahl der Steuerung in der Lobby, eigener Start-Knopf in der Pistenwahl
 - Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
 **Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
+
+### M10 – Lauberhorn und Rettung (1.4.0)
+- Bauwerke als Pistendaten (`TrackDef.landmarks`): Brücke im Brüggli-S über einen Graben mit Bach, Unterführung der Bergbahn bei der Wasserstation. Lage aus OpenStreetMap, Aussehen nach Fotos nachempfunden
+- Stellen der Strecke (`TrackDef.sections`) mit Namen beim Fortschrittsbalken, wenn jemand allein fährt
+- Einzelrennen endet nach dem dritten Sturz (`RACE.maxCrashes`), dann ein kurzer, live gerenderter Film mit dem Rettungshelikopter; nicht im Weltcup, Splitscreen oder Netzwerk
+- Geparkter Rettungshelikopter auf jeder Piste, rot-weiss, ohne Schriftzug und Logo (Regel zu Marken)
+- Rote Ziellinie, Jubel und Kuhglocken bei der Einfahrt ins Stadion
+**Abnahme**: Bot fährt das Lauberhorn in allen Disziplinen fehlerfrei; Test für die drei Stürze; jede Piste hat einen Landeplatz hinter dem Netz (Test); Klang von Adrian freigegeben.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“

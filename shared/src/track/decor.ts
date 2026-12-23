@@ -17,6 +17,8 @@ export interface DecorItem {
 
 /** Trees and rocks keep at least this distance beyond the safety nets. */
 const CLEARANCE = 3;
+/** no trees this close to a bridge or an underpass, along the piste */
+const LANDMARK_ROOM = 8;
 /** furthest lateral distance of decoration beyond the piste edge */
 const REACH = 110;
 
@@ -45,6 +47,7 @@ export function placeDecor(track: Track): DecorItem[] {
         if (r3 > density * (0.25 + 0.95 * cluster)) continue;
         // keep away from other parts of the piste (curves, hairpins)
         const loc = track.locate(p.x, p.z);
+        if (track.atLandmark(loc.s, LANDMARK_ROOM)) continue;
         if (Math.abs(loc.d) < track.widthAt(loc.s) / 2 + TERRAIN.netGap + CLEARANCE && loc.beyond === 0) continue;
         const scale = kind === 'tree' ? 0.75 + rand() * 0.7 : 0.6 + rand() * 1.4;
         out.push({ kind, x: p.x, y: track.heightAt(p.x, p.z, loc.i).y, z: p.z, scale, rot: rand() * Math.PI * 2, radius: kind === 'tree' ? 0.6 * scale : 1.1 * scale });

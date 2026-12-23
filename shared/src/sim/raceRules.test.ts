@@ -12,6 +12,38 @@ import { TRACKS } from '../tracks/index';
 import { BOT_LEVELS } from './bot';
 import { DT, HZ, Sim, ticks } from './sim';
 
+describe('three falls (single race)', () => {
+  /** pushes the players over again and again; returns the ticks of the falls */
+  const fall = (sim: Sim, times: number) => {
+    for (let n = 0; n < times; n++) {
+      for (let k = 0; k < 20 * HZ && sim.skiers[0].crashTicks; k++) sim.step([makeInput(0)]);
+      sim.hit(0, [sim.raceTick, 0, 0, Math.round(sim.skiers[0].pos.x * 1000), Math.round(sim.skiers[0].pos.z * 1000), 0, 1]);
+    }
+  };
+
+  it('the third fall ends the race for the player', () => {
+    const sim = new Sim(straightSlope(15, 1000), 1, undefined, { maxCrashes: RACE.maxCrashes, timeLimit: true });
+    sim.step([makeInput(0)]);
+    fall(sim, 2);
+    expect(sim.racers[0]).toMatchObject({ crashes: 2, dnf: false });
+    expect(sim.hurt(0)).toBe(false);
+    fall(sim, 1);
+    expect(sim.racers[0]).toMatchObject({ crashes: 3, dnf: true, finishMs: 0 });
+    expect(sim.hurt(0) && sim.done).toBe(true);
+  });
+
+  it('not in other races, and not for computer opponents', () => {
+    const free = new Sim(straightSlope(15, 1000), 1);
+    free.step([makeInput(0)]);
+    fall(free, 4);
+    expect(free.racers[0]).toMatchObject({ crashes: 4, dnf: false });
+    const bot = new Sim(straightSlope(15, 1000), 1, undefined, { maxCrashes: RACE.maxCrashes, bots: 1 });
+    bot.step([makeInput(0)]);
+    fall(bot, 4);
+    expect(bot.racers[0].dnf).toBe(false);
+  });
+});
+
 /** straight slope with one gate in the middle of the piste at 300 m */
 const gateSlope = (): TrackDef => ({ ...straightSlope(15, 1000), gates: { abfahrt: [{ at: 0.3, offset: 0 }] } });
 const POLE = 6;
