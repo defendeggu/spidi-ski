@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.4.0] – 2026-12-23 · M10 Lauberhorn und Rettung
+
+### Neu
+- **Brüggli-S mit Brücke**: Am Lauberhorn führt die Piste über eine schmale Brücke mit Geländer, darunter ein Graben mit Bach. Kurz danach, bei der Wasserstation, fährt man durch den Bogen unter der Bergbahn hindurch. Beide Stellen liegen dort, wo sie auch in Wirklichkeit sind.
+- **Namen der Stellen**: Wer am Lauberhorn allein fährt, sieht oben beim Fortschrittsbalken, wo er gerade ist (Hundschopf, Minschkante, Brüggli-S, Haneggschuss, Ziel-S und weitere).
+- **Drei Stürze**: Im Einzelrennen ist nach dem dritten Sturz Schluss. Ein kurzer Film zeigt, wie der Helikopter den Patienten am Seil ausfliegt. Eine Taste oder ein Klick überspringt ihn. Im Weltcup, im Splitscreen, im Netzwerk und für Computergegner gilt die Regel nicht.
+- **Rettungshelikopter**: Auf jeder Piste steht er auf einem Landeplatz am Rand.
+- **Rote Ziellinie** am Boden unter dem Ziel-Banner.
+
+### Geändert
+- **Jubel und Kuhglocken** sind schon bei der Einfahrt ins Zielstadion deutlich zu hören, lauter und voller als bisher.
+- Lauberhorn: Zwei Sprünge liegen neu an ihrer richtigen Stelle, beim Brüggli-S und bei der Wasserstation ist die Piste enger.
+
+### Hinweise
+- Die Pisten sind neu (`PHYSICS` 4): Ältere Einträge der Rangliste verlieren ihren Ghost.
+
 ## [1.3.0] – 2026-12-23 · M9 Originalpisten
 
 ### Neu

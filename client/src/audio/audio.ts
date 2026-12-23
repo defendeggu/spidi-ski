@@ -3,6 +3,9 @@ import { Music } from './music';
 /** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.5.0) */
 const MASTER = 0.58;
 
+/** pitches of the cowbells at the finish (Hz) */
+const BELLS = [410, 470, 540, 620, 740];
+
 /**
  * Sound effects synthesized live with WebAudio (like Spidi Race): no files, works offline.
  * The context starts on the first user gesture (browser autoplay rules).
@@ -86,7 +89,7 @@ class Audio {
 
   private loops: {
     wind: GainNode; windF: BiquadFilterNode; edge: GainNode; edgeF: BiquadFilterNode;
-    crowd: GainNode; crowdLfo: OscillatorNode; srcs: AudioBufferSourceNode[];
+    crowd: GainNode; lfos: OscillatorNode[]; srcs: AudioBufferSourceNode[];
   } | null = null;
   /** cheering after an arrival, decays */
   private cheer = 0;
@@ -112,38 +115,92 @@ class Audio {
     };
     const w = mk('lowpass', 400, 0.7);
     const e = mk('bandpass', 2400, 1.2);
-    // crowd: band-passed noise (many voices) with a slow swell
-    const cr = mk('bandpass', 1100, 0.8);
-    const swell = c.createGain();
-    swell.gain.value = 0.75;
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 0.35;
-    const depth = c.createGain();
-    depth.gain.value = 0.25;
-    lfo.connect(depth).connect(swell.gain);
-    cr.g.disconnect();
-    cr.g.connect(swell).connect(this.master);
-    lfo.start();
-    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, crowd: cr.g, crowdLfo: lfo, srcs: [w.src, e.src, cr.src] };
+    // crowd: noise in the bands of an open "aah" (many voices), each swelling at its own pace
+    const crowd = c.createGain();
+    crowd.gain.value = 0;
+    crowd.connect(this.master);
+    const lfos: OscillatorNode[] = [], voices = [[520, 2.2, 1, 0.31], [1080, 3, 1, 0.47], [2500, 3.5, 0.45, 0.73]].map(([freq, q, vol, pace]) => {
+      const v = mk('bandpass', freq, q), lfo = c.createOscillator(), depth = c.createGain();
+      v.g.gain.value = vol;
+      v.g.disconnect();
+      v.g.connect(crowd);
+      lfo.frequency.value = pace;
+      depth.gain.value = vol * 0.35;
+      lfo.connect(depth).connect(v.g.gain);
+      lfo.start();
+      lfos.push(lfo);
+      return v.src;
+    });
+    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, crowd, lfos, srcs: [w.src, e.src, ...voices] };
   }
 
   /**
-   * Spectators near the finish (concept 7.1): louder the closer player 1 is (`near` 0..1), loud for a
-   * while after somebody came in, with cowbells now and then.
+   * Spectators near the finish (concept 7.1): louder the closer a player is (`near` 0..1), roaring when he
+   * rides into the stadium and crosses the line, with cowbells ringing and shouts all the time.
    */
   crowd(near: number, dt: number) {
     const l = this.loops, c = this.ctx;
     if (!l || !c) return;
-    this.cheer = Math.max(0, this.cheer - dt * 0.25);
+    this.cheer = Math.max(0, this.cheer - dt * 0.16);
     // the noise grows while a skier comes closer
-    const loud = Math.max(Math.min(1, this.cheer), near * near * 0.55);
-    const level = this.muted ? 0 : near * (0.05 + loud * 0.22);
+    const loud = Math.max(Math.min(1, this.cheer), near * near * 0.75);
+    const level = this.muted ? 0 : near * (0.18 + loud * 1.35);
     l.crowd.gain.setTargetAtTime(level, c.currentTime, 0.3);
     if (level > 0.03 && c.currentTime > this.bellsAt) {
-      this.bellsAt = c.currentTime + 0.6 + Math.random() * (2.5 - loud * 2);
-      const f = 700 + Math.random() * 500;
-      [0, 0.11, 0.22].forEach((d) => this.tone(f, f * 0.98, 0.14, 'triangle', level * 0.6, d));
+      // several people swing their bells, each at his own pace; the louder the more of them
+      this.bellsAt = c.currentTime + 0.12 + Math.random() * (0.9 - loud * 0.65);
+      const f = BELLS[Math.floor(Math.random() * BELLS.length)], pace = 0.13 + Math.random() * 0.06, swings = 2 + Math.floor(Math.random() * 4);
+      for (let k = 0; k < swings; k++) this.cowbell(f * (k % 2 ? 1 : 0.985), Math.min(0.2, 0.03 + level * 0.17) * (0.7 + Math.random() * 0.3), k * pace);
+      if (Math.random() < loud * 0.35) this.shout(level);
     }
+  }
+
+  /** Swiss cowbell: two tones out of tune with a hard clang, damped quickly. */
+  private cowbell(f: number, vol: number, delay: number) {
+    this.tone(f, f * 0.995, 0.3, 'square', vol * 0.4, delay);
+    this.tone(f * 1.504, f * 1.497, 0.22, 'square', vol * 0.3, delay);
+    this.tone(f * 2.74, f * 2.7, 0.09, 'triangle', vol * 0.6, delay);
+  }
+
+  /** "Hopp!" or a whistle out of the crowd. */
+  private shout(level: number) {
+    if (Math.random() < 0.5) this.tone(1900, 2700 + Math.random() * 300, 0.35, 'sine', level * 0.06);
+    else this.tone(330 + Math.random() * 120, 520 + Math.random() * 160, 0.28, 'sawtooth', level * 0.04);
+  }
+
+  private heli: { srcs: AudioScheduledSourceNode[]; out: GainNode } | null = null;
+
+  /** Rescue helicopter: noise chopped by the blades, and the whine of the turbine. */
+  helicopter(on: boolean) {
+    const c = this.ctx;
+    if (!on || !c || !this.master) {
+      this.heli?.srcs.forEach((s) => s.stop());
+      this.heli?.out.disconnect();
+      this.heli = null;
+      return;
+    }
+    if (this.heli) return;
+    const out = c.createGain(), chop = c.createGain(), src = c.createBufferSource(), low = c.createBiquadFilter(), blades = c.createOscillator(), depth = c.createGain(), whine = c.createOscillator(), thin = c.createGain();
+    out.gain.setValueAtTime(0, c.currentTime);
+    out.gain.linearRampToValueAtTime(2.4, c.currentTime + 0.8);
+    src.buffer = this.noiseBuffer(c);
+    src.loop = true;
+    low.type = 'lowpass';
+    low.frequency.value = 420;
+    chop.gain.value = 0.5;
+    blades.type = 'sawtooth';
+    blades.frequency.value = 17;
+    depth.gain.value = 0.5;
+    whine.type = 'triangle';
+    whine.frequency.value = 1150;
+    thin.gain.value = 0.008;
+    blades.connect(depth).connect(chop.gain);
+    src.connect(low).connect(chop).connect(out);
+    whine.connect(thin).connect(out);
+    out.connect(this.master);
+    const srcs = [src, blades, whine];
+    srcs.forEach((s) => s.start());
+    this.heli = { srcs, out };
   }
 
   /** Somebody crossed the finish line: the crowd cheers, much longer for a best time. */
@@ -166,7 +223,7 @@ class Audio {
 
   stopRide() {
     this.loops?.srcs.forEach((s) => s.stop());
-    this.loops?.crowdLfo.stop();
+    this.loops?.lfos.forEach((o) => o.stop());
     this.loops = null;
   }
 

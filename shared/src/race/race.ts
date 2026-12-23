@@ -14,6 +14,8 @@ export const RACE = {
   gatePenaltyMs: 3000,
   /** after the first one is through the finish the others have this long, then they are out (DNF) (ms) */
   dnfAfterFirstMs: 90000,
+  /** a single race is over after this many falls: the rescue helicopter comes */
+  maxCrashes: 3,
   /** a race ends at the latest after this time (ms) */
   maxMs: 600000,
   /** the finish line lies this far before the end of the piste (the run-out follows) */
@@ -23,6 +25,8 @@ export const RACE = {
   autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55 } as Record<Discipline, number>,
   /** no generated gate up to this far behind a kicker: there they land (m) */
   autoAfterJump: 50,
+  /** … nor this close to a bridge or an underpass (m) */
+  autoLandmarkRoom: 20,
   /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
   autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55 } as Record<Discipline, number>,
   /** … and less in a bend: half as far at this radius (m) */
@@ -64,6 +68,8 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
     for (let s = RACE.autoFirst * track.length; s < finishS - 40; s += step) {
       // keep away from kicker lips: a gate in the air cannot be passed
       if (track.inJump(s, RACE.autoAfterJump)) continue;
+      // nor on a bridge or under one: it is narrow enough
+      if (track.atLandmark(s, RACE.autoLandmarkRoom)) continue;
       const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
       // steep real pistes: in a tight bend the gate stands in the middle, the bend itself is the task
       const tight = def.gateSwing !== undefined && Math.abs(track.curvature[Math.round(s)]) > 1 / RACE.autoTightRadius;
@@ -105,7 +111,7 @@ export const RACE_EV = {
   miss: 8,
   split: 16,
   finish: 32,
-  /** out of time: did not finish */
+  /** out of time or too many falls: did not finish */
   dnf: 64,
   /** hit a gate pole or its panel; only brushed it */
   hook: 128,
@@ -124,7 +130,7 @@ export interface RacerState {
   finishMs: number;
   /** ticks from the start signal to the finish line (length of the replay), 0 = still racing */
   endTicks: number;
-  /** did not finish (time limit of the race) */
+  /** did not finish (time limit of the race, too many falls) */
   dnf: boolean;
   crashes: number;
   /** longest landed jump (m), 0 = none */

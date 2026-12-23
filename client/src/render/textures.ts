@@ -95,6 +95,29 @@ export function bannerTexture(text: string, bg: string) {
   return t;
 }
 
+/** Wall of natural stone; one tile is 4 × 4 m (coordinates in metres). */
+export function stoneTexture() {
+  const c = canvas(256, 256, (g) => {
+    const r = prng(77);
+    g.fillStyle = '#54565a';
+    g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++)
+      for (let x = row % 2 ? -18 : 0; x < 256; ) {
+        const w = 26 + r() * 26, v = 105 + r() * 60;
+        g.fillStyle = `rgb(${v | 0},${v | 0},${(v * 0.97) | 0})`;
+        g.beginPath();
+        g.roundRect(x + 1.5, row * 32 + 1.5 + r() * 2, w - 3, 27 + r() * 2, 5);
+        g.fill();
+        x += w;
+      }
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 4, 1 / 4);
+  return t;
+}
+
 /** Gate flag panel: coloured cloth with a white seam and a darker fold. */
 export function flagTexture(color: string) {
   const c = canvas(64, 64, (g) => {

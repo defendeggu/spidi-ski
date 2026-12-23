@@ -32,6 +32,22 @@ export interface GateDef {
   offset: number;
 }
 
+/**
+ * Something built at the piste, `length` metres long around `at`; the nets stand close to the edge there.
+ * `bridge`: the piste crosses a gully on it; `underpass`: a railway crosses above the piste.
+ */
+export interface Landmark {
+  type: 'bridge' | 'underpass';
+  at: number;
+  length: number;
+}
+
+/** Name of a part of the piste, from `at` to the next one. */
+export interface Section {
+  at: number;
+  name: string;
+}
+
 export interface TrackDecor {
   /** density of the forest beside the piste 0..1 */
   forest: number;
@@ -76,6 +92,9 @@ export interface TrackDef {
   width: WidthKey[];
   bank?: BankKey[];
   features?: TrackFeature[];
+  landmarks?: Landmark[];
+  /** well-known parts of a real piste, shown in the HUD */
+  sections?: Section[];
   /** steep ramp down from the start house: extra height at the start line, faded out over `length` metres */
   startRamp?: { height: number; length: number };
   /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */

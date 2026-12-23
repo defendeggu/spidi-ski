@@ -124,7 +124,7 @@ export const disciplineToggle = (list: readonly Discipline[], chosen: Discipline
   html`<div class="toggle"><span>Disziplin:</span>${list.map((d) => html`<button class="${d === chosen ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}</div>`;
 
 const HINTS: Record<PickMode, string> = {
-  race: 'Tore (verpasst = +3 s) und Zwischenzeiten. Wer eine Torstange trifft oder schnell ins Netz fährt, stürzt. Gute Zeiten kommen in die Rangliste des Servers.',
+  race: 'Tore (verpasst = +3 s) und Zwischenzeiten. Wer eine Torstange trifft oder schnell ins Netz fährt, stürzt. Allein ist nach drei Stürzen Schluss. Gute Zeiten kommen in die Rangliste des Servers.',
   training: 'Freie Fahrt zum Üben: Tore und Zeit laufen mit, ohne Countdown und ohne Wertung.',
   cup: 'Alle Pisten nacheinander. Punkte wie im Weltcup: 100, 80, 60, 50 …',
 };
@@ -254,6 +254,7 @@ export function showResults(
     <div class="menu panel overlay results">
       <h2>${track.name} · Ziel</h2>
       ${body}
+      ${app.game?.sim.hurt(0) ? html`<p class="hint">Drei Stürze: Im Einzelrennen ist das Rennen damit vorbei.</p>` : ''}
       ${unlocked.map((u) => html`<div class="notice">🎁 ${u}</div>`)}
       ${app.debug ? html`<p class="hint">Debug-Modus: Die Zeit zählt nirgends.</p>` : ''}
       ${results.some((r) => r.ace) ? html`<p class="hint">Mit Odi zählt dieses Rennen für keine Liste.</p>` : ''}

@@ -77,6 +77,13 @@ class InputManager {
     return hit;
   }
 
+  /** Any key or a button of any gamepad pressed since the last call. */
+  anyPressed() {
+    const hit = this.pressed.size > 0;
+    this.pressed.clear();
+    return gamepads().map((_, i) => (['push', 'back', 'pause'] as const).map((k) => this.consumePad(i, k)).some(Boolean)).some(Boolean) || hit;
+  }
+
   clearPressed() {
     this.pressed.clear();
     this.latched.clear();

@@ -5,6 +5,9 @@ import { graphics } from '../renderer';
 import { buildMountains, buildSky, HAZE, HORIZON, sunDirection } from './landscape';
 import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
 import { finishLoop } from './finishPlan';
+import { Helicopter } from './helicopter';
+import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
+import { Landmarks } from './landmarks';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
@@ -21,6 +24,8 @@ const DYE_SIDE = 6;
 const DYE_WIDTH = 0.24;
 const DYE_DASH = 5;
 const DYE_GAP = 4;
+/** the red line at the finish (m along the piste) */
+const FINISH_LINE = 2;
 
 /** Flags and banners: the sun shines through the cloth, bright also when seen against the light. */
 const cloth = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.55 });
@@ -44,6 +49,9 @@ export class TrackView {
   private finish: FinishArea | null = null;
   private house: StartHouse | null = null;
   private crowdTime = 0;
+  /** the rescue helicopter waits here */
+  private readonly pad: Pad;
+  readonly parked = new THREE.Group();
 
   constructor(
     readonly def: TrackDef,
@@ -52,6 +60,7 @@ export class TrackView {
     this.track = buildTrack(def);
     const t = this.track;
     this.course = course ?? buildCourse(t, def.disciplines[0] ?? 'abfahrt');
+    this.pad = heliPad(t, this.course);
     this.scene.fog = new THREE.FogExp2(HORIZON, HAZE);
     this.sunDir = sunDirection(t);
     const sky = buildSky(this.sunDir);
@@ -87,6 +96,13 @@ export class TrackView {
       this.buildBanners(t, this.course);
     }
     this.buildKickers(t);
+    this.buildFinishLine(t, this.course);
+    this.buildHelicopter(t);
+    if (t.landmarks.length) {
+      const marks = new Landmarks(t);
+      this.scene.add(marks.group);
+      this.own(marks);
+    }
   }
 
   private own(...items: { dispose(): void }[]) {
@@ -276,8 +292,9 @@ export class TrackView {
   // ---------------------------------------------------------------- forest and rocks
 
   private buildDecor(t: Track) {
-    // room for the grandstands
+    // room for the grandstands and the helicopter
     const items = placeDecor(t).filter((d) => {
+      if (this.nearPad(t, d.x, d.z)) return false;
       const loc = t.locate(d.x, d.z);
       return !inFinishArea(this.course, loc.s) || Math.abs(loc.d) > t.netOffset(loc.s) + STAND_DEPTH;
     });
@@ -551,6 +568,48 @@ export class TrackView {
   animate(dt: number, cheer = 0, near = 0, away = 0) {
     this.crowdTime += dt;
     this.finish?.animate(dt, cheer, near, away);
+  }
+
+  // ---------------------------------------------------------------- finish line, helicopter
+
+  /** The red line on the snow under the finish banner: here the clock stops. */
+  private buildFinishLine(t: Track, course: Course) {
+    const g = crossStrip(t, course.finishS - FINISH_LINE / 2, FINISH_LINE);
+    g.computeVertexNormals();
+    const m = new THREE.MeshLambertMaterial({ color: 0xe01822, emissive: 0xe01822, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.name = 'finish-line';
+    mesh.receiveShadow = graphics !== 'low';
+    this.scene.add(mesh);
+    this.own(g, m);
+  }
+
+  /** No trees on the landing pad, nor between it and the piste: everybody shall see it. */
+  private nearPad(t: Track, x: number, z: number) {
+    const p = this.pad;
+    if (Math.hypot(x - p.x, z - p.z) < PAD_RADIUS + 5) return true;
+    const loc = t.locate(x, z);
+    return Math.sign(loc.d) === p.side && Math.abs(loc.d) < Math.abs(t.locate(p.x, p.z).d) && loc.s > p.s - 45 && loc.s < p.s + PAD_RADIUS;
+  }
+
+  /** Rescue helicopter on a pad of packed snow beside the piste. */
+  private buildHelicopter(t: Track) {
+    const p = this.pad, heli = new Helicopter(), tg = t.tangent(p.s);
+    this.parked.add(heli.group);
+    // shows its side to those who come down
+    this.parked.position.set(p.x, p.y, p.z);
+    heli.group.rotation.y = Math.atan2(-tg.x, -tg.z) + p.side * 1.15;
+    const h = p.y - p.low + 1.5;
+    const base = new THREE.CylinderGeometry(PAD_RADIUS, PAD_RADIUS + h * 0.55, h, 32).translate(p.x, p.y - h / 2 - 0.02, p.z);
+    const ring = new THREE.RingGeometry(PAD_RADIUS - 0.9, PAD_RADIUS - 0.5, 40).rotateX(-Math.PI / 2).translate(p.x, p.y + 0.02, p.z);
+    const snow = new THREE.MeshLambertMaterial({ color: 0xf3f6fc }), paint = new THREE.MeshLambertMaterial({ color: 0xff7a1a });
+    for (const [g, m] of [[base, snow], [ring, paint]] as const) {
+      const mesh = new THREE.Mesh(g, m);
+      mesh.receiveShadow = graphics !== 'low';
+      this.scene.add(mesh);
+    }
+    this.scene.add(this.parked);
+    this.own(heli, base, ring, snow, paint);
   }
 
   // ---------------------------------------------------------------- kickers

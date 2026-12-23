@@ -12,8 +12,8 @@ export interface FeedbackTarget {
   first: boolean;
 }
 
-/** Sounds and HUD for countdown, gates, splits and finish. `tail` is added to the finish message. */
-export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, best: BestTime | null, ev: number, now: number, tail: string) {
+/** Sounds and HUD for countdown, gates, splits and finish. `tail` is added to the finish message; `hurt`: out because of too many falls. */
+export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, best: BestTime | null, ev: number, now: number, tail: string, hurt = false) {
   // sounds only once in splitscreen for the shared countdown
   if (p.first && ev & RACE_EV.beep) audio.beep();
   if (p.first && ev & RACE_EV.go) audio.beep(true);
@@ -39,7 +39,7 @@ export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, be
   }
   if (ev & RACE_EV.dnf) {
     audio.miss();
-    p.hud.message('Zeit abgelaufen – nicht im Ziel', now, 0);
+    p.hud.message(hurt ? 'Sturz Nummer 3! Die Rettung kommt …' : 'Zeit abgelaufen – nicht im Ziel', now, 0);
   }
   if (ev & RACE_EV.finish) {
     audio.finish();

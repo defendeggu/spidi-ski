@@ -12,7 +12,7 @@ import { trackById } from './tracks/index';
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
  * or replays from before no longer fit; older entries then lose their ghost.
  */
-export const PHYSICS = 3;
+export const PHYSICS = 4;
 
 /** Entries shown per piste and discipline (concept 6.3). */
 export const BOARD_SIZE = 50;

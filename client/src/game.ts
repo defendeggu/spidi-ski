@@ -8,6 +8,7 @@ import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera
 import { raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
 import { BotSkier, draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
 import { Overview } from './game/overview';
+import { Rescue } from './game/rescue';
 import { poseOf, Rider } from './game/rider';
 import { input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
 import { isTouchDevice, TouchControls } from './input/touch';
@@ -61,6 +62,8 @@ export interface GameOptions {
   net?: NetRace;
   /** replay to race against */
   ghost?: GhostRun;
+  /** a race of its own, not part of the cup: with one player it is over after three falls */
+  single?: boolean;
   /** computer opponents */
   bots?: { count: number; level: BotLevel };
 }
@@ -98,7 +101,11 @@ const GHOST_MAX = 0.65;
 /** a push within this many ticks after the start signal is praised */
 const PERFECT_START = 9;
 /** the spectators are heard from this far before the finish line (m) */
-const CROWD_HEARD = 180;
+const CROWD_HEARD = 240;
+/** … and cheer when he rides in between the stands (m before the line) */
+const STADIUM = 75;
+/** the film with the helicopter starts so long after the last fall (ms) */
+const RESCUE_DELAY = 1700;
 
 /** ghosts ride in midnight blue with turquoise gear: pale colours vanish on the snow */
 const GHOST_LOOK: Look = { suit: 8, helmet: 6, ski: 6, small: false, female: false };
@@ -150,6 +157,8 @@ export class Game {
   /** performance.now() when everybody had finished (result screen follows) */
   private doneAt = 0;
   private readonly rects: [number, number, number, number][];
+  private rescue: Rescue | null = null;
+  private cheered = false;
   private overview: Overview | null = null;
   private touch: TouchControls | null = null;
   readonly renderScale = new RenderScale(targetFps);
@@ -162,7 +171,7 @@ export class Game {
   onFinish: (results: RunResult[]) => void = () => {};
 
   constructor(
-    hudLayer: HTMLElement,
+    private readonly hudLayer: HTMLElement,
     readonly opts: GameOptions,
   ) {
     this.sim = this.newSim();
@@ -188,6 +197,8 @@ export class Game {
       const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
+      const parts = opts.track.sections;
+      if (solo && !net && parts) hud.setSections(parts.map((x) => ({ at: (x.at * this.sim.track.length) / this.sim.course.finishS, name: x.name })));
       hud.setMap(new Minimap(this.sim.track, this.sim.course.finishS, solo ? MAP_SIZE : MAP_SIZE_SPLIT));
       return {
         setup, cam, hud, color, rider: new Rider(scene, this.snow, i, look, setup.seat + 1),
@@ -228,6 +239,7 @@ export class Game {
       discipline: o.discipline,
       countdownMs: o.mode === 'race' ? RACE.countdownMs : 0,
       timeLimit: o.mode === 'race',
+      maxCrashes: o.single && o.mode === 'race' && !o.net && o.players.length === 1 ? RACE.maxCrashes : undefined,
       help: o.players.map((p) => p.help),
       ace: o.players.map((p) => p.ace === true),
       bots: this.botCount,
@@ -272,6 +284,8 @@ export class Game {
   /** Back to the start with a fresh simulation (keeps the live tuning of the debug overlay). */
   restart() {
     this.botSeed++;
+    this.endRescue();
+    this.cheered = false;
     this.sim = this.newSim();
     this.doneAt = 0;
     this.players.forEach((p, i) => {
@@ -322,6 +336,7 @@ export class Game {
       this.render();
       return;
     }
+    if (this.rescue) return this.playRescue(this.rescue, dt);
     const controls = this.players.map((p) => input.controls(p.setup.slot, dt));
     // Esc pauses also when nobody plays on the keyboard
     if (controls.some((c) => c.pause) || input.consume(PAUSE_KEYS)) {
@@ -378,17 +393,56 @@ export class Game {
     const s0 = sim.skiers[0];
     audio.ride(sim.waiting ? 0 : speedOf(s0), s0.slip, s0.grounded);
     // the crowd at the finish: audible from CROWD_HEARD metres before the line
-    audio.crowd(Math.max(0, 1 - Math.abs(sim.course.finishS - s0.s) / CROWD_HEARD), dt);
+    const toLine = Math.min(...sim.skiers.slice(0, n).map((s) => Math.abs(sim.course.finishS - s.s)));
+    audio.crowd(Math.max(0, 1 - toLine / CROWD_HEARD), dt);
+    if (!this.cheered && toLine < STADIUM) {
+      this.cheered = true;
+      audio.cheerUp();
+    }
     if (raceEvents.some((e) => e & RACE_EV.finish)) audio.cheerUp(record);
     // result screen a moment after the last player crossed the line (network: when the server says so)
     if (this.opts.mode === 'race' && !net && sim.racers.slice(0, n).every((r) => r.finishMs || r.dnf)) {
       if (!this.doneAt) this.doneAt = now;
+      else if (sim.hurt(0) && now - this.doneAt > RESCUE_DELAY) this.startRescue();
       else if (now - this.doneAt > RESULT_DELAY) {
         this.doneAt = Infinity;
         this.onFinish(this.results());
       }
     }
     this.render();
+  }
+
+  /** Third fall in a single race: the parked helicopter comes and takes the player away. */
+  private startRescue() {
+    this.doneAt = Infinity;
+    this.view.parked.visible = false;
+    this.players[0].rider.model.group.visible = false;
+    audio.stopRide();
+    input.clearPressed();
+    this.rescue = new Rescue(this.view.scene, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color);
+  }
+
+  private playRescue(film: Rescue, dt: number) {
+    audio.helicopter(true);
+    if (film.update(dt, input.anyPressed())) {
+      this.endRescue();
+      this.onFinish(this.results());
+      return;
+    }
+    renderViewports(this.view.scene, [{ camera: film.camera, rect: [0, 0, 1, 1], before: () => {
+      this.view.update(film.focus);
+      this.view.showNextGate(null, film.camera.position);
+      this.players[0].rider.model.group.visible = false;
+    } }]);
+  }
+
+  private endRescue() {
+    if (!this.rescue) return;
+    this.rescue.dispose();
+    this.rescue = null;
+    this.view.parked.visible = true;
+    audio.helicopter(false);
+    input.clearPressed();
   }
 
   private botInputs() {
@@ -459,7 +513,8 @@ export class Game {
     else if (sim.startTick > 0 && sim.tick - sim.startTick < HZ) p.hud.countdown('LOS!');
     else p.hud.countdown('');
     const tail = this.opts.mode === 'training' ? ' · Esc → Neustart' : this.opts.net && order.length > 1 ? ' · Warten auf die anderen' : '';
-    raceFeedback(p, r, sim.course.gates.length, this.opts.best, raceEv, now, tail);
+    raceFeedback(p, r, sim.course.gates.length, this.opts.best, raceEv, now, tail, sim.hurt(i));
+    if (sim.opts.maxCrashes) p.hud.setFalls(r.crashes, sim.opts.maxCrashes);
     skierFeedback(p, sk, ev, speed, now, r.bestJump);
     if (ev & EV.start) p.hud.message(sim.raceTick <= PERFECT_START ? 'Perfekter Start!' : 'Guter Start!', now, 1.2);
     else if (raceEv & RACE_EV.go && sim.startedEarly(i)) p.hud.message('Zu früh abgestossen', now, 1.2);
@@ -533,6 +588,7 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.endRescue();
     audio.stopRide();
     input.inGame = false;
     setRenderScale(1);

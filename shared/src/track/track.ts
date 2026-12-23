@@ -1,5 +1,5 @@
 import { clamp, type Vec3 } from '../math';
-import type { BankKey, HeightField, TrackDef, WidthKey } from '../trackSchema';
+import type { Landmark, BankKey, HeightField, TrackDef, WidthKey } from '../trackSchema';
 import { centripetalCatmullRom } from './spline';
 import { valueNoise2 } from './noise';
 
@@ -16,6 +16,14 @@ export const TERRAIN = {
   /** distance of the safety nets from the piste edge (m); between edge and net lies deep snow */
   netGap: 6,
   netHeight: 1.6,
+  /** … at a bridge or an underpass only this far, narrowing over so many metres before and after it */
+  landmarkGap: 1.2,
+  landmarkRamp: 25,
+  /** gully under a bridge: depth, it begins this far beyond the net and is this wide to the full depth, ends within … to … (m) */
+  gullyDepth: 6,
+  gullyFrom: 0.4,
+  gullyBank: 4,
+  gullyEnd: [22, 50],
   /** soft berm right beside the edge: height (m) and width (m) */
   bermHeight: 1.1,
   bermWidth: 9,
@@ -113,6 +121,9 @@ export class Track {
   private readonly roomLeft: Float64Array;
   private readonly roomRight: Float64Array;
   /** jump ramps (kickers): ramp start, lip, end of the knoll behind it and height, in metres along the piste */
+  readonly landmarks: { type: Landmark['type']; s: number; length: number }[];
+  /** distance of the nets from the edge */
+  private readonly gap: Float64Array;
   readonly jumps: { start: number; lip: number; end: number; height: number }[] = [];
   /** height of the kickers on the piste (fades out beside it, so the forest stays untouched) */
   readonly kick: Float64Array;
@@ -185,6 +196,13 @@ export class Track {
       const fade = Math.min(1, Math.abs(k) * 60);
       this.bankSlope[i] = Math.tan((deg * Math.PI) / 180) * Math.sign(k) * fade;
     }
+    this.landmarks = (def.landmarks ?? []).map((m) => ({ type: m.type, s: m.at * this.length, length: m.length }));
+    this.gap = new Float64Array(n).fill(TERRAIN.netGap);
+    for (const m of this.landmarks)
+      for (let i = 0; i < n; i++) {
+        const off = Math.abs(i * TRACK_DS - m.s) - m.length / 2;
+        this.gap[i] = Math.min(this.gap[i], TERRAIN.landmarkGap + (TERRAIN.netGap - TERRAIN.landmarkGap) * smoothstep(0, TERRAIN.landmarkRamp, off));
+      }
     // the ramp down from the start house: steepest at the top, runs out into the piste
     const ramp = def.startRamp;
     if (ramp) for (let i = 0; i * TRACK_DS < ramp.length; i++) this.cy[i] += ramp.height * (1 - (i * TRACK_DS) / ramp.length) ** 2;
@@ -334,6 +352,7 @@ export class Track {
     const out = !real || !beyond ? e : beyond > 0 ? this.outside(d, beyond, half) : Math.hypot(beyond, Math.max(0, e));
     const k = lerp(this.kick);
     if (k) y += k * (e > 0 ? smoothstep(TERRAIN.bermWidth, 0, e) : 1);
+    if (e > 0) y -= this.gully(s, e - lerp(this.gap));
     if (e > 0) {
       y += TERRAIN.bermHeight * smoothstep(0, TERRAIN.bermWidth, e) + TERRAIN.outerGrade * Math.max(0, e - TERRAIN.bermWidth);
       if (!real) y += valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * smoothstep(TERRAIN.bermWidth * 0.5, TERRAIN.noiseRamp, e);
@@ -347,7 +366,7 @@ export class Track {
       if (out <= from) return beyond < 0 ? y - beyond * TERRAIN.startGrade : y;
       const ground = fieldHeight(real, x, z) + valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * TERRAIN.geoNoise;
       if (beyond < 0) y += -beyond * TERRAIN.startGrade;
-      return y + (ground - y) * smoothstep(from, to, out);
+      return y + (ground - (e > 0 ? this.gully(s, e - lerp(this.gap)) : 0) - y) * smoothstep(from, to, out);
     }
     if (beyond < 0) y += -beyond * TERRAIN.startGrade;
     return y;
@@ -371,7 +390,25 @@ export class Track {
 
   /** Half width at s plus the gap to the safety net: the furthest a skier can get from the centre line. */
   netOffset(s: number) {
-    return this.widthAt(s) / 2 + TERRAIN.netGap;
+    const f = clamp(s / TRACK_DS, 0, this.n - 1), i = Math.min(this.n - 2, Math.floor(f));
+    return this.widthAt(s) / 2 + this.gap[i] + (this.gap[i + 1] - this.gap[i]) * (f - i);
+  }
+
+  /** How much deeper the ground lies beside a bridge, `out` metres beyond the net. */
+  private gully(s: number, out: number) {
+    let deep = 0;
+    if (out > TERRAIN.gullyFrom)
+      for (const m of this.landmarks) {
+        if (m.type !== 'bridge') continue;
+        const along = smoothstep(m.length * 0.75, m.length * 0.3, Math.abs(s - m.s));
+        deep = Math.max(deep, TERRAIN.gullyDepth * along * smoothstep(TERRAIN.gullyFrom, TERRAIN.gullyFrom + TERRAIN.gullyBank, out) * smoothstep(TERRAIN.gullyEnd[1], TERRAIN.gullyEnd[0], out));
+      }
+    return deep;
+  }
+
+  /** Is this place on or beside a bridge or an underpass, `room` metres around it? */
+  atLandmark(s: number, room = 0) {
+    return this.landmarks.some((m) => Math.abs(s - m.s) < m.length / 2 + room);
   }
 
   /** How far a point behind the end of the piste lies outside a half circle of this radius around the run-out. */

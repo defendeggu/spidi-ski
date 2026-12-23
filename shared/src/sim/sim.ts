@@ -38,6 +38,8 @@ export interface SimOptions {
   hits?: readonly (readonly Hit[])[];
   /** the last ones are computer opponents: they do not start the clock for the players */
   bots?: number;
+  /** a player is out after this many falls (single race) */
+  maxCrashes?: number;
   /** race: who is too slow is out (RACE.dnfAfterFirstMs, RACE.maxMs), so every race ends */
   timeLimit?: boolean;
 }
@@ -158,7 +160,18 @@ export class Sim {
     const sk = this.skiers[i], before = sk.crashTicks;
     this.hits[i].push([this.raceTick, h[1], h[2], h[3], h[4], h[5], h[6]]);
     applyHit(sk, h, this.track, this.tuningOf(i), DT);
-    if (!before && sk.crashTicks && this.racing(i)) this.racers[i].crashes++;
+    if (!before && sk.crashTicks && this.racing(i)) this.fell(i);
+  }
+
+  /** Counts a fall of somebody still racing. */
+  private fell(i: number) {
+    this.racers[i].crashes++;
+    if (this.hurt(i)) this.retire(i);
+  }
+
+  /** Has a player fallen too often to go on? Computer opponents always go on. */
+  hurt(i: number) {
+    return i < this.skiers.length - (this.opts.bots ?? 0) && this.racers[i].crashes >= (this.opts.maxCrashes ?? Infinity);
   }
 
   /** the values that hold for skier i */
@@ -186,7 +199,7 @@ export class Sim {
         hitPole(sk, t, DT, hit);
       }
     }
-    if (racing && sk.events & EV.crash) r.crashes++;
+    if (racing && sk.events & EV.crash) this.fell(i);
     if (racing && sk.events & EV.measured) r.bestJump = Math.max(r.bestJump, sk.jumpM);
     // the first one in the finish starts the clock for the others
     if (r.events & RACE_EV.finish && this.dnfTick < Infinity && i < this.skiers.length - (this.opts.bots ?? 0)) this.dnfTick = Math.min(this.dnfTick, tick + ticks(RACE.dnfAfterFirstMs));

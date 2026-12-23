@@ -34,12 +34,14 @@ export class Hud {
         <div class="hud-time" data-h="time">0:00.0</div>
         <div class="hud-split" data-h="split"></div>
         <div class="hud-gates" data-h="gates"></div>
+        <div class="hud-falls" data-h="falls"></div>
       </div>
       <div class="hud-limit" data-h="limit"></div>
       <div class="hud-gate" data-h="gate"><i></i><span></span></div>
       <div class="hud-draft" data-h="draft">Windschatten</div>
       <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
+      <div class="hud-section" data-h="section"></div>
       <div class="hud-place" data-h="place"></div>
       <div class="hud-br"><span data-h="speed">0</span><small>km/h</small></div>
       <div class="hud-jump" data-h="jump"></div>
@@ -100,6 +102,38 @@ export class Hud {
     this.map?.draw(dots);
   }
 
+  private sections: { at: number; name: string }[] = [];
+  private section = '';
+
+  /** Names of the parts of the piste under the progress bar; `at` as a fraction of the way to the finish. */
+  setSections(list: { at: number; name: string }[]) {
+    this.sections = list;
+    this.root.classList.toggle('sections', list.length > 0);
+    for (const x of list.slice(1)) {
+      const tick = document.createElement('i');
+      tick.style.left = `${x.at * 100}%`;
+      this.bar.parentElement!.appendChild(tick);
+    }
+  }
+
+  private showSection(progress: number) {
+    const name = sectionAt(this.sections, progress);
+    if (name === this.section) return;
+    this.section = name;
+    const el = this.root.querySelector<HTMLElement>('[data-h="section"]')!;
+    el.textContent = name;
+    // restart the animation for every new name
+    el.classList.remove('show');
+    void el.offsetWidth;
+    if (name) el.classList.add('show');
+  }
+
+  /** Falls so far, when only a few are allowed. */
+  setFalls(n: number, max: number) {
+    const el = this.root.querySelector<HTMLElement>('[data-h="falls"]')!, text = n ? `Stürze ${n}/${max}` : '';
+    if (el.textContent !== text) el.textContent = text;
+  }
+
   private lastLimit = '';
   private lastLines = -1;
 
@@ -136,6 +170,7 @@ export class Hud {
     }
     this.time.textContent = time;
     this.bar.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+    if (this.sections.length) this.showSection(progress);
     if (this.msgUntil && now > this.msgUntil) {
       this.msg.classList.remove('show');
       this.msgUntil = 0;
@@ -195,6 +230,9 @@ export class Hud {
     this.root.remove();
   }
 }
+
+/** Name of the part of the piste at this progress (0..1), '' = none. */
+export const sectionAt = (list: readonly { at: number; name: string }[], progress: number) => [...list].reverse().find((x) => x.at <= progress)?.name ?? '';
 
 /** "43.5 m" */
 export const formatJump = (m: number) => `${roundJump(m).toFixed(1)} m`;
