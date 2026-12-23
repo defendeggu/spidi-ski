@@ -9,12 +9,16 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.1.0 (Meilensteine M0 bis M7)
+## Stand: Version 1.2.0 (Meilensteine M0 bis M8)
+
+**Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
+Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
+Im Ziel warten Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
-Zwischenzeiten und Ergebnis mit Rangliste. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
-Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
+Zwischenzeiten und Ergebnis mit Rangliste. Schanze mit Pre-Jump, Stürze mit Neustart (auch beim Einfädeln
+am Tor und im Netz), Carven, Hocke, Pflug und Tiefschnee. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
 
 **Netzwerk-Rennen für bis zu 8 Fahrer**, pro Gerät 1 bis 2 Spieler: Alle öffnen die gleiche Adresse, jemand eröffnet
 einen Raum, die anderen treten bei. Der Server rechnet jede Fahrt nach und entscheidet über Tore und Zeiten.
@@ -31,20 +35,22 @@ Schneegischt, ein Bergpanorama, Rennläufer mit Startnummer, eine Zielarena mit 
 
 | Aktion | Tastatur | PlayStation | Xbox |
 | --- | --- | --- | --- |
-| Lenken | `A` / `D` | linker Stick | linker Stick |
-| Hocke | `W` | R2 (analog) | RT (analog) |
-| Bremsen | `S` | L2 | LT |
-| Abstossen / Sprung | Leertaste | ✕ | A |
-| Kamera | `C` | △ | Y |
+| Lenken | `←` / `→` | linker Stick | linker Stick |
+| Hocke | `↑` | R2 (analog) | RT (analog) |
+| Bremsen | `↓` | L2 | LT |
+| Abstossen / Sprung | `Enter` | ✕ | A |
+| Kamera | `Shift rechts` | △ | Y |
 | Pause | `Esc` | Start | Start |
 
-Spieler 2 auf der Tastatur: Pfeiltasten, `Enter` (abstossen/springen), `Shift rechts` (Kamera). Spieler 3 und 4 brauchen ein Gamepad.
+Spieler 2 auf der Tastatur: `W` `A` `S` `D`, Leertaste (abstossen/springen), `C` (Kamera). Wer allein fährt, kann beide Tastensätze benutzen. Spieler 3 und 4 brauchen ein Gamepad.
 
 Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`) und `?figur=1` (Figur aus der Nähe).
 
 ![Skifahrer: Grundhaltung, Hocke, Kurve, Sprung](docs/figuren.png)
 
-![Zielarena der Abfahrt Felsenegg](docs/zielarena.png)
+![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
+
+![Zielhang mit Tribüne am Übungshang](docs/zielarena.png)
 
 ![Skispuren im Schnee](docs/skispuren.png)
 
@@ -105,7 +111,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0).
 
 **Release erstellen:**
 

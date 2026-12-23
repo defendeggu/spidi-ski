@@ -7,7 +7,7 @@ import { NetRace } from '../net/netRace';
 import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
 import { html, type SafeHtml } from './html';
-import { formatTime } from './hud';
+import { formatJump, formatTime } from './hud';
 import { disciplineToggle } from './menus';
 import { seatedPlayers } from './players';
 
@@ -85,7 +85,7 @@ export class NetworkSession {
   private showRooms() {
     const join = (room: string | null) => {
       this.notice = '';
-      this.net.send({ type: 'join', room, players: this.players().map(({ name, help, look }) => ({ name, help, look })) });
+      this.net.send({ type: 'join', room, players: this.players().map(({ name, help, look, ace }) => ({ name, help, look, ...(ace ? { ace } : {}) })) });
     };
     const host = desktopHost();
     this.app.setScreen('net-rooms', html`
@@ -159,7 +159,7 @@ export class NetworkSession {
     const devices = this.players();
     this.app.runGame({
       track, mode: 'race', discipline: m.settings.discipline, net: race,
-      players: race.own.map((s) => ({ name: s.name, help: s.help, look: s.look, seat: s.idx, slot: devices[s.k].slot })),
+      players: race.own.map((s) => ({ name: s.name, help: s.help, look: s.look, ace: s.ace, seat: s.idx, slot: devices[s.k].slot })),
     }, () => this.showMenu());
     audio.menuOk();
   }
@@ -204,11 +204,11 @@ export class NetworkSession {
       <div class="menu panel overlay results">
         <h2>${g.opts.track.name} · Ziel</h2>
         <table class="result-table ranking">
-          <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
+          <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th><th>Sprung</th></tr>
           ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
             <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(suitColor(looks[r.idx]))}"></i>${r.name}</td>
             <td>${r.dnf ? 'nicht im Ziel' : t(r.ms)}</td><td>${k && !r.dnf ? `+${((r.ms - list[0].ms) / 1000).toFixed(2)}` : ''}</td>
-            <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
+            <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td><td>${r.jump ? formatJump(r.jump) : '–'}</td></tr>`)}
         </table>
         <button class="big" data-a="room" autofocus>Zurück zum Raum</button>
       </div>`);

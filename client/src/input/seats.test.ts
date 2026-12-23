@@ -26,7 +26,7 @@ describe('lobby seats (concept 5.4)', () => {
   it('a single player drives with all devices, in splitscreen everyone with his own', () => {
     const s = new Seats();
     s.join({ kind: 'pad', index: 2 });
-    expect(s.players()).toEqual([{ seat: 0, slot: { keys: 0, pad: 2, touch: true } }]);
+    expect(s.players()).toEqual([{ seat: 0, slot: { keys: 0, allKeys: true, pad: 2, touch: true } }]);
     s.join({ kind: 'keys', index: 1 });
     s.leave({ kind: 'pad', index: 2 });
     s.join({ kind: 'pad', index: 0 });

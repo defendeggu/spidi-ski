@@ -54,6 +54,8 @@ export interface TrackDef {
   width: WidthKey[];
   bank?: BankKey[];
   features?: TrackFeature[];
+  /** steep ramp down from the start house: extra height at the start line, faded out over `length` metres */
+  startRamp?: { height: number; length: number };
   /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */
   gates?: Partial<Record<Discipline, GateDef[] | 'auto'>>;
   /** split times at these fractions (milestone M2) */
@@ -73,7 +75,12 @@ export const TRACK_LIMITS = {
   /** the inner edge must not fold over: curve radius ≥ half width × this */
   radiusFactor: 1.6,
   minLength: 150,
+  /** steepest start ramp (grade at the start line, without the slope of the piste itself) */
+  maxStartGrade: 0.7,
 } as const;
+
+/** Each side of a gate is a panel between two poles; this wide (m), outwards from the inner pole. */
+export const GATE_PANEL = 2;
 
 /** Width between the two poles of a gate per discipline (m): few wide direction gates in the downhill. */
 export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 12, riesenslalom: 7, superg: 9 };

@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, DT, raceMs, speedOf, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
+import { DEFAULT_TUNING, DT, raceMs, speedOf, START_S, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
 import type { Game } from '../game';
 import { html, setHtml } from './html';
 
@@ -52,7 +52,7 @@ export class DebugOverlay {
     if (net) return;
     const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
     const len = this.game.sim.track.length;
-    on('start', () => this.game.teleport(6));
+    on('start', () => this.game.teleport(START_S));
     on('mid', () => this.game.teleport(len / 2));
     on('end', () => this.game.teleport(len - 120));
     const jump = this.game.sim.track.jumps[0];
@@ -94,6 +94,10 @@ export class DebugOverlay {
       `Rutsch ${f(sk.slip)}  Neigung ${f(sk.lean)}`,
       `Landung ${sk.lastImpact.toFixed(1)} m/s`,
       `Sturz   ${sk.crashTicks ? `${sk.crashTicks} Ticks` : '–'}  Pre-Jump ${sk.jumpBuffer ? 'bereit' : '–'}`,
+      `Start   ${sk.startWindow ? `Fenster ${sk.startWindow} Ticks` : '–'}${sim.startedEarly(0) ? '  zu früh' : ''}`,
+      `Sprung  ${sk.jumpFrom ? 'läuft' : '–'}  letzter ${sk.jumpM.toFixed(1)} m  weitester ${r.bestJump.toFixed(1)} m`,
+      `Netz-/Torsturz ab ${sim.tuning.netCrashSpeed} m/s / ${sim.tuning.poleHit} m`,
+      `Gegner  ${this.game.botCount ? `${this.game.botCount} × ${this.game.opts.bots?.level}  Tempo ${sim.skiers.slice(this.game.players.length).map((b) => (speedOf(b) * 3.6).toFixed(0)).join(' / ')} km/h` : '–'}`,
       `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${r.dnf ? '  DNF' : ''}`,
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
       `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,

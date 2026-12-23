@@ -1,4 +1,4 @@
-import type { BoardEntry, Discipline, Profile, Replay, Submission, SubmitResult } from '@spidi-ski/shared';
+import type { BoardEntry, Discipline, JumpEntry, Profile, Replay, Submission, SubmitResult } from '@spidi-ski/shared';
 
 /** Permanent data on the game server: leaderboard, ghosts, profiles. Errors carry a text to show. */
 async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -15,6 +15,7 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 
 export const fetchBoard = (track: string, discipline: Discipline) =>
   call<{ entries: BoardEntry[] }>(`/api/leaderboard?track=${encodeURIComponent(track)}&discipline=${discipline}`).then((r) => r.entries);
+export const fetchJumps = (track: string) => call<{ entries: JumpEntry[] }>(`/api/jumps?track=${encodeURIComponent(track)}`).then((r) => r.entries);
 export const fetchGhost = (id: string) => call<BoardEntry & Replay>(`/api/ghost?id=${encodeURIComponent(id)}`);
 export const submitRace = (sub: Submission) => call<{ results: SubmitResult[] }>('/api/runs', 'POST', sub).then((r) => r.results);
 export const fetchProfiles = () => call<{ enabled: boolean; profiles: Profile[] }>('/api/profiles');

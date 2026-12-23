@@ -1,4 +1,5 @@
-import { botInput, HZ, Sim } from '../sim/sim';
+import { HZ, Sim } from '../sim/sim';
+import { botInput } from '../sim/bot';
 import type { Discipline, TrackDef } from '../trackSchema';
 
 /** 1 bronze, 2 silver, 3 gold */

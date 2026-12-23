@@ -1,4 +1,5 @@
 import { startLane, TIME_TOLERANCE, encodeInputs, verifyRace, type CleanSubmission, type Sim, type SubmitResult } from '@spidi-ski/shared';
+import type { JumpBoard } from './jumpBoard';
 import type { Leaderboard } from './leaderboard';
 
 /** races waiting to be checked; more are refused */
@@ -12,7 +13,10 @@ export class ReplayVerifier {
   private waiting = 0;
   private last: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly board: Leaderboard) {}
+  constructor(
+    private readonly board: Leaderboard,
+    private readonly jumps: JumpBoard,
+  ) {}
 
   get busy() {
     return this.waiting >= MAX_QUEUE;
@@ -43,14 +47,17 @@ export class ReplayVerifier {
   private enterOne(sub: CleanSubmission, sim: Sim, i: number): SubmitResult {
     const run = sub.runs[i], r = sim.racers[i];
     const none = (error: string): SubmitResult => ({ rank: 0, id: '', error });
+    if (run.bot) return none('Computergegner');
     if (run.help) return none('Mit Hilfe gefahren');
     if (!r.finishMs) return none('Nicht im Ziel');
     if (Math.abs(r.finishMs - run.ms) > TIME_TOLERANCE) return none('Die Zeit passt nicht zur Fahrt');
-    return this.board.add({
+    const entry = this.board.add({
       name: run.name, trackId: sub.trackId, discipline: sub.discipline, ms: r.finishMs, splits: r.splits, missed: r.missed, online: false,
       // the log of the simulation: with the slipstream it really had, cut at the finish
       replay: { lane: startLane(i, sub.runs.length), inputs: encodeInputs(sim.logs[i].slice(0, r.endTicks)) },
     });
+    // the length comes from the server's own ride, too
+    return r.bestJump ? { ...entry, jump: this.jumps.add({ name: run.name, trackId: sub.trackId, m: r.bestJump, online: false }) } : entry;
   }
 }
 

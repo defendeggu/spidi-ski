@@ -74,7 +74,7 @@ const GEAR_LABEL = { suit: 'Anzug', helmet: 'Helm', ski: 'Ski' } as const;
 function editProfile(app: App, p: Profile, notice = '', confirm = false) {
   const points = medalPoints(p);
   const row = (k: 'suit' | 'helmet' | 'ski') => html`<div class="gear"><span>${GEAR_LABEL[k]}</span>${GEAR[k].map((g, i) =>
-    html`<button class="swatch ${p.look[k] === i ? 'sel' : ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
+    html`<button class="swatch ${p.look[k] === i ? 'sel' : ''} ${g.pattern ?? ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
       title="${g.need > points ? `${g.name}: ab ${g.need} Medaillenpunkten` : g.name}" aria-label="${GEAR_LABEL[k]} ${g.name}" ${g.need > points ? html`disabled` : ''}>${g.need > points ? '🔒' : ''}</button>`)}</div>`;
   app.setScreen('profile-edit', html`
     <div class="menu panel wide">
@@ -82,7 +82,8 @@ function editProfile(app: App, p: Profile, notice = '', confirm = false) {
       ${notice ? html`<div class="notice">${notice}</div>` : ''}
       <label class="opts">Name <input class="name" data-a="name" maxlength="${NAME_LENGTH}" value="${p.name}" /></label>
       ${(['suit', 'helmet', 'ski'] as const).map(row)}
-      <div class="toggle"><span>Figur:</span><button class="${p.look.small ? '' : 'sel'}" data-a="big">gross</button><button class="${p.look.small ? 'sel' : ''}" data-a="small">klein</button></div>
+      <div class="toggle"><span>Figur:</span><button class="${p.look.small ? '' : 'sel'}" data-a="big">gross</button><button class="${p.look.small ? 'sel' : ''}" data-a="small">klein</button>
+        <button class="${p.look.female ? 'sel' : ''}" data-a="female">weiblich</button><button class="${p.look.female ? '' : 'sel'}" data-a="male">männlich</button></div>
       <div class="toggle"><span>Hilfe für Kinder:</span><button class="${p.help ? '' : 'sel'}" data-a="helpOff">aus</button><button class="${p.help ? 'sel' : ''}" data-a="helpOn">an</button></div>
       <p>${medalIcons(p)} · <b>${points}</b> Medaillenpunkte <span class="hint">(Gold 3, Silber 2, Bronze 1 pro Piste und Disziplin)</span></p>
       <div class="row">
@@ -105,6 +106,8 @@ function editProfile(app: App, p: Profile, notice = '', confirm = false) {
     gear: change((el) => (p.look[el.dataset.k as 'suit' | 'helmet' | 'ski'] = Number(el.dataset.i))),
     big: change(() => (p.look.small = false)),
     small: change(() => (p.look.small = true)),
+    female: change(() => (p.look.female = true)),
+    male: change(() => (p.look.female = false)),
     helpOff: change(() => (p.help = false)),
     helpOn: change(() => (p.help = true)),
     store: () => {

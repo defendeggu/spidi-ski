@@ -20,3 +20,4 @@ export * from './profile';
 export * from './net/clock';
 export * from './net/remote';
 export * from './sim/sim';
+export * from './sim/bot';

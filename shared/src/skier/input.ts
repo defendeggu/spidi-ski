@@ -15,6 +15,8 @@ export const BTN = {
   push: 1,
   /** rides in somebody's slipstream: set by the simulation (or claimed by a network client and checked by the server) */
   draft: 2,
+  /** first tick of a race: pushed too early, before the start signal (set by the simulation) */
+  early: 4,
 } as const;
 
 export const NO_INPUT: Readonly<SkierInput> = Object.freeze({ steer: 0, tuck: 0, brake: 0, buttons: 0 });

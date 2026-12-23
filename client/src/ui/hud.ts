@@ -1,3 +1,4 @@
+import { roundJump } from '@spidi-ski/shared';
 import { html, setHtml } from './html';
 
 const SPEEDLINES_FROM = 75;
@@ -40,6 +41,7 @@ export class Hud {
       <div class="hud-progress"><div data-h="bar"></div></div>
       <div class="hud-place" data-h="place"></div>
       <div class="hud-br"><span data-h="speed">0</span><small>km/h</small></div>
+      <div class="hud-jump" data-h="jump"></div>
       <div class="hud-msg" data-h="msg"></div>
       <div class="hud-hint">${hint}</div>`);
     parent.appendChild(this.root);
@@ -56,8 +58,11 @@ export class Hud {
     this.limit = q('limit');
     this.gate = q('gate');
     this.draft = q('draft');
+    this.jump = q('jump');
   }
 
+  private jump: HTMLElement;
+  private jumpUntil = 0;
   private lines: HTMLElement;
   private draft: HTMLElement;
   private limit: HTMLElement;
@@ -122,6 +127,10 @@ export class Hud {
       this.msg.classList.remove('show');
       this.msgUntil = 0;
     }
+    if (this.jumpUntil && now > this.jumpUntil) {
+      this.jump.classList.remove('show');
+      this.jumpUntil = 0;
+    }
     if (this.splitUntil && now > this.splitUntil) {
       this.split.classList.remove('show');
       this.splitUntil = 0;
@@ -139,6 +148,13 @@ export class Hud {
       void this.count.offsetWidth;
       this.count.classList.add('show');
     }
+  }
+
+  /** Length of a landed jump, big for a moment. */
+  showJump(m: number, best: boolean, now: number) {
+    setHtml(this.jump, html`${formatJump(m)}<small>${best ? 'Weitester Sprung' : 'Sprungweite'}</small>`);
+    this.jump.classList.add('show');
+    this.jumpUntil = now + 2500;
   }
 
   /** Split time with the difference to the best run (green = faster). */
@@ -166,6 +182,9 @@ export class Hud {
     this.root.remove();
   }
 }
+
+/** "43.5 m" */
+export const formatJump = (m: number) => `${roundJump(m).toFixed(1)} m`;
 
 /** 1:02.3 (tenths while running), with `hundredths` 1:02.34 (results). */
 export function formatTime(s: number, hundredths = false) {

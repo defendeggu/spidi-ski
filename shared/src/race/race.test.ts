@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeInput } from '../skier/input';
 import { EV } from '../skier/skier';
-import { DT, HZ, Sim, botInput } from '../sim/sim';
+import { DT, HZ, Sim } from '../sim/sim';
+import { botInput } from '../sim/bot';
 import { buildTrack } from '../track/track';
 import { straightSlope } from '../testTracks';
 import { TRACKS } from '../tracks/index';

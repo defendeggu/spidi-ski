@@ -27,6 +27,10 @@ export const EV = {
   jump: 64,
   /** small hop on the jump button away from a kicker */
   hop: 128,
+  /** pushed off right at the start signal */
+  start: 256,
+  /** landed a jump off a kicker on the skis: `jumpM` is its length */
+  measured: 512,
 } as const;
 
 export interface SkierState {
@@ -59,6 +63,12 @@ export interface SkierState {
   crashTicks: number;
   /** ticks left in which a take-off counts as pre-jump (after a press of the jump button) */
   jumpBuffer: number;
+  /** ticks left in which the push at the start signal counts (0 = over) */
+  startWindow: number;
+  /** jump off a kicker in progress: where the skier left the lip, null otherwise */
+  jumpFrom: Vec3 | null;
+  /** length of the last landed jump (m), lip to landing in a straight line */
+  jumpM: number;
   /** buttons of the previous tick (to see presses) */
   prevButtons: number;
   /** EV bits of the last tick */
@@ -95,6 +105,9 @@ export function createSkier(track: Track, s: number, d: number): SkierState {
     lastImpact: 0,
     crashTicks: 0,
     jumpBuffer: 0,
+    startWindow: 0,
+    jumpFrom: null,
+    jumpM: 0,
     prevButtons: 0,
     events: 0,
   };
@@ -223,6 +236,19 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
         sk.events |= EV.push;
       }
 
+      // push at the start signal: the sooner after it the stronger, too early gives nothing
+      if (sk.startWindow > 0) {
+        if (inp.buttons & BTN.early) sk.startWindow = 0;
+        else if (pressed & BTN.push) {
+          const imp = (t.startPush * sk.startWindow * dt * 1000) / t.startPushMs;
+          v.x += f.x * imp;
+          v.y += f.y * imp;
+          v.z += f.z * imp;
+          sk.startWindow = 0;
+          sk.events |= EV.start;
+        } else sk.startWindow--;
+      }
+
       // jump button: just before a kicker's lip it arms the pre-jump, elsewhere a fast skier hops
       if (sk.jumpBuffer > 0) sk.jumpBuffer--;
       if (pressed & BTN.push && speed >= pushMax) {
@@ -263,11 +289,12 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   sk.pos.z += v.z * dt;
   let ground = track.heightAt(sk.pos.x, sk.pos.z, sk.hint);
   sk.hint = ground.loc.i;
+  const overLip = track.lipCrossed(sk.s, ground.loc.s);
   if (sk.grounded) {
     const n2 = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const vn = dot(v, n2);
     // off a kicker's lip, or the ground falls away faster than gravity pulls
-    if (track.lipCrossed(sk.s, ground.loc.s) || (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y)) {
+    if (overLip || (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y)) {
       sk.grounded = false;
       sk.airTicks = 1;
       sk.events |= EV.takeoff;
@@ -323,6 +350,17 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
         }
       }
     }
+  }
+
+  // jump length: from the lip to where the skis touch the snow; a fall does not count
+  if (overLip && !crashed && !sk.grounded) sk.jumpFrom = { ...sk.pos };
+  if (sk.events & EV.land && sk.jumpFrom) {
+    if (sk.crashTicks === 0) {
+      const a = sk.jumpFrom;
+      sk.jumpM = Math.hypot(sk.pos.x - a.x, sk.pos.y - a.y, sk.pos.z - a.z);
+      sk.events |= EV.measured;
+    }
+    sk.jumpFrom = null;
   }
 
   // --- safety nets beside the piste, start house behind, run-out at the finish
@@ -390,10 +428,19 @@ function landingAngle(sk: SkierState) {
   return (Math.acos(clamp((f.x * sk.vel.x + f.z * sk.vel.z) / hv, -1, 1)) * 180) / Math.PI;
 }
 
+/** A gate pole was hit or brushed: fall, or some speed lost (always only speed with the falls switched off). */
+export function hitPole(sk: SkierState, t: Tuning, dt: number, hit: boolean) {
+  if (hit && t.crashes >= 0.5) return crash(sk, t, dt);
+  sk.vel.x *= t.poleSpeedKeep;
+  sk.vel.y *= t.poleSpeedKeep;
+  sk.vel.z *= t.poleSpeedKeep;
+}
+
 function crash(sk: SkierState, t: Tuning, dt: number) {
   sk.crashTicks = Math.max(1, Math.round(t.crashMs / 1000 / dt));
   sk.jumpBuffer = 0;
-  sk.events |= EV.crash;
+  sk.jumpFrom = null;
+  sk.events = (sk.events & ~EV.measured) | EV.crash;
 }
 
 function restart(sk: SkierState, track: Track, t: Tuning) {

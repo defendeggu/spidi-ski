@@ -117,4 +117,7 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
 - [ ] Netzwerk-Rennen mit 2 echten Geräten × 2 Spielern im LAN (Abnahme M5). Geprüft sind bisher zwei Browser-Fenster auf einem Rechner.
 - [ ] Rangliste in Safari (iPhone, iPad oder Mac): Ein Rennen fahren, die Zeit muss einen Rang bekommen (Abnahme M6).
+- [ ] Stimmung im Ziel und Musik anhören und freigeben (Abnahme M8). Die Musik ist selbst erzeugt und wurde nur technisch geprüft, nicht gehört.
+- [ ] Bildzeit von Tribüne und Fahnen auf „Mittel“, höchstens 10 % (Abnahme M8). Mit Software-Rendering gemessen: 9 bis 11 %, mit starker Streuung, also an der Grenze.
+- [ ] Fahrgefühl: Startrampe und Abstossen, Sturzgrenzen an Toren und Netzen, Stärke der Computergegner.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

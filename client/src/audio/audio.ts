@@ -1,3 +1,5 @@
+import { Music } from './music';
+
 /** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.5.0) */
 const MASTER = 0.58;
 
@@ -9,6 +11,7 @@ class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private volume = 0.6;
+  readonly music = new Music(() => this.ctx);
 
   get muted() {
     return this.volume === 0;
@@ -27,6 +30,7 @@ class Audio {
         this.master = this.ctx.createGain();
         this.master.gain.value = this.volume * MASTER;
         this.master.connect(this.ctx.destination);
+        this.music.connect(this.ctx, this.master);
       } catch {
         return;
       }
@@ -131,18 +135,20 @@ class Audio {
     const l = this.loops, c = this.ctx;
     if (!l || !c) return;
     this.cheer = Math.max(0, this.cheer - dt * 0.25);
-    const level = this.muted ? 0 : near * (0.05 + this.cheer * 0.22);
+    // the noise grows while a skier comes closer
+    const loud = Math.max(Math.min(1, this.cheer), near * near * 0.55);
+    const level = this.muted ? 0 : near * (0.05 + loud * 0.22);
     l.crowd.gain.setTargetAtTime(level, c.currentTime, 0.3);
     if (level > 0.03 && c.currentTime > this.bellsAt) {
-      this.bellsAt = c.currentTime + 0.6 + Math.random() * (2.5 - this.cheer * 2);
+      this.bellsAt = c.currentTime + 0.6 + Math.random() * (2.5 - loud * 2);
       const f = 700 + Math.random() * 500;
       [0, 0.11, 0.22].forEach((d) => this.tone(f, f * 0.98, 0.14, 'triangle', level * 0.6, d));
     }
   }
 
-  /** Somebody crossed the finish line: the crowd cheers. */
-  cheerUp() {
-    this.cheer = 1;
+  /** Somebody crossed the finish line: the crowd cheers, much longer for a best time. */
+  cheerUp(record = false) {
+    this.cheer = record ? 2 : 1;
   }
 
   /** Per frame: speed in m/s, slip 0..1, on the ground. */
@@ -187,6 +193,11 @@ class Audio {
   miss() {
     this.tone(220, 160, 0.35, 'sawtooth', 0.12);
   }
+  /** a gate pole brushed with the shoulder: plastic slap */
+  brush() {
+    this.noise(0.08, 1400, 0.3, 'bandpass');
+    this.tone(320, 240, 0.08, 'triangle', 0.12);
+  }
   split() {
     this.tone(1046, 1046, 0.08, 'triangle', 0.08);
   }
@@ -204,6 +215,9 @@ class Audio {
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i === 3 ? 0.5 : 0.14, 'square', 0.1, 0.6 + i * 0.12));
   }
 
+  unlockRider() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, i === 4 ? 0.6 : 0.12, 'square', 0.12, i * 0.09));
+  }
   menuMove() {
     this.tone(600, 650, 0.04, 'square', 0.06);
   }

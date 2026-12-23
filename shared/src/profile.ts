@@ -11,6 +11,8 @@ export interface Look {
   ski: number;
   /** smaller figure for children */
   small: boolean;
+  /** female figure: own build and a braid, the same riding values */
+  female: boolean;
 }
 
 export interface GearItem {
@@ -18,6 +20,8 @@ export interface GearItem {
   color: number;
   /** medal points needed (bronze 1, silver 2, gold 3 per course) */
   need: number;
+  /** painted on top of the colour */
+  pattern?: 'cheese';
 }
 
 const basic: GearItem[] = [
@@ -32,7 +36,7 @@ const basic: GearItem[] = [
 ];
 /** Extras for medals; no purchases (concept 6.4). */
 export const GEAR: Record<'suit' | 'helmet' | 'ski', readonly GearItem[]> = {
-  suit: [...basic, { name: 'Nachtblau', color: 0x1a2350, need: 6 }, { name: 'Gletscher', color: 0xa9d8ea, need: 14 }, { name: 'Gold', color: 0xd4a017, need: 24 }],
+  suit: [...basic, { name: 'Nachtblau', color: 0x1a2350, need: 6 }, { name: 'Gletscher', color: 0xa9d8ea, need: 14 }, { name: 'Gold', color: 0xd4a017, need: 24 }, { name: 'Käse', color: 0xffc61a, need: 0, pattern: 'cheese' }],
   helmet: [...basic, { name: 'Weiss', color: 0xf2f5fa, need: 2 }, { name: 'Schwarz', color: 0x20242e, need: 8 }, { name: 'Gold', color: 0xd4a017, need: 20 }],
   ski: [...basic, { name: 'Weiss', color: 0xf2f5fa, need: 4 }, { name: 'Neon', color: 0xc6f221, need: 10 }, { name: 'Gold', color: 0xd4a017, need: 27 }],
 };
@@ -47,11 +51,11 @@ export interface Profile {
   medals: Record<string, Medal>;
 }
 
-export const DEFAULT_LOOK: Readonly<Look> = Object.freeze({ suit: 0, helmet: 0, ski: 0, small: false });
+export const DEFAULT_LOOK: Readonly<Look> = Object.freeze({ suit: 0, helmet: 0, ski: 0, small: false, female: false });
 export const MAX_PROFILES = 50;
 
 /** Look of a player without a profile: everything in the colour of the seat. */
-export const seatLook = (seat: number): Look => ({ suit: seat % basic.length, helmet: seat % basic.length, ski: seat % basic.length, small: false });
+export const seatLook = (seat: number): Look => ({ suit: seat % basic.length, helmet: seat % basic.length, ski: seat % basic.length, small: false, female: false });
 
 export const medalPoints = (p: Pick<Profile, 'medals'>) => Object.values(p.medals).reduce((sum, m) => sum + m, 0);
 
@@ -61,7 +65,7 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 export function parseLook(v: unknown): Look {
   const o = obj(v);
   const pick = (k: 'suit' | 'helmet' | 'ski') => (Number.isInteger(o[k]) && GEAR[k][o[k] as number] ? (o[k] as number) : 0);
-  return { suit: pick('suit'), helmet: pick('helmet'), ski: pick('ski'), small: o.small === true };
+  return { suit: pick('suit'), helmet: pick('helmet'), ski: pick('ski'), small: o.small === true, female: o.female === true };
 }
 
 /** Reads a profile from storage or the network, null if it is none. */

@@ -6,11 +6,12 @@ import {
 } from '@spidi-ski/shared';
 import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
+import { JumpBoard } from './jumpBoard';
 import { Leaderboard } from './leaderboard';
 import { ReplayVerifier } from './replayVerify';
 import type { Run } from './run';
 
-/** four replays of the longest race, as large as they can get in base64 */
+/** the replays of a race (four players, three computer opponents), far longer than any real one */
 const MAX_BODY = 1024 * 1024;
 /** changes (rides, profiles) per address: this many at once, one more every RATE_MS */
 const RATE_BURST = 12;
@@ -31,7 +32,8 @@ class HttpError extends Error {
 /** Permanent data under /api/: leaderboard, ghosts and profiles (concept 6.3, 6.4). */
 export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
   const board = new Leaderboard(dataDir);
-  const verifier = new ReplayVerifier(board);
+  const jumps = new JumpBoard(dataDir);
+  const verifier = new ReplayVerifier(board, jumps);
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
 
   /** changes left per address and when they were counted */
@@ -76,6 +78,11 @@ export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
         const discipline = def?.disciplines.find((d) => d === url.searchParams.get('discipline'));
         if (!def || !discipline) throw new HttpError(400, 'Unbekannte Piste oder Disziplin');
         return { entries: board.top(def.id, discipline) };
+      }
+      case 'GET /api/jumps': {
+        const def = trackById(url.searchParams.get('track') ?? '');
+        if (!def) throw new HttpError(400, 'Unbekannte Piste');
+        return { entries: jumps.top(def.id) };
       }
       case 'GET /api/ghost': {
         const g = board.ghost(url.searchParams.get('id') ?? '');
@@ -133,7 +140,8 @@ export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
     addNetRace(settings: RoomSettings, runs: readonly Run[]) {
       for (const run of runs) {
         const r = run.racer;
-        if (!r.finishMs || run.slot.help) continue;
+        if (!r.finishMs || run.slot.help || run.slot.ace) continue;
+        if (r.bestJump) jumps.add({ name: publicName(run.slot.name), trackId: settings.trackId, m: r.bestJump, online: true });
         board.add({
           name: publicName(run.slot.name), ...settings, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
           replay: { lane: run.slot.lane, inputs: encodeInputs(run.sim.logs[0].slice(0, r.endTicks)) },
@@ -143,6 +151,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
 
     flushSync() {
       board.flush();
+      jumps.flush();
       profiles.flush();
     },
   };

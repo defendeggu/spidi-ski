@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, replaySim, Sim, TRACKS, unpackInput,
-  type BoardEntry, type Replay, type Submission, type SubmitResult,
+  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, parseSubmission, replaySim, roundJump, Sim, TRACKS, unpackInput, verifyRace,
+  type BoardEntry, type JumpEntry, type Replay, type Submission, type SubmitResult,
 } from '@spidi-ski/shared';
 import { createApp } from './app';
+import { JumpBoard } from './jumpBoard';
 import { Leaderboard } from './leaderboard';
 
 let dir = '', base = '', n = 0;
@@ -45,6 +46,41 @@ describe('leaderboard (concept 6.3)', () => {
     const sim = replaySim(g.trackId, g.discipline, g.lane);
     for (const p of decodeInputs(g.inputs)!) sim.step([unpackInput(p)]);
     expect(sim.racers[0].finishMs).toBe(g.ms);
+  });
+
+  it('measures the longest jump itself and keeps the best one per name; opponents get no entry', async () => {
+    const sub = ride(['Zoe', 'Bot']);
+    sub.runs[1].bot = true;
+    const { results } = (await (await send('/api/runs', sub)).json()) as { results: SubmitResult[] };
+    const g = verifyRace(parseSubmission(sub)!);
+    let step = g.next();
+    while (!step.done) step = g.next();
+    const m = roundJump(step.value.racers[0].bestJump);
+    expect(m).toBeGreaterThan(5);
+    expect(results[0].jump?.m).toBe(m);
+    expect(results[0].jump?.rank).toBeGreaterThan(0);
+    expect(results[1]).toMatchObject({ rank: 0, id: '' });
+    expect(results[1].jump).toBeUndefined();
+    const jumps = async (track: string) => fetch(`${base}/api/jumps?track=${track}`);
+    const list = ((await (await jumps('uebungshang')).json()) as { entries: JumpEntry[] }).entries;
+    expect(list.find((e) => e.name === 'Zoe')?.m).toBe(m);
+    expect(list.some((e) => e.name === 'Bot')).toBe(false);
+    expect((await jumps('__proto__')).status).toBe(400);
+    // the same jump again is no new record
+    const again = (await (await send('/api/runs', sub)).json()) as { results: SubmitResult[] };
+    expect(again.results[0].jump).toEqual({ m, rank: 0 });
+  });
+
+  it('keeps the jump list sorted, short and across restarts', () => {
+    const d = join(dir, 'spruenge');
+    const b = new JumpBoard(d);
+    for (let i = 0; i < BOARD_SIZE + 5; i++) b.add({ name: `F${i}`, trackId: 'felsenegg', m: 20 + i / 10, online: false });
+    expect(b.add({ name: 'kurz', trackId: 'felsenegg', m: 5, online: false }).rank).toBe(0);
+    expect(b.add({ name: 'f3', trackId: 'felsenegg', m: 60.04, online: true })).toEqual({ m: 60, rank: 1 });
+    expect(b.top('felsenegg')).toHaveLength(BOARD_SIZE);
+    expect(b.top('uebungshang')).toEqual([]);
+    b.flush();
+    expect(new JumpBoard(d).top('felsenegg')).toEqual(b.top('felsenegg'));
   });
 
   it('refuses a manipulated time, changed inputs, help and broken data', async () => {
@@ -98,7 +134,7 @@ describe('leaderboard (concept 6.3)', () => {
 });
 
 describe('profiles on the server (concept 6.4)', () => {
-  const p = { id: 'abcdef12-1', name: 'Mia', look: { suit: 1, helmet: 0, ski: 2, small: true }, help: true, medals: {} };
+  const p = { id: 'abcdef12-1', name: 'Mia', look: { suit: 1, helmet: 0, ski: 2, small: true, female: false }, help: true, medals: {} };
   it('stores, updates and deletes them', async () => {
     const list = async () => ((await (await fetch(`${base}/api/profiles`)).json()) as { profiles: unknown[] }).profiles;
     expect((await send('/api/profiles', p)).status).toBe(200);

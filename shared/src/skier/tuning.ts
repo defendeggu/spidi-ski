@@ -32,6 +32,10 @@ export interface Tuning {
   pushImpulse: number;
   pushMaxSpeed: number;
   pushIntervalMs: number;
+  /** push off right at the start signal (m/s); fades until this long after it (ms); a press this long before it is too early (ms) */
+  startPush: number;
+  startPushMs: number;
+  startEarlyMs: number;
   /** take-off when the ground falls away: normal speed above this factor × g × dt */
   liftFactor: number;
   /** steering in the air (fraction of the ground rate) */
@@ -55,6 +59,13 @@ export interface Tuning {
   landLossMax: number;
   /** a net hit faster than this (m/s across the net) makes the skier fall */
   netCrashSpeed: number;
+  /** gate poles: passing one closer than this (m, middle of the skier) is a fall, up to `poleBrush` it costs speed */
+  poleHit: number;
+  poleBrush: number;
+  /** speed kept after brushing a pole (fraction) */
+  poleSpeedKeep: number;
+  /** higher than this above the snow the skier flies over the poles (m) */
+  poleHeight: number;
   /** a fall lasts this long, then the skier restarts on the piste with this speed (m/s) */
   crashMs: number;
   /** deceleration while sliding on the body (m/s²) */
@@ -93,6 +104,9 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   pushImpulse: 1.1,
   pushMaxSpeed: 22,
   pushIntervalMs: 380,
+  startPush: 4,
+  startPushMs: 500,
+  startEarlyMs: 400,
   liftFactor: 1.4,
   airSteer: 0.3,
   netBounce: 0.3,
@@ -105,7 +119,11 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   landLossDeg: 15,
   crashAngleDeg: 35,
   landLossMax: 0.4,
-  netCrashSpeed: 11,
+  netCrashSpeed: 6,
+  poleHit: 0.3,
+  poleBrush: 0.6,
+  poleSpeedKeep: 0.85,
+  poleHeight: 1.7,
   crashMs: 1500,
   crashDecel: 6,
   restartSpeed: 4,
@@ -120,6 +138,9 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
 
 /** Children's help mode (concept 1 and 3.3), a switch per player in the lobby: no falls, 40 % pull to the racing line. */
 export const HELP_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ crashes: 0, assist: 0.4 });
+
+/** A faster and more agile rider; his rides count for no list. */
+export const ACE_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 140, topSpeedUpright: 100, steerRate: 2.8, steerHighSpeed: 0.55, grip: 1 });
 
 export interface TuningSlider {
   key: keyof Tuning;
@@ -143,6 +164,7 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'tuckGripLoss', label: 'Hocke: Griffverlust', min: 0, max: 1, step: 0.01 },
   { key: 'brakeDecel', label: 'Bremsen m/s²', min: 1, max: 20, step: 0.5 },
   { key: 'pushImpulse', label: 'Abstossen m/s', min: 0, max: 3, step: 0.05 },
+  { key: 'startPush', label: 'Startstoss m/s', min: 0, max: 8, step: 0.5 },
   { key: 'deepSnowDecel', label: 'Tiefschnee m/s²', min: 0, max: 8, step: 0.1 },
   { key: 'liftFactor', label: 'Abheben', min: 0.5, max: 4, step: 0.05 },
   { key: 'preJumpMs', label: 'Pre-Jump-Fenster ms', min: 0, max: 400, step: 10 },
@@ -151,6 +173,8 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'crashImpact', label: 'Sturz: Aufprall m/s', min: 3, max: 25, step: 0.5 },
   { key: 'crashAngleDeg', label: 'Sturz: Landewinkel °', min: 10, max: 90, step: 1 },
   { key: 'netCrashSpeed', label: 'Sturz: Netz m/s', min: 3, max: 30, step: 0.5 },
+  { key: 'poleHit', label: 'Sturz: Torstange m', min: 0, max: 1, step: 0.05 },
+  { key: 'poleBrush', label: 'Stange streifen m', min: 0, max: 1.5, step: 0.05 },
   { key: 'crashes', label: 'Stürze an (1) / aus (0)', min: 0, max: 1, step: 1 },
   { key: 'assist', label: 'Lenkhilfe (Kinder)', min: 0, max: 1, step: 0.05 },
   { key: 'draftDrag', label: 'Windschatten', min: 0, max: 0.8, step: 0.05 },

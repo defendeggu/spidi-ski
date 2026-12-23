@@ -132,7 +132,7 @@ export class Room {
   private startRace() {
     const slots: NetSlot[] = [];
     for (const m of this.members.values())
-      m.players.forEach((p, k) => slots.push({ idx: slots.length, owner: m.peer.id, k, name: p.name, help: p.help, look: p.look, lane: 0 }));
+      m.players.forEach((p, k) => slots.push({ idx: slots.length, owner: m.peer.id, k, name: p.name, help: p.help, look: p.look, ...(p.ace ? { ace: true } : {}), lane: 0 }));
     slots.forEach((s) => (s.lane = startLane(s.idx, slots.length)));
     const startAt = this.now() + NET.startDelayMs;
     this.race = { runs: slots.map((s) => new Run(s, this.settings)), startAt, limit: ticks(RACE.maxMs) };

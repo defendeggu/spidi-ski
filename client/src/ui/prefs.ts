@@ -1,4 +1,4 @@
-import { parseProfile, type Discipline, type Profile } from '@spidi-ski/shared';
+import { BOT_LEVELS, MAX_BOTS, parseProfile, trackById, TRACKS, type BotLevel, type Discipline, type Profile } from '@spidi-ski/shared';
 
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -19,6 +19,10 @@ export interface Prefs {
   /** last choice of discipline and ghost */
   discipline: Discipline;
   ghost: GhostMode;
+  /** last piste, and the computer opponents (number and strength) */
+  track: string;
+  bots: number;
+  botLevel: BotLevel;
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
@@ -30,6 +34,8 @@ export interface Prefs {
   touchSteer: 'pad' | 'tilt';
   /** volume 0 (off) .. 1 */
   volume: number;
+  /** volume of the music 0 (off) .. 1 */
+  music: number;
 }
 
 const KEY = 'spidi-ski-prefs';
@@ -43,12 +49,16 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   seatProfile: [null, null, null, null],
   discipline: 'abfahrt',
   ghost: 'own',
+  track: TRACKS[0].id,
+  bots: 3,
+  botLevel: 'mittel',
   graphics: 'auto',
   deadZone: 0.15,
   camera: 'chase',
   split2: 'stacked',
   touchSteer: 'pad',
   volume: 0.6,
+  music: 0.6,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -63,6 +73,10 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
     if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
+    if (typeof o.music === 'number' && o.music >= 0 && o.music <= 1) p.music = o.music;
+    if (typeof o.track === 'string' && trackById(o.track)) p.track = o.track;
+    if (Number.isInteger(o.bots) && o.bots! >= 0 && o.bots! <= MAX_BOTS) p.bots = o.bots!;
+    if (o.botLevel && BOT_LEVELS.includes(o.botLevel)) p.botLevel = o.botLevel;
     if (Array.isArray(o.profiles)) p.profiles = o.profiles.map(parseProfile).filter((x) => x !== null);
     if (Array.isArray(o.seatProfile)) o.seatProfile.slice(0, 4).forEach((id, i) => (p.seatProfile[i] = p.profiles.some((x) => x.id === id) ? id : null));
     if (o.discipline === 'abfahrt' || o.discipline === 'superg' || o.discipline === 'riesenslalom') p.discipline = o.discipline;

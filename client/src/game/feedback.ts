@@ -24,6 +24,12 @@ export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, be
     p.hud.message(`Tor verpasst! +${RACE.gatePenaltyMs / 1000} s`, now, 2);
     rumble(p.pad, 0.6, 0.2, 250);
   }
+  if (ev & RACE_EV.hook) p.hud.message(ev & RACE_EV.miss ? `Eingefädelt! Tor verpasst, +${RACE.gatePenaltyMs / 1000} s` : 'Eingefädelt!', now, 2);
+  if (ev & RACE_EV.brush) {
+    audio.brush();
+    rumble(p.pad, 0.4, 0.3, 120);
+    if (!(ev & RACE_EV.miss)) p.hud.message('Stange gestreift', now, 1);
+  }
   if (ev & RACE_EV.split) {
     const k = r.splits.length - 1;
     const t = r.splits[k];
@@ -42,10 +48,12 @@ export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, be
   }
 }
 
-/** Sounds, vibration and messages from the skier physics. */
-export function skierFeedback(p: FeedbackTarget, sk: SkierState, ev: number, speed: number, now: number) {
+/** Sounds, vibration and messages from the skier physics. `best`: longest jump of this run so far (m). */
+export function skierFeedback(p: FeedbackTarget, sk: SkierState, ev: number, speed: number, now: number, best: number) {
   if (ev & EV.push) audio.push();
   if (ev & (EV.jump | EV.hop)) audio.jump();
+  if (ev & EV.start) audio.jump();
+  if (ev & EV.measured) p.hud.showJump(sk.jumpM, sk.jumpM >= best, now);
   if (ev & EV.jump) p.hud.message('Pre-Jump!', now, 1);
   if (ev & EV.crash) {
     audio.crash();

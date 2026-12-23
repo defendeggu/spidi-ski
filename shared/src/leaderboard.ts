@@ -1,5 +1,6 @@
 import { startLane, Sim, type SimOptions } from './sim/sim';
 import { NET } from './protocol';
+import { MAX_BOTS } from './sim/bot';
 import { publicName } from './names';
 import { decodeInputs } from './replay';
 import { NO_INPUT, unpackInput } from './skier/input';
@@ -10,7 +11,7 @@ import { trackById } from './tracks/index';
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
  * or replays from before no longer fit; older entries then lose their ghost.
  */
-export const PHYSICS = 1;
+export const PHYSICS = 2;
 
 /** Entries shown per piste and discipline (concept 6.3). */
 export const BOARD_SIZE = 50;
@@ -35,6 +36,21 @@ export interface BoardEntry {
   ghost: boolean;
 }
 
+/** Longest landed jump of a player on a piste, whatever the discipline. */
+export interface JumpEntry {
+  id: string;
+  name: string;
+  trackId: string;
+  /** metres from the lip to the landing, rounded as shown (0.1 m) */
+  m: number;
+  /** ISO date */
+  date: string;
+  online: boolean;
+}
+
+/** Jump length as shown and stored: tenths of a metre. */
+export const roundJump = (m: number) => Math.round(m * 10) / 10;
+
 /** One skier's ride to be ridden again. */
 export interface Replay {
   /** lateral start position (m) */
@@ -48,7 +64,8 @@ export interface Submission {
   trackId: string;
   discipline: Discipline;
   physics: number;
-  runs: { name: string; help: boolean; ms: number; inputs: string }[];
+  /** the players first, then the computer opponents (`bot`), who only matter for the slipstream */
+  runs: { name: string; help: boolean; ms: number; inputs: string; bot?: boolean }[];
 }
 
 /** Answer per skier: place on the leaderboard, or why there is none. */
@@ -58,26 +75,33 @@ export interface SubmitResult {
   /** id of the entry, '' if there is none */
   id: string;
   error?: string;
+  /** longest jump and its place on the jump list (0 = no new entry) */
+  jump?: { m: number; rank: number };
 }
 
 export interface CleanSubmission {
   trackId: string;
   discipline: Discipline;
-  runs: { name: string; help: boolean; ms: number; log: number[] }[];
+  runs: { name: string; help: boolean; ms: number; log: number[]; bot: boolean }[];
 }
+
+/** Players of one device in a local race (splitscreen). */
+const MAX_PLAYERS = 4;
 
 /** Checks the form of a submission; the times are checked by riding it (verifyRace). */
 export function parseSubmission(v: unknown): CleanSubmission | null {
   const o = v as Partial<Submission> | null;
   if (!o || typeof o !== 'object' || o.physics !== PHYSICS || typeof o.trackId !== 'string') return null;
   const discipline = trackById(o.trackId)?.disciplines.find((d) => d === o.discipline);
-  if (!discipline || !Array.isArray(o.runs) || o.runs.length < 1 || o.runs.length > 4) return null;
+  if (!discipline || !Array.isArray(o.runs) || o.runs.length < 1 || o.runs.length > MAX_PLAYERS + MAX_BOTS) return null;
   const runs = o.runs.map((r) => {
     if (!r || typeof r !== 'object' || typeof r.ms !== 'number' || !Number.isFinite(r.ms)) return null;
     const log = decodeInputs(r.inputs);
-    return log && { name: publicName(r.name), help: r.help === true, ms: r.ms, log };
+    return log && { name: publicName(r.name), help: r.help === true, ms: r.ms, log, bot: r.bot === true };
   });
-  return runs.every((r) => r !== null) ? { trackId: o.trackId, discipline, runs } : null;
+  if (!runs.every((r) => r !== null)) return null;
+  const bots = runs.filter((r) => r.bot).length;
+  return bots <= MAX_BOTS && bots < runs.length && runs.length - bots <= MAX_PLAYERS ? { trackId: o.trackId, discipline, runs } : null;
 }
 
 /**
