@@ -9,6 +9,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': { target: 'http://localhost:8092' },
+      // keep the browser's Host header: the server compares it with the Origin
+      '/ws': { target: 'ws://localhost:8092', ws: true, changeOrigin: false },
       '/health': { target: 'http://localhost:8092' },
     },
   },

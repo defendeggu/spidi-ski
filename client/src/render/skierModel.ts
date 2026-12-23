@@ -13,8 +13,10 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _c = new THREE.Vector3();
 
-/** Suit colours of the four player slots (concept 5.4). */
-export const SUIT_COLORS = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a];
+/** Suit colours of the player slots (concept 5.4), four on one device and up to eight in the network. */
+export const SUIT_COLORS = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a, 0x9b3fd6, 0xf07a1a, 0x12b5b0, 0xe85aa8];
+export const seatColor = (seat: number) => SUIT_COLORS[seat % SUIT_COLORS.length];
+export const cssColor = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** The surface is the same for every skier: built once, kept for the whole session. */
 let body: BodyGeometry | null = null;

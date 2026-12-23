@@ -51,6 +51,8 @@ export interface SkierState {
   onPiste: boolean;
   /** ticks until the next pole push */
   pushCooldown: number;
+  /** in the slipstream of another skier 0..1, builds up and fades */
+  draft: number;
   /** speed of the last landing into the ground (m/s) */
   lastImpact: number;
   /** ticks left of a fall (0 = riding) */
@@ -89,6 +91,7 @@ export function createSkier(track: Track, s: number, d: number): SkierState {
     slip: 0,
     onPiste: true,
     pushCooldown: 0,
+    draft: 0,
     lastImpact: 0,
     crashTicks: 0,
     jumpBuffer: 0,
@@ -101,8 +104,28 @@ export function speedOf(sk: SkierState) {
   return len(sk.vel);
 }
 
-/** One simulation tick of one skier. */
-export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuning, dt: number) {
+/** What the slipstream check needs to know about a skier: position on the piste and speed (m/s). */
+export interface DraftPos {
+  s: number;
+  d: number;
+  speed: number;
+}
+
+/**
+ * Does `me` ride in the slipstream of `o`? `slack` widens the zone (metres), for the server that checks
+ * the claim of a client who sees the others a little late.
+ */
+export function inSlipstream(me: DraftPos, o: DraftPos, t: Tuning, slack = 0) {
+  const min = t.draftMinSpeed * KMH;
+  const gap = o.s - me.s;
+  return me.speed > min && o.speed > min - slack && gap > 1 - slack && gap < t.draftLength + slack && Math.abs(o.d - me.d) < t.draftWidth + slack;
+}
+
+/**
+ * One simulation tick of one skier. `line`: lateral offset of the racing line at a position, where the
+ * children's help steers to (default: the centre line).
+ */
+export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuning, dt: number, line?: (s: number) => number) {
   sk.events = 0;
   const crashed = sk.crashTicks > 0;
   const pressed = inp.buttons & ~sk.prevButtons;
@@ -120,14 +143,15 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   const rate = t.steerRate * (1 + (t.steerHighSpeed - 1) * highness) * (1 - t.tuckSteerLoss * sk.tuck);
   sk.heading -= steer * rate * (sk.grounded ? 1 : t.airSteer) * dt;
   if (t.assist > 0 && sk.grounded && !crashed) {
-    // children's help: turn gently towards the centre line 25 m ahead
-    const c = track.center(sk.s + 25);
+    // children's help: turn gently towards the racing line 25 m ahead
+    const c = line ? track.pointAt(sk.s + 25, line(sk.s + 25)) : track.center(sk.s + 25);
     const want = headingOf(c.x - sk.pos.x, c.z - sk.pos.z);
     sk.heading += angleDiff(sk.heading, want) * Math.min(1, t.assist * 2.5 * dt);
   }
   sk.heading = Math.atan2(Math.sin(sk.heading), Math.cos(sk.heading));
 
-  const drag = dragFor(t.topSpeedUpright, t) + (dragFor(t.topSpeedTuck, t) - dragFor(t.topSpeedUpright, t)) * sk.tuck;
+  sk.draft += ((inp.buttons & BTN.draft && !crashed ? 1 : 0) - sk.draft) * Math.min(1, t.draftRate * dt);
+  const drag = (dragFor(t.topSpeedUpright, t) + (dragFor(t.topSpeedTuck, t) - dragFor(t.topSpeedUpright, t)) * sk.tuck) * (1 - t.draftDrag * sk.draft);
 
   if (sk.grounded) {
     const n = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);

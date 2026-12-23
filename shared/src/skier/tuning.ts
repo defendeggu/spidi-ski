@@ -64,6 +64,14 @@ export interface Tuning {
   crashes: number;
   /** children's help: pull towards the racing line (0..1, concept 3.3; 0 = off) */
   assist: number;
+  /** slipstream (concept 3.2): this much less air drag right behind another skier */
+  draftDrag: number;
+  /** it reaches this far back (m) and to each side (m), only above this speed (km/h) */
+  draftLength: number;
+  draftWidth: number;
+  draftMinSpeed: number;
+  /** how fast it builds up and fades (1/s) */
+  draftRate: number;
 }
 
 export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
@@ -103,7 +111,15 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   restartSpeed: 4,
   crashes: 1,
   assist: 0,
+  draftDrag: 0.25,
+  draftLength: 14,
+  draftWidth: 1.8,
+  draftMinSpeed: 30,
+  draftRate: 3,
 });
+
+/** Children's help mode (concept 1 and 3.3), a switch per player in the lobby: no falls, 40 % pull to the racing line. */
+export const HELP_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ crashes: 0, assist: 0.4 });
 
 export interface TuningSlider {
   key: keyof Tuning;
@@ -137,6 +153,8 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'netCrashSpeed', label: 'Sturz: Netz m/s', min: 3, max: 30, step: 0.5 },
   { key: 'crashes', label: 'Stürze an (1) / aus (0)', min: 0, max: 1, step: 1 },
   { key: 'assist', label: 'Lenkhilfe (Kinder)', min: 0, max: 1, step: 0.05 },
+  { key: 'draftDrag', label: 'Windschatten', min: 0, max: 0.8, step: 0.05 },
+  { key: 'draftLength', label: 'Windschatten Länge m', min: 0, max: 40, step: 1 },
 ];
 
 export const KMH = 1 / 3.6;

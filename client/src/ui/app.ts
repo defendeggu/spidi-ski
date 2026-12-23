@@ -1,14 +1,15 @@
 import type { Discipline, TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
-import { Game, type RunResult } from '../game';
+import { Game, type GameOptions, type RunResult } from '../game';
 import { input } from '../input/input';
 import { Backdrop } from './backdrop';
 import { bestTime, submitTime } from './bestTimes';
 import { Seats } from '../input/seats';
-import { showLobby } from './lobby';
+import { showLobby, type LobbyMode } from './lobby';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
 import { bindSound, setVolume, showControls, showCredits, soundToggle, showMain, showResults, showTracks, type Mode } from './menus';
+import { NetworkSession } from './network';
 import { DEFAULT_PREFS, savePrefs } from './prefs';
 
 /**
@@ -42,7 +43,10 @@ export class App {
     });
     // another tab or app in front: pause, otherwise wind and crowd go on without a picture
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.pause();
+      const net = !!this.game?.opts.net;
+      if (document.hidden && net) audio.stopRide();
+      else if (document.hidden) this.pause();
+      else if (net && !this.game?.paused) audio.startRide();
     });
     // the lobby reads the gamepads itself (✕ joins there instead of clicking)
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game' && this.screen !== 'lobby');
@@ -74,7 +78,11 @@ export class App {
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
   showTracks(mode: Mode) { showTracks(this, mode); }
-  showLobby(mode: Mode) { showLobby(this, mode); }
+  showLobby(mode: LobbyMode) { showLobby(this, mode); }
+  /** network mode with the players of the lobby; the session ends itself */
+  showNetwork() { new NetworkSession(this); }
+  soundHtml() { return soundToggle(this); }
+  soundActions() { return bindSound(this); }
 
   // ---------------------------------------------------------------- running a session
 
@@ -84,30 +92,36 @@ export class App {
    * Only the downhill is raced so far (concept 3.1).
    */
   startGame(track: TrackDef, mode: Mode) {
-    this.backdrop.hide();
-    this.game?.dispose();
     const discipline: Discipline = 'abfahrt';
     const seated = this.seats.count ? this.seats.players() : [{ seat: 0, slot: { keys: 0, pad: 0, touch: true } }];
+    const game = this.runGame({
+      track, mode, discipline,
+      players: seated.map((p) => ({ name: this.prefs.names[p.seat], slot: p.slot, seat: p.seat, help: this.prefs.help[p.seat] })),
+    }, () => this.pause());
+    game.onFinish = (results) => this.finished(track, discipline, results);
+  }
+
+  /** Starts a session on a piste, whatever mode it is. */
+  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net'>, onPause: () => void) {
+    this.backdrop.hide();
+    this.game?.dispose();
     const game = new Game(this.hudLayer, {
-      track,
-      mode,
-      discipline,
-      best: bestTime(track.id, discipline),
+      ...opts,
+      best: bestTime(opts.track.id, opts.discipline),
       debug: this.debug,
       split2: this.prefs.split2,
       touchSteer: this.prefs.touchSteer,
-      players: seated.map((p) => ({ name: this.prefs.names[p.seat], slot: p.slot, seat: p.seat })),
     });
     this.game = game;
     // debug: reachable from the browser console
     if (this.debug) (window as unknown as { game?: Game }).game = game;
-    game.onFinish = (results) => this.finished(track, discipline, results);
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
     this.screen = 'game';
-    game.onPause = () => this.pause();
+    game.onPause = onPause;
     game.onPrefsChanged = () => this.savePrefs();
     game.start();
+    return game;
   }
 
   /** Race over: store a new best time, show the result screen over the frozen scene. */
@@ -117,8 +131,8 @@ export class App {
     const before = bestTime(track.id, discipline);
     // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
     const ranked = [...results].sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms);
-    // debug mode (tuning sliders, teleport) never sets a best time
-    const recordSeat = this.debug ? -1 : ranked.find((r) => !r.dnf && submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
+    // debug mode (tuning sliders, teleport) and the children's help never set a best time
+    const recordSeat = this.debug ? -1 : ranked.find((r) => !r.dnf && !r.help && submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
     g.pause();
     showResults(this, track, ranked, before, recordSeat, {
       again: () => {
@@ -167,7 +181,7 @@ export class App {
     this.pause();
   }
 
-  private resume() {
+  resume() {
     if (!this.game) return;
     this.ui.className = 'hidden';
     this.ui.innerHTML = '';
@@ -175,9 +189,13 @@ export class App {
     this.game.resume();
   }
 
-  quitGame(toMain = true) {
+  endGame() {
     this.game?.dispose();
     this.game = null;
+  }
+
+  quitGame(toMain = true) {
+    this.endGame();
     if (toMain) this.showMain();
   }
 }

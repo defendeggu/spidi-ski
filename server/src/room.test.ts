@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  botInput, BTN, encodeInputs, HZ, NET, packInput, RACE, Sim, trackById,
+  type ClientMsg, type NetSlot, type RoomSettings, type ServerMsg,
+} from '@spidi-ski/shared';
+import { Room, type Peer } from './room';
+
+type Of<T extends ServerMsg['type']> = Extract<ServerMsg, { type: T }>;
+
+/** A device in a room: rides its skiers with the same simulation as the real client. */
+class Device implements Peer {
+  got: ServerMsg[] = [];
+  sims: Sim[] = [];
+  slots: NetSlot[] = [];
+  private sent: number[] = [];
+  /** marks these buttons in every input */
+  cheat = 0;
+
+  constructor(readonly id: string, readonly room: Room, names: string[]) {
+    expect(room.add(this, names.map((name) => ({ name, help: false })))).toBeNull();
+  }
+  send(m: ServerMsg) {
+    // as over the wire
+    m = JSON.parse(JSON.stringify(m)) as ServerMsg;
+    this.got.push(m);
+    if (m.type === 'start') {
+      this.slots = m.slots.filter((s) => s.owner === this.id);
+      this.sims = this.slots.map((s) => ride(m.settings, s));
+      this.sent = this.slots.map(() => 0);
+    }
+    if (m.type === 'fix' && m.tick <= this.sims[m.k].tick) this.sims[m.k].rebase(0, m.tick, m.skier, m.racer);
+  }
+  last<T extends ServerMsg['type']>(type: T) {
+    return this.got.filter((m): m is Of<T> => m.type === type).pop();
+  }
+  /** rides up to a race tick and sends the inputs */
+  ride(to: number, look = [22, 16]) {
+    this.sims.forEach((sim, k) => {
+      while (sim.tick < to) {
+        const i = botInput(sim, 0, look[k]);
+        sim.step([{ ...i, buttons: i.buttons | this.cheat }]);
+      }
+      this.msg({ type: 'input', k, from: this.sent[k] + 1, data: encodeInputs(sim.logs[0].slice(this.sent[k])) });
+      this.sent[k] = to;
+    });
+  }
+  msg(m: ClientMsg) {
+    this.room.handle(this.id, m);
+  }
+}
+
+const ride = (settings: RoomSettings, s: NetSlot) =>
+  new Sim(trackById(settings.trackId)!, 1, undefined, { discipline: settings.discipline, lanes: [s.lane], help: [s.help], draftFromInput: true });
+
+/** Room with a clock moved by hand. */
+function setup() {
+  let now = 1000;
+  const room = new Room('TEST', () => now);
+  return {
+    room,
+    /** everybody rides until the race tick */
+    until(tick: number, devices: Device[]) {
+      now = 1000 + NET.startDelayMs + (tick / HZ) * 1000 + 50;
+      devices.forEach((d) => d.ride(tick));
+      room.update();
+    },
+  };
+}
+
+describe('network race (concept 6.2, 10)', () => {
+  it('2 devices × 2 players: common start, the same finish on every device', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna', 'Ben']), b = new Device('b', room, ['Cleo', 'Dario']);
+    a.msg({ type: 'start' });
+    expect(a.last('start')).toEqual(b.last('start'));
+    expect(new Set(a.last('start')!.slots.map((s) => s.lane)).size).toBe(4);
+    for (let t = 20; t < 60 * 120 && !a.last('end'); t += 20) until(t, [a, b]);
+    const end = a.last('end')!;
+    expect(end).toEqual(b.last('end'));
+    expect(end.results).toHaveLength(4);
+    expect(end.results.every((r) => !r.dnf && r.ms > 10_000)).toBe(true);
+    expect(end.results.map((r) => r.ms)).toEqual([...end.results.map((r) => r.ms)].sort((x, y) => x - y));
+    // the server's time is the one the player saw
+    for (const d of [a, b]) d.slots.forEach((s, k) => expect(end.results.find((r) => r.idx === s.idx)!.ms).toBe(d.sims[k].racers[0].finishMs));
+    room.close();
+  });
+
+  it('a lost connection counts as DNF and does not stop the others', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Ben']);
+    b.msg({ type: 'start' });
+    expect(b.last('start')).toBeUndefined();
+    a.msg({ type: 'start' });
+    until(300, [a, b]);
+    // the host leaves in the middle of the race
+    room.remove('a');
+    expect(b.last('room')!.hostId).toBe('b');
+    for (let t = 320; t < 60 * 120 && !b.last('end'); t += 20) until(t, [b]);
+    expect(b.last('end')!.results.map((r) => [r.name, r.dnf])).toEqual([['Ben', false], ['Anna', true]]);
+    room.close();
+  });
+
+  it('a silent device rides on without inputs and is out at the time limit', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Ben']);
+    a.msg({ type: 'start' });
+    for (let t = 20; t < 60 * 200 && !a.last('end'); t += 20) until(t, [a]);
+    expect(b.last('fix')).toBeDefined();
+    const limit = b.last('limit')!.tick;
+    expect(limit).toBe(a.sims[0].racers[0].endTicks + (RACE.dnfAfterFirstMs / 1000) * HZ);
+    const end = a.last('end')!;
+    expect(end.results[0].name).toBe('Anna');
+    room.close();
+  });
+
+  it('nobody rides faster than the clock, skips ticks or invents a slipstream', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna']);
+    a.msg({ type: 'start' });
+    until(60, [a]);
+    const tick = () => a.last('snap')!.skiers[0][0];
+    expect(tick()).toBe(60);
+    const push = packInput({ steer: 0, tuck: 127, brake: 0, buttons: 0 });
+    a.msg({ type: 'input', k: 0, from: 61, data: encodeInputs(Array(500).fill(push)) });
+    room.update();
+    expect(tick()).toBeLessThan(60 + HZ / 2);
+    a.msg({ type: 'input', k: 0, from: 400, data: encodeInputs([push]) });
+    a.msg({ type: 'input', k: 1, from: 1, data: 'AAAA' });
+    a.msg({ type: 'input', k: 0, from: 1, data: '%%%' });
+    expect(a.last('fix')).toBeUndefined();
+    room.close();
+
+    const s2 = setup();
+    const c = new Device('c', s2.room, ['Cheat']);
+    c.cheat = BTN.draft;
+    c.msg({ type: 'start' });
+    for (let t = 20; t < 60 * 120 && !c.last('end'); t += 20) s2.until(t, [c]);
+    expect(c.last('fix')).toBeDefined();
+    const honest = ride({ trackId: 'uebungshang', discipline: 'abfahrt' }, c.slots[0]);
+    for (let k = 0; k < 60 * 120 && !honest.racers[0].finishMs; k++) honest.step([botInput(honest, 0)]);
+    expect(c.last('end')!.results[0].ms).toBeGreaterThan(honest.racers[0].finishMs - 50);
+    s2.room.close();
+  });
+
+  it('only the host changes the piste, starts and aborts; a full room refuses', () => {
+    const { room } = setup();
+    const a = new Device('a', room, ['A', 'B']), b = new Device('b', room, ['C', 'D']);
+    b.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt' } });
+    expect(a.last('room')!.settings.trackId).toBe('uebungshang');
+    a.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt' } });
+    expect(b.last('room')!.settings.trackId).toBe('felsenegg');
+    b.msg({ type: 'ready', ready: true });
+    a.msg({ type: 'start' });
+    b.msg({ type: 'abort' });
+    expect(a.last('aborted')).toBeUndefined();
+    a.msg({ type: 'abort' });
+    expect(b.last('aborted')).toEqual({ type: 'aborted', by: 'A' });
+    // everybody confirms again
+    expect(b.last('room')!.clients.every((c) => !c.ready)).toBe(true);
+    new Device('c', room, ['E', 'F']);
+    new Device('d', room, ['G', 'H']);
+    expect(room.add({ id: 'e', send() {} }, [{ name: 'I', help: false }])).toContain('voll');
+    room.close();
+  });
+});

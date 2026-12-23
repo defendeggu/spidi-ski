@@ -196,9 +196,10 @@ Fahrer kollidieren **nicht** miteinander (Geister-Fahrer, halbtransparent bei N�
 
 - Lobby, erster ist Host, „Bereit ✔“, Host wählt Piste/Disziplin und startet
 - **Gemeinsamer Startzeitpunkt**: Server sendet Startzeit in Server-Zeit, Clients gleichen Uhr per Ping-Pong ab (NTP-artig) → Countdown startet überall gleich
-- Jeder Client simuliert seine eigenen Fahrer und sendet 30× pro Sekunde Position, Ausrichtung, Tempo, Haltung (Hocke/Sprung/Sturz)
+- Jeder Client simuliert seine eigenen Fahrer und sendet 30× pro Sekunde deren Eingaben
 - Fremde Fahrer werden mit ca. 110 ms Verzögerung interpoliert
-- **Server ist Schiedsrichter** für Tore, Zieleinlauf und Zeiten: Client meldet Tordurchfahrt, Server prüft gegen gemeldete Positionen (Plausibilität: Tempo, Strecke)
+- **Server ist Schiedsrichter** für Tore, Zieleinlauf und Zeiten: Er rechnet die Eingaben mit der gleichen Simulation nach und verteilt die Positionen. Weicht ein Client ab (z. B. Windschatten, den es nicht gab), bekommt er eine Korrektur
+- Räume mit vierstelligem Code, damit mehrere Gruppen gleichzeitig spielen können
 - Verbindungsabbruch: Fahrer wird als DNF gewertet, Rennen läuft weiter
 - Live-Rangliste während des Rennens (Zwischenzeiten an Messpunkten)
 
@@ -358,7 +359,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-22: Version 0.5.2.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 0.6.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -369,7 +370,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M4 Grafik, Sound | 0.5.0 | 🟡 umgesetzt, Abnahme „sieht modern aus“ offen |
 | M4.1 Fehler beheben | 0.5.1 | ✅ erledigt |
 | M4.2 Bildqualität | 0.5.2 | 🟡 umgesetzt, Freigabe durch Adrian offen |
-| M5 Netzwerk | 0.6.0 | geplant |
+| M5 Netzwerk | 0.6.0 | 🟡 umgesetzt, Test mit echten Geräten im LAN offen |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | geplant |
 | M7 Releases, Windows-App | 1.1.0 | geplant |
 | M8 Originalpisten | 1.2.0 | geplant |
@@ -476,8 +477,8 @@ Konzept: docs/KONZEPT.md.
 - [x] Splitscreen bei 2 Spielern: horizontal oder vertikal als Standard? → **Entschieden: übereinander (horizontal geteilt)**
 - [x] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy? → **Entschieden: Lenkfeld**, Neigung als Option
 - [ ] Internet-Betrieb (über Reverse-Proxy im Homelab) oder nur LAN?
-- [ ] Maximale Spielerzahl im Netz (Vorschlag 8)
-- [ ] Schiedsrichter im Netz: Server rechnet die Eingaben selbst nach (Vorschlag) oder prüft gemeldete Positionen auf Plausibilität (Kap. 6.2)?
-- [ ] Kinder-Hilfsmodus: Schalter pro Spieler schon in 0.5.1 oder mit den Profilen in M6?
+- [x] Maximale Spielerzahl im Netz → **umgesetzt mit 8** (Vorschlag übernommen, 2026-12-23)
+- [x] Schiedsrichter im Netz → **Server rechnet die Eingaben selbst nach** (Vorschlag übernommen, 2026-12-23)
+- [x] Kinder-Hilfsmodus → **Schalter pro Spieler in der Lobby, mit 0.6.0** (Vorschlag übernommen, 2026-12-23)
 - [x] Releases mit Windows-Installer? → **Entschieden (2026-12-21): ja, Meilenstein M7** (wie Spidi Race, GitHub Actions)
 - [x] Originalpisten? → **Entschieden (2026-12-21): ja, als eigener Meilenstein M8** am Schluss (echte Strecken, keine Marken/Personen)

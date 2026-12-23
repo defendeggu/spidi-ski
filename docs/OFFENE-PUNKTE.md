@@ -75,9 +75,9 @@ Abnahme: feste Kamerapunkte auf jeder Piste, Vorher-Nachher-Bilder im PR, Freiga
 - **Sie ist schnell** (gemessen). Eine ganze Abfahrt rechnet in 16 bis 76 ms.
 
 **Vor M5**
-- [ ] `game.ts` aufteilen: Simulationsschritt, Darstellung pro Fahrer, Rennablauf. Fremde Fahrer aus dem Netz
+- [x] `game.ts` aufteilen: Simulationsschritt, Darstellung pro Fahrer, Rennablauf. Fremde Fahrer aus dem Netz
   brauchen einen zweiten Datenweg.
-- [ ] **Schiedsrichter-Modell entscheiden.** Das Konzept lässt Clients Positionen melden und prüft sie auf
+- [x] **Schiedsrichter-Modell entscheiden** (0.6.0: Server rechnet nach). Das Konzept lässt Clients Positionen melden und prüft sie auf
   Plausibilität. Weil die Simulation so schnell und robust ist, kann der Server die **Eingaben** selbst
   nachrechnen. Das ist sicherer, spart die Plausibilitätsregeln und nimmt die Replay-Prüfung von M6 vorweg.
 
@@ -88,9 +88,9 @@ In Ordnung: Escaping in `html.ts`, CSP ohne fremde Skripte, Schutz vor Pfad-Tric
 ausgeschaltet (Einstellung im Repo).
 
 Für M5 und M6 als Abnahmekriterium:
-- [ ] WebSocket: Origin-Prüfung, maximale Nachrichtengrösse, Nachrichten pro Sekunde, maximale Räume und
+- [x] WebSocket: Origin-Prüfung, maximale Nachrichtengrösse, Nachrichten pro Sekunde, maximale Räume und
   Verbindungen pro IP, Timeout. Jede Nachricht über `protocol.ts` geprüft, mit Tests für kaputte Eingaben.
-- [ ] Ein Fehler in einem Raum darf den Prozess nicht beenden.
+- [x] Ein Fehler in einem Raum darf den Prozess nicht beenden.
 - [ ] Replays: Länge begrenzen, immer mit `DEFAULT_TUNING` nachrechnen, Prüfungen pro IP begrenzen.
 - [ ] Vor Internet-Betrieb: Reverse-Proxy mit TLS, echte Client-IP nur vom eigenen Proxy übernehmen.
 
@@ -98,8 +98,8 @@ Für M5 und M6 als Abnahmekriterium:
 
 | Punkt | Konzept | Stand 0.5.0 | Nächster Schritt |
 | --- | --- | --- | --- |
-| Windschatten | Kap. 3.2 | fehlt | mit M5 |
-| Kinder-Hilfsmodus | Kap. 1 und 3.3 | Lenkhilfe und „kein Sturz“ nur im Debug-Overlay | Schalter pro Spieler in der Lobby, 0.5.1 oder M6 |
+| Windschatten | Kap. 3.2 | erledigt in 0.6.0 | – |
+| Kinder-Hilfsmodus | Kap. 1 und 3.3 | erledigt in 0.6.0, Schalter in der Lobby | – |
 | Baum-Kollision | Kap. 3.2 | nicht nötig, die Netze halten vorher auf | Konzept so belassen oder Lücken in den Netzen |
 | Riesenslalom, Super-G | Kap. 3.1 | Torregeln vorhanden, nicht wählbar | M6 |
 | Bäume mit LOD | Kap. 7.4 | Blöcke, keine Billboards | erst nach FPS-Messung |
@@ -114,3 +114,4 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] 4 Gamepads gleichzeitig, PlayStation und Xbox (Abnahme M3).
 - [ ] Fahrgefühl der zwei neuen Pisten, Lautstärke und Klang (Abnahme M4).
 - [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
+- [ ] Netzwerk-Rennen mit 2 echten Geräten × 2 Spielern im LAN (Abnahme M5). Geprüft sind bisher zwei Browser-Fenster auf einem Rechner.
