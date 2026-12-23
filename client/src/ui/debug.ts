@@ -24,6 +24,8 @@ export class DebugOverlay {
     this.renderPanel();
   }
 
+  private map = false;
+
   private renderPanel() {
     const t = this.game.sim.tuning;
     // the server rides with the standard values: no sliders and no teleport in a network race
@@ -32,6 +34,7 @@ export class DebugOverlay {
       <div class="debug-head">Debug</div>
       <pre class="debug-stats" data-d="stats"></pre>
       <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (durch die Tore)</label>
+      ${this.game.opts.track.geo ? html`<label class="debug-check"><input type="checkbox" data-d="map" ${this.map ? html`checked` : ''} /> Linie aus OpenStreetMap</label>` : ''}
       ${net ? '' : html`<div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}</div>
       <details open>
         <summary>Fahrgefühl (tuning.ts)</summary>
@@ -48,6 +51,10 @@ export class DebugOverlay {
     this.root.querySelector<HTMLInputElement>('[data-d="line"]')!.addEventListener('change', (e) => {
       this.line = (e.target as HTMLInputElement).checked;
       this.game.view.showRacingLine(this.line);
+    });
+    this.root.querySelector<HTMLInputElement>('[data-d="map"]')?.addEventListener('change', (e) => {
+      this.map = (e.target as HTMLInputElement).checked;
+      this.game.view.showMapLine(this.map);
     });
     if (net) return;
     const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
@@ -97,6 +104,7 @@ export class DebugOverlay {
       `Start   ${sk.startWindow ? `Fenster ${sk.startWindow} Ticks` : '–'}${sim.startedEarly(0) ? '  zu früh' : ''}`,
       `Sprung  ${sk.jumpFrom ? 'läuft' : '–'}  letzter ${sk.jumpM.toFixed(1)} m  weitester ${r.bestJump.toFixed(1)} m`,
       `Netz-/Torsturz ab ${sim.tuning.netCrashSpeed} m/s / ${sim.tuning.poleHit} m`,
+      `Kontakt ${sim.hits[0].length}${sim.hits[0].length ? `  letzter ${this.lastHit()}` : ''}  Sturz ab ${sim.tuning.bumpCrashSpeed} m/s${sk.graceTicks ? `  geschützt ${sk.graceTicks} Ticks` : ''}`,
       `Gegner  ${this.game.botCount ? `${this.game.botCount} × ${this.game.opts.bots?.level}  Tempo ${sim.skiers.slice(this.game.players.length).map((b) => (speedOf(b) * 3.6).toFixed(0)).join(' / ')} km/h` : '–'}`,
       `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${r.dnf ? '  DNF' : ''}`,
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
@@ -106,6 +114,11 @@ export class DebugOverlay {
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');
+  }
+
+  private lastHit() {
+    const [, vx, vz, , , , fall] = this.game.sim.hits[0].at(-1)!;
+    return `${(Math.hypot(vx, vz) / 100).toFixed(1)} m/s${fall ? ' (Sturz)' : ''}`;
   }
 
   private netLines() {

@@ -142,6 +142,26 @@ describe('network race (concept 6.2, 10)', () => {
     s2.room.close();
   });
 
+  it('two devices collide: the server decides, both feel the same bump, whoever sends first', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Ben']);
+    a.msg({ type: 'start' });
+    // both steer to the same line; b is always a few ticks behind
+    const towards = (d: Device, side: number, to: number) => {
+      const sim = d.sims[0], from = sim.tick;
+      while (sim.tick < to) sim.step([{ steer: sim.tick > 60 && sim.tick < 100 ? side * 40 : 0, tuck: 0, brake: 0, buttons: 0 }]);
+      d.msg({ type: 'input', k: 0, from: from + 1, data: encodeInputs(sim.logs[0].slice(from)) });
+    };
+    for (let t = 10; t <= 600 && !(a.last('fix') && b.last('fix')); t += 10) {
+      until(t, []);
+      towards(a, 1, t);
+      towards(b, -1, Math.max(1, t - 6));
+    }
+    expect(a.last('fix')?.hit).toBeDefined();
+    expect(b.last('fix')?.hit).toBe(a.last('fix')!.hit);
+    room.close();
+  });
+
   it('only the host changes the piste, starts and aborts; a full room refuses', () => {
     const { room } = setup();
     const a = new Device('a', room, ['A', 'B']), b = new Device('b', room, ['C', 'D']);

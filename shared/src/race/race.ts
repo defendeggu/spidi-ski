@@ -13,7 +13,7 @@ export const RACE = {
   /** a missed gate costs this much time (ms) */
   gatePenaltyMs: 3000,
   /** after the first one is through the finish the others have this long, then they are out (DNF) (ms) */
-  dnfAfterFirstMs: 60000,
+  dnfAfterFirstMs: 90000,
   /** a race ends at the latest after this time (ms) */
   maxMs: 600000,
   /** the finish line lies this far before the end of the piste (the run-out follows) */
@@ -21,10 +21,14 @@ export const RACE = {
   /** generated gates ('auto'): first one at this fraction, spacing in metres per discipline */
   autoFirst: 0.06,
   autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55 } as Record<Discipline, number>,
+  /** no generated gate up to this far behind a kicker: there they land (m) */
+  autoAfterJump: 50,
   /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
   autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55 } as Record<Discipline, number>,
   /** … and less in a bend: half as far at this radius (m) */
   autoBendRadius: 45,
+  /** steep real pistes (`gateSwing`): no swing in bends tighter than this (m) */
+  autoTightRadius: 90,
   /** keep this much room between a gate pole and the piste edge (m) */
   edgeRoom: 2,
 } as const;
@@ -59,10 +63,12 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
     let side = 1;
     for (let s = RACE.autoFirst * track.length; s < finishS - 40; s += step) {
       // keep away from kicker lips: a gate in the air cannot be passed
-      if (track.inJump(s, 25)) continue;
+      if (track.inJump(s, RACE.autoAfterJump)) continue;
       const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
-      const bend = 1 / (1 + Math.abs(track.curvature[Math.round(s)]) * RACE.autoBendRadius);
-      gates.push({ s, d: side * room * RACE.autoSwing[discipline] * bend, width });
+      // steep real pistes: in a tight bend the gate stands in the middle, the bend itself is the task
+      const tight = def.gateSwing !== undefined && Math.abs(track.curvature[Math.round(s)]) > 1 / RACE.autoTightRadius;
+      const bend = tight ? 0 : 1 / (1 + Math.abs(track.curvature[Math.round(s)]) * RACE.autoBendRadius);
+      gates.push({ s, d: side * room * RACE.autoSwing[discipline] * bend * (def.gateSwing ?? 1), width });
       side = -side;
     }
   }

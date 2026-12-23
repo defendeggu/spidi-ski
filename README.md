@@ -9,20 +9,20 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.2.0 (Meilensteine M0 bis M8)
+## Stand: Version 1.3.0 (Meilensteine M0 bis M9)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
-Im Ziel warten Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
+Im Ziel warten eine runde Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
 
-**Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
-Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
+**Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten
+und wählt seine Steuerung: Pfeiltasten, WASD, ein Gamepad oder Touch. Eine Karte oben rechts zeigt, wo alle fahren. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
 Zwischenzeiten und Ergebnis mit Rangliste. Schanze mit Pre-Jump, Stürze mit Neustart (auch beim Einfädeln
 am Tor und im Netz), Carven, Hocke, Pflug und Tiefschnee. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
 
 **Netzwerk-Rennen für bis zu 8 Fahrer**, pro Gerät 1 bis 2 Spieler: Alle öffnen die gleiche Adresse, jemand eröffnet
 einen Raum, die anderen treten bei. Der Server rechnet jede Fahrt nach und entscheidet über Tore und Zeiten.
-Dicht hinter einem anderen Fahrer hilft der Windschatten.
+Dicht hinter einem anderen Fahrer hilft der Windschatten. Wer ihn leicht berührt, prallt ab. Bei einem harten Aufprall stürzen beide.
 
 **Abfahrt, Super-G und Riesenslalom** auf jeder Piste, einzeln oder als **Weltcup** über alle Pisten. Die **Rangliste**
 auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die besten Fahrten kann man als **Ghost** antreten.
@@ -30,7 +30,8 @@ auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die best
 
 **Hilfe für Kinder**: Schalter pro Spieler in der Lobby, mit Lenkhilfe und ohne Stürze.
 
-Drei Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*. Gewalzte Pisten mit Skispuren,
+Sieben Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*, dazu vier **Originalpisten** nach offenen
+Geodaten: *Kitzbühel · Streif*, *Wengen · Lauberhorn*, *Adelboden · Chuenisbärgli* und *Beaver Creek · Golden Eagle*. Gewalzte Pisten mit Skispuren,
 Schneegischt, ein Bergpanorama, Rennläufer mit Startnummer, eine Zielarena mit Publikum und Ton.
 
 | Aktion | Tastatur | PlayStation | Xbox |
@@ -44,13 +45,15 @@ Schneegischt, ein Bergpanorama, Rennläufer mit Startnummer, eine Zielarena mit 
 
 Spieler 2 auf der Tastatur: `W` `A` `S` `D`, Leertaste (abstossen/springen), `C` (Kamera). Wer allein fährt, kann beide Tastensätze benutzen. Spieler 3 und 4 brauchen ein Gamepad.
 
-Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`) und `?figur=1` (Figur aus der Nähe).
+Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`, `streif`, `lauberhorn`, `chuenisbaergli`, `beaver-creek`) und `?figur=1` (Figur aus der Nähe).
 
 ![Skifahrer: Grundhaltung, Hocke, Kurve, Sprung](docs/figuren.png)
 
 ![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
 
-![Zielhang mit Tribüne am Übungshang](docs/zielarena.png)
+![Zielraum mit runder Tribüne](docs/zielarena.png)
+
+![Kitzbühel · Streif](docs/streif.png)
 
 ![Skispuren im Schnee](docs/skispuren.png)
 
@@ -96,6 +99,7 @@ npm run dev        # Client http://localhost:5173, Server :8092
 npm test
 npm run typecheck
 npm run build && npm start
+node scripts/import-track.mjs   # Originalpisten neu aus den Geodaten erzeugen (nur bei Bedarf, braucht Internet)
 ```
 
 Windows-App (`desktop/`, eigenes `package.json`, damit Docker und CI kein Electron laden):
@@ -111,7 +115,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0).
 
 **Release erstellen:**
 
@@ -122,6 +126,13 @@ Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0).
 
 Der Workflow **Windows-App** baut und testet dann den Installer und hängt ihn ans GitHub-Release. Passen Tag, Version
 und CHANGELOG nicht zusammen, bricht er ab.
+
+## Geodaten der Originalpisten
+
+- **Linien**: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Die daraus erzeugten Daten in `shared/src/tracks/geo/` stehen ebenfalls unter der ODbL.
+- **Höhen**: swisstopo, swissALTI3D (Wengen, Adelboden) · Land Tirol, Geländemodell, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), vereinfacht (Kitzbühel) · USGS 3DEP (Beaver Creek)
+
+Die Pisten sind nachempfunden. Es gibt keine Verbindung zu Veranstaltern, Skigebieten oder Marken.
 
 ## Lizenz
 

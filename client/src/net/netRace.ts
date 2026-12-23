@@ -56,14 +56,18 @@ export class NetRace {
     return Math.max(0, sim.startTick + t);
   }
 
-  /** Applies corrections that belong to ticks already ridden, and the time limit. */
-  correct(sim: Sim) {
+  /**
+   * Applies corrections that belong to ticks already ridden, and the time limit. `onHit`: an own skier
+   * collided with somebody, which only the server decides.
+   */
+  correct(sim: Sim, onHit: (k: number, hit: 'bump' | 'fall') => void) {
     if (this.limit < Infinity) sim.dnfTick = sim.startTick + this.limit;
     this.pending = this.pending.filter((f) => {
       if (f.tick > sim.raceTick) return true;
       sim.rebase(f.k, f.tick, f.skier, f.racer);
       this.sent[f.k] = Math.max(this.sent[f.k], f.tick);
       this.fixes++;
+      if (f.hit) onHit(f.k, f.hit);
       return false;
     });
   }

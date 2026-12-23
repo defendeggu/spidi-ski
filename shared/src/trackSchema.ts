@@ -41,6 +41,28 @@ export interface TrackDecor {
   time: 'tag' | 'nacht';
 }
 
+/** Heights of the real ground around a piste on a square grid (metres above sea level). */
+export interface HeightField {
+  x0: number;
+  z0: number;
+  cell: number;
+  nx: number;
+  nz: number;
+  /** row by row from z0, each from x0 */
+  h: number[];
+}
+
+/** What scripts/import-track.mjs writes for a real piste (concept M9). x = east, z = south. */
+export interface GeoData {
+  /** heights of the start and the finish in the terrain model */
+  start: number;
+  finish: number;
+  spline: Vec3Tuple[];
+  /** the line in OpenStreetMap [x, z], to compare with */
+  line: [number, number][];
+  terrain: HeightField;
+}
+
 export interface TrackDef {
   id: string;
   name: string;
@@ -58,9 +80,13 @@ export interface TrackDef {
   startRamp?: { height: number; length: number };
   /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */
   gates?: Partial<Record<Discipline, GateDef[] | 'auto'>>;
+  /** generated gates swing this much less (0..1): steep real pistes with tight bends */
+  gateSwing?: number;
   /** split times at these fractions (milestone M2) */
   splits?: number[];
   decor: TrackDecor;
+  /** real piste: line on the map and the ground around it, instead of invented hills */
+  geo?: GeoData;
 }
 
 export const DISCIPLINE_NAMES: Record<Discipline, string> = { abfahrt: 'Abfahrt', superg: 'Super-G', riesenslalom: 'Riesenslalom' };

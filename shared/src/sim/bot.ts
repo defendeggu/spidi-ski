@@ -37,6 +37,30 @@ export const BOT_SKILLS: Record<BotLevel, BotSkill> = {
   stark: { tuck: 1, formLoss: 0.12, dare: 14, reactionMs: 120, wobble: 0.04, wobbleLength: 130, slipEvery: 350, slipChance: 0.2, slipMs: 400 },
 };
 
+/** gives way to skiers up to this far ahead (m), who are closer than this to its line (m); keeps this far from a gate pole (m) */
+const GIVE_WAY = { ahead: 14, behind: 2, side: 2.2, pole: 1.7, brakeGap: 3.5 } as const;
+/** opponents spread over this part of the room in a gate, so they do not all ride the same line */
+const SPREAD = 0.45;
+/** … and close up in a bend: half as far apart at this radius (m) */
+const SPREAD_BEND = 90;
+
+/** Room for another skier: how far to move aside (m, right positive), and whether to slow down behind him. */
+function giveWay(sim: Sim, i: number) {
+  const me = sim.skiers[i], v = speedOf(me);
+  let aside = 0, brake = 0;
+  sim.skiers.forEach((o, j) => {
+    if (j === i || !sim.racing(j) || o.crashTicks > 0 || o.graceTicks > 0) return;
+    const gap = o.s - me.s, off = me.d - o.d;
+    if (gap < -GIVE_WAY.behind || gap > GIVE_WAY.ahead || Math.abs(off) > GIVE_WAY.side) return;
+    const near = 1 - Math.max(0, gap) / GIVE_WAY.ahead;
+    aside += (off === 0 ? (i > j ? 1 : -1) : Math.sign(off)) * (GIVE_WAY.side - Math.abs(off)) * near;
+    // riding up from behind: the faster, the earlier
+    const closing = v - speedOf(o);
+    if (gap > 0 && closing > 0 && gap < GIVE_WAY.brakeGap + closing) brake = Math.max(brake, Math.min(1, closing / 3));
+  });
+  return { aside, brake };
+}
+
 /** how far ahead the bot looks (m): tight gates need a short look */
 const BOT_LOOK: Record<Discipline, number> = { abfahrt: 22, superg: 20, riesenslalom: 14 };
 /** close to a gate it aims at the gate itself, at least this far ahead (m) */
@@ -45,6 +69,23 @@ const MIN_LOOK = 8;
 const TUCK_ANGLE = 0.08;
 /** full braking this much above the sideways acceleration the bot dares (m/s²) */
 const TURN_FULL = 10;
+
+/** it sees bends this far ahead (m), looks every so many metres, and counts on at least this much braking (m/s²) */
+const BEND = { far: 130, step: 6, minBrake: 1.2, brake: 6 } as const;
+
+/** How much too fast (m/s) for a bend ahead, as braking on this slope needs its time. */
+function tooFast(sim: Sim, s: number, speed: number, dare: number) {
+  const t = sim.track, here = t.center(s).y;
+  let over = 0;
+  for (let d = BEND.step; d <= BEND.far && s + d < sim.course.finishS; d += BEND.step) {
+    const k = Math.abs(t.curvature[Math.min(t.n - 1, Math.round(s + d))]);
+    if (k < 0.004) continue;
+    const grade = (here - t.center(s + d).y) / d;
+    const slow = Math.max(BEND.minBrake, BEND.brake - 9.81 * grade);
+    over = Math.max(over, speed - Math.sqrt(dare / k + 2 * slow * d));
+  }
+  return over;
+}
 
 /** Repeatable random number 0..1 from three integers. */
 function chance(a: number, b: number, c: number) {
@@ -66,7 +107,13 @@ export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipl
   const swing = skill.wobble * width * Math.sin((ahead / skill.wobbleLength + chance(seed, i, 0)) * 2 * Math.PI);
   // not every day is the same
   const form = 1 - skill.formLoss * chance(seed, i, -7);
-  const c = sim.track.pointAt(ahead, lineOffset(course, ahead) + swing);
+  // among others: an own line within the gate, and out of the way of whoever is close
+  const crowd = sim.skiers.length > 1 ? giveWay(sim, i) : null;
+  const room = Math.max(0, width / 2 - GIVE_WAY.pole);
+  const bent = 1 + Math.abs(sim.track.curvature[Math.min(sim.track.n - 1, Math.round(ahead))]) * SPREAD_BEND;
+  const own = crowd && skill.wobble ? ((chance(seed, i, 1) * 2 - 1) * room * SPREAD) / bent : 0;
+  const line = lineOffset(course, ahead);
+  const c = sim.track.pointAt(ahead, line + (crowd ? clamp(swing + own + crowd.aside, -room, room) : swing));
   // in the air: skis along the flight for a clean landing
   const want = sk.grounded ? headingOf(c.x - sk.pos.x, c.z - sk.pos.z) : headingOf(sk.vel.x, sk.vel.z);
   const diff = angleDiff(sk.heading, want);
@@ -76,14 +123,14 @@ export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipl
   const next = sim.track.pointAt(far, lineOffset(course, far));
   const bend = Math.abs(angleDiff(headingOf(c.x - sk.pos.x, c.z - sk.pos.z), headingOf(next.x - c.x, next.z - c.z)));
   const need = speed * speed * Math.max((2 * Math.sin(Math.min(off, Math.PI / 2))) / dist, bend / look);
-  const tight = clamp((need - skill.dare) / TURN_FULL, 0, 1);
+  const tight = Math.max(clamp((need - skill.dare) / TURN_FULL, 0, 1), clamp(tooFast(sim, sk.s, speed, skill.dare) / 3, 0, 1));
   // a mistake: it stands up and brakes for a moment
   const section = Math.floor(sk.s / skill.slipEvery);
   const into = sk.s - section * skill.slipEvery;
   const slips = section > 0 && sk.s < course.finishS && chance(seed, i, section) < skill.slipChance && into < speed * (skill.slipMs / 1000);
-  const brake = slips ? 0.6 : sk.grounded ? tight : 0;
+  const brake = Math.max(slips ? 0.6 : sk.grounded ? tight : 0, crowd && sk.grounded ? crowd.brake : 0);
   const push = sim.raceTick >= Math.floor((skill.reactionMs / 1000) * HZ) && speed < 4;
-  return makeInput(clamp(-diff * 3, -1, 1), off < TUCK_ANGLE && !slips && !tight ? skill.tuck * form : 0, brake, push ? BTN.push : 0);
+  return makeInput(clamp(-diff * 3, -1, 1), off < TUCK_ANGLE && !slips && !tight && !crowd?.brake ? skill.tuck * form : 0, brake, push ? BTN.push : 0);
 }
 
 /** Input of a computer opponent of a level. */

@@ -12,6 +12,7 @@ Konzept: docs/KONZEPT.md.
 - npm run build
 - cd desktop && npm start   # Windows-App lokal (Electron, eigenes package.json)
 - npm run assets     # CC0-Assets laden (ab M4)
+- node scripts/import-track.mjs [id]   # Originalpisten aus Geodaten erzeugen (shared/src/tracks/geo/, nicht von Hand ändern)
 
 ## Regeln
 - Spiellogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz, deterministisch.

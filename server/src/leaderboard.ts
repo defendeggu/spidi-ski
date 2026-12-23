@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  BOARD_SIZE, GHOSTS_KEPT, isLane, PHYSICS, publicName, trackById,
+  BOARD_SIZE, GHOSTS_KEPT, isLane, parseHits, PHYSICS, publicName, trackById,
   type BoardEntry, type Discipline, type Replay, type SubmitResult,
 } from '@spidi-ski/shared';
 import { JsonFile } from './jsonFile';
@@ -97,7 +97,7 @@ export class Leaderboard {
     if (!entry) return null;
     try {
       const r = JSON.parse(readFileSync(join(this.dir, `${entry.id}.json`), 'utf8')) as Replay;
-      return isLane(r.lane) && typeof r.inputs === 'string' ? { ...entry, lane: r.lane, inputs: r.inputs } : null;
+      return isLane(r.lane) && typeof r.inputs === 'string' ? { ...entry, lane: r.lane, inputs: r.inputs, hits: parseHits(r.hits) } : null;
     } catch {
       return null;
     }

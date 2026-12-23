@@ -20,7 +20,7 @@ export interface OtherSkier {
   update(dt: number, track: Track, raceTick: number, alpha: number): void;
 }
 
-/** Skier of another device: states from the server, shown a little in the past (concept 6.2). */
+/** Skier of another device: states from the server, shown where he is by now, so contacts look right (concept 6.2). */
 export class NetOther implements OtherSkier {
   s = 0;
   shown: DraftPos | null = null;
@@ -38,12 +38,15 @@ export class NetOther implements OtherSkier {
 
   update(dt: number, track: Track, raceTick: number) {
     const remote = this.net.remotes.get(this.idx);
-    const n = remote?.sample(raceTick), latest = remote?.latest;
-    if (!n || !latest) return;
+    const n = remote?.present(raceTick), latest = remote?.latest;
+    if (!remote || !n || !latest) return;
+    // moved ahead in a straight line: keep him on the snow
+    const ground = track.heightAt(n.x, n.z).y;
+    n.y = n.grounded ? ground : Math.max(ground, n.y);
     const speed = Math.hypot(n.vx, n.vy, n.vz);
     this.rider.updateSeen(dt, track, poseOfNet(n, DEFAULT_TUNING.crashMs));
     this.shown = { s: n.s, d: n.d, speed };
-    this.s = n.s + (latest.out ? 0 : (speed * remote.delay) / 60);
+    this.s = n.s;
     this.racer = { finishMs: latest.finishMs, dnf: latest.dnf };
   }
 }
@@ -119,7 +122,7 @@ export class Ghost {
     private readonly discipline: Discipline,
   ) {
     this.log = decodeInputs(run.inputs) ?? [];
-    this.sim = replaySim(trackId, discipline, run.lane);
+    this.sim = replaySim(trackId, discipline, run.lane, run.hits);
     this.prev = this.now();
   }
 
@@ -142,7 +145,7 @@ export class Ghost {
   }
 
   restart() {
-    this.sim = replaySim(this.trackId, this.discipline, this.run.lane);
+    this.sim = replaySim(this.trackId, this.discipline, this.run.lane, this.run.hits);
     this.prev = this.now();
     this.rider.reset();
   }

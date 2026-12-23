@@ -31,6 +31,8 @@ export const EV = {
   start: 256,
   /** landed a jump off a kicker on the skis: `jumpM` is its length */
   measured: 512,
+  /** bumped into another skier (a hard one is a crash, too) */
+  bump: 1024,
 } as const;
 
 export interface SkierState {
@@ -61,6 +63,8 @@ export interface SkierState {
   lastImpact: number;
   /** ticks left of a fall (0 = riding) */
   crashTicks: number;
+  /** ticks after a fall in which others ride through this skier */
+  graceTicks: number;
   /** ticks left in which a take-off counts as pre-jump (after a press of the jump button) */
   jumpBuffer: number;
   /** ticks left in which the push at the start signal counts (0 = over) */
@@ -104,6 +108,7 @@ export function createSkier(track: Track, s: number, d: number): SkierState {
     draft: 0,
     lastImpact: 0,
     crashTicks: 0,
+    graceTicks: 0,
     jumpBuffer: 0,
     startWindow: 0,
     jumpFrom: null,
@@ -141,6 +146,7 @@ export function inSlipstream(me: DraftPos, o: DraftPos, t: Tuning, slack = 0) {
 export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuning, dt: number, line?: (s: number) => number) {
   sk.events = 0;
   const crashed = sk.crashTicks > 0;
+  if (sk.graceTicks > 0) sk.graceTicks--;
   const pressed = inp.buttons & ~sk.prevButtons;
   sk.prevButtons = inp.buttons;
   // a fallen skier tumbles without control
@@ -392,13 +398,28 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
     if (diff * side < 0) sk.heading -= diff * Math.min(1, t.netTurn * dt);
     moved = true;
   }
-  const runout = 40;
-  if (loc.beyond > runout || loc.beyond < -5) {
-    const back = loc.beyond > 0 ? loc.beyond - runout : loc.beyond + 5;
+  // behind the finish the net closes in a half circle; it catches everybody without a fall
+  const round = track.runout, over = loc.beyond - round.centre;
+  const far = Math.hypot(loc.d, over);
+  if (loc.beyond > 0 && over > 0 && far > round.radius) {
+    // away from the middle of the circle
+    const nx = (right.x * loc.d + tg.x * over) / far, nz = (right.z * loc.d + tg.z * over) / far;
+    sk.pos.x -= nx * (far - round.radius);
+    sk.pos.z -= nz * (far - round.radius);
+    const into = v.x * nx + v.z * nz;
+    if (into > 0) {
+      v.x -= nx * into;
+      v.z -= nz * into;
+      if (into > 1) sk.events |= EV.net;
+    }
+    moved = true;
+  }
+  if (loc.beyond < -5) {
+    const back = loc.beyond + 5;
     sk.pos.x -= tg.x * back;
     sk.pos.z -= tg.z * back;
     const along = v.x * tg.x + v.z * tg.z;
-    if (along * back > 0) {
+    if (along < 0) {
       v.x -= tg.x * along;
       v.z -= tg.z * along;
     }
@@ -416,7 +437,10 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   // after a fall: back on the skis, on the piste, along the fall line
   if (crashed && sk.crashTicks > 0) {
     if (sk.crashTicks > 1 || sk.grounded) sk.crashTicks--;
-    if (sk.crashTicks === 0) restart(sk, track, t);
+    if (sk.crashTicks === 0) {
+      restart(sk, track, t);
+      sk.graceTicks = Math.max(1, Math.round(t.bumpGraceMs / 1000 / dt));
+    }
   }
 }
 
@@ -436,7 +460,7 @@ export function hitPole(sk: SkierState, t: Tuning, dt: number, hit: boolean) {
   sk.vel.z *= t.poleSpeedKeep;
 }
 
-function crash(sk: SkierState, t: Tuning, dt: number) {
+export function crash(sk: SkierState, t: Tuning, dt: number) {
   sk.crashTicks = Math.max(1, Math.round(t.crashMs / 1000 / dt));
   sk.jumpBuffer = 0;
   sk.jumpFrom = null;

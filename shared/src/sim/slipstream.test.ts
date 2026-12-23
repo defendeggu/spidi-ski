@@ -67,7 +67,7 @@ describe('children\'s help mode (concept 1)', () => {
   it.each(TRACKS.map((t) => [t.id, t] as const))('%s: a child who only holds the tuck gets down without a fall', (_, def) => {
     const sim = new Sim(def, 1, undefined, { help: [true] });
     let falls = 0;
-    for (let k = 0; k < 60 * 240 && !sim.racers[0].finishMs; k++) {
+    for (let k = 0; k < 60 * 400 && !sim.racers[0].finishMs; k++) {
       sim.step([makeInput(0, speedOf(sim.skiers[0]) < 14 ? 0.5 : 0, 0, speedOf(sim.skiers[0]) < 4 ? BTN.push : 0)]);
       if (sim.skiers[0].events & EV.crash) falls++;
     }

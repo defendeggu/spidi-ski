@@ -1,5 +1,5 @@
 import { clamp, type Vec3 } from '../math';
-import type { BankKey, TrackDef, WidthKey } from '../trackSchema';
+import type { BankKey, HeightField, TrackDef, WidthKey } from '../trackSchema';
 import { centripetalCatmullRom } from './spline';
 import { valueNoise2 } from './noise';
 
@@ -26,7 +26,28 @@ export const TERRAIN = {
   noiseRamp: 30,
   /** behind the start the mountain keeps climbing with this grade */
   startGrade: 0.35,
+  /** real pistes: the prepared strip blends into the real ground from … to … metres beyond the edge */
+  geoFrom: 8,
+  geoTo: 45,
+  /** … inside of a tight bend sooner: over at least geoBlend metres, done after geoMin at the earliest */
+  geoBlend: 6,
+  geoMin: 7,
+  /** … the middle counts as this much nearer: the curvature is smoothed, the bend a little tighter at one point */
+  geoTight: 0.85,
+  /** … bends wider than this do not matter (m) */
+  outerRoom: 1000,
+  /** … and matter less with the distance along the piste (m per m) */
+  roomGrowth: 0.15,
+  /** … around the finish later: the stands need level ground; it starts this far before the end (m) */
+  geoFinishFrom: 22,
+  geoFinishTo: 70,
+  geoFinish: 75,
+  /** … with small hills on top (part of noiseAmp) */
+  geoNoise: 0.2,
 } as const;
+
+/** The furthest a skier gets behind the end of the piste (m); the net closes the run-out in a half circle. */
+export const RUNOUT = 40;
 
 /** Position on the piste: arc length s (m), lateral offset d (m, right positive), nearest sample index. */
 export interface TrackLoc {
@@ -54,6 +75,20 @@ function keyed<T extends { at: number }>(keys: readonly T[], at: number, value: 
   return value(keys[keys.length - 1]);
 }
 
+/** Smooth height of a grid (cubic B-spline): no edges between the cells. */
+export function fieldHeight(f: HeightField, x: number, z: number) {
+  const u = clamp((x - f.x0) / f.cell, 0, f.nx - 1), v = clamp((z - f.z0) / f.cell, 0, f.nz - 1);
+  const i = Math.floor(u), j = Math.floor(v);
+  const w = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+  const wu = w(u - i), wv = w(v - j);
+  let y = 0;
+  for (let b = 0; b < 4; b++) {
+    const row = clamp(j + b - 1, 0, f.nz - 1) * f.nx;
+    for (let a = 0; a < 4; a++) y += wu[a] * wv[b] * f.h[row + clamp(i + a - 1, 0, f.nx - 1)];
+  }
+  return y;
+}
+
 /**
  * The geometry of a piste, built once from its TrackDef: the centre line resampled every metre with
  * horizontal tangents, width, banking and features, plus the height of the whole surrounding terrain.
@@ -74,6 +109,9 @@ export class Track {
   readonly bankSlope: Float64Array;
   /** signed curvature (1/m), positive = turning left; smoothed */
   readonly curvature: Float64Array;
+  /** how far to the left and right of the centre line the piste stays the nearest one (m): radius of the bends around */
+  private readonly roomLeft: Float64Array;
+  private readonly roomRight: Float64Array;
   /** jump ramps (kickers): ramp start, lip, end of the knoll behind it and height, in metres along the piste */
   readonly jumps: { start: number; lip: number; end: number; height: number }[] = [];
   /** height of the kickers on the piste (fades out beside it, so the forest stays untouched) */
@@ -126,6 +164,13 @@ export class Track {
         cnt++;
       }
       this.curvature[i] = sum / cnt;
+    }
+    this.roomLeft = new Float64Array(n).fill(Infinity);
+    this.roomRight = new Float64Array(n).fill(Infinity);
+    if (def.geo) for (const [room, side] of [[this.roomLeft, 1], [this.roomRight, -1]] as const) {
+      // growing with the distance from the bend, in both directions along the piste
+      for (let i = 0; i < n; i++) room[i] = Math.min(TERRAIN.outerRoom, TERRAIN.geoTight / Math.max(1e-9, this.curvature[i] * side), i ? room[i - 1] + TRACK_DS * TERRAIN.roomGrowth : Infinity);
+      for (let i = n - 2; i >= 0; i--) room[i] = Math.min(room[i], room[i + 1] + TRACK_DS * TERRAIN.roomGrowth);
     }
     this.width = new Float64Array(n);
     this.bankSlope = new Float64Array(n);
@@ -284,11 +329,25 @@ export class Track {
     const half = lerp(this.width) / 2;
     let y = lerp(this.cy) + clamp(d, -half, half) * lerp(this.bankSlope);
     const e = Math.abs(d) - half;
+    const real = this.def.geo?.terrain;
+    // behind the end the prepared ground closes in a half circle, before the start it ends soon
+    const out = !real || !beyond ? e : beyond > 0 ? this.outside(d, beyond, half) : Math.hypot(beyond, Math.max(0, e));
     const k = lerp(this.kick);
     if (k) y += k * (e > 0 ? smoothstep(TERRAIN.bermWidth, 0, e) : 1);
     if (e > 0) {
       y += TERRAIN.bermHeight * smoothstep(0, TERRAIN.bermWidth, e) + TERRAIN.outerGrade * Math.max(0, e - TERRAIN.bermWidth);
-      y += valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * smoothstep(TERRAIN.bermWidth * 0.5, TERRAIN.noiseRamp, e);
+      if (!real) y += valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * smoothstep(TERRAIN.bermWidth * 0.5, TERRAIN.noiseRamp, e);
+    }
+    if (real && out > 0) {
+      const f = smoothstep(this.length - 2 * TERRAIN.geoFinish, this.length - TERRAIN.geoFinish, s);
+      let from = TERRAIN.geoFrom + (TERRAIN.geoFinishFrom - TERRAIN.geoFrom) * f, to = TERRAIN.geoTo + (TERRAIN.geoFinishTo - TERRAIN.geoTo) * f;
+      // inside of a bend: at its middle the piste above and below meet, there must be real ground by then
+      to = clamp(lerp(d < 0 ? this.roomLeft : this.roomRight) - half, TERRAIN.geoMin, to);
+      from = Math.min(from, to - TERRAIN.geoBlend);
+      if (out <= from) return beyond < 0 ? y - beyond * TERRAIN.startGrade : y;
+      const ground = fieldHeight(real, x, z) + valueNoise2(this.def.seed, x, z) * TERRAIN.noiseAmp * TERRAIN.geoNoise;
+      if (beyond < 0) y += -beyond * TERRAIN.startGrade;
+      return y + (ground - y) * smoothstep(from, to, out);
     }
     if (beyond < 0) y += -beyond * TERRAIN.startGrade;
     return y;
@@ -313,6 +372,20 @@ export class Track {
   /** Half width at s plus the gap to the safety net: the furthest a skier can get from the centre line. */
   netOffset(s: number) {
     return this.widthAt(s) / 2 + TERRAIN.netGap;
+  }
+
+  /** How far a point behind the end of the piste lies outside a half circle of this radius around the run-out. */
+  private outside(d: number, beyond: number, radius: number) {
+    return Math.hypot(d, Math.max(0, beyond - this.runout.centre)) - radius;
+  }
+
+  /**
+   * The run-out behind the end: the nets of both sides go on and meet in a half circle of `radius` around
+   * the point `centre` metres behind the end.
+   */
+  get runout() {
+    const radius = this.netOffset(this.length);
+    return { radius, centre: Math.max(0, RUNOUT - radius) };
   }
 
   /** Bounding box of the centre line (for the terrain mesh). */

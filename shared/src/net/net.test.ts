@@ -41,6 +41,18 @@ describe('skiers of other devices', () => {
     expect(last).toBeGreaterThan(570);
   });
 
+  it('is shown where he is by now, not where he was', () => {
+    const r = new RemoteSkier();
+    for (let t = 1; t < 300; t++) {
+      if (t % 2 === 0 && t > 8) r.push(state(t - 8), t);
+      const p = r.present(t);
+      if (p && t > 60) expect(Math.abs(p.x - t)).toBeLessThan(0.01);
+    }
+    // through the finish: he stays where the server left him
+    r.push({ ...state(300), out: true }, 304);
+    for (let t = 304; t < 400; t++) expect(r.present(t)!.x).toBeLessThanOrEqual(300.01);
+  });
+
   it('stops soon when the connection is gone', () => {
     const r = new RemoteSkier();
     r.push(state(10), 12);

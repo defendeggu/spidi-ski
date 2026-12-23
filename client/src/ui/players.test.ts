@@ -44,7 +44,7 @@ describe('players and profiles', () => {
     const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
     expect(ownGhost('uebungshang', 'abfahrt', store)).toBeNull();
     saveGhost('uebungshang', 'abfahrt', { name: 'Mia', ms: 5, lane: 0, inputs: 'AA' }, store);
-    expect(ownGhost('uebungshang', 'abfahrt', store)).toEqual({ name: 'Mia', ms: 5, lane: 0, inputs: 'AA' });
+    expect(ownGhost('uebungshang', 'abfahrt', store)).toEqual({ name: 'Mia', ms: 5, lane: 0, inputs: 'AA', hits: [] });
     m.set('spidi-ski-ghost:uebungshang:abfahrt', '{');
     expect(ownGhost('uebungshang', 'abfahrt', store)).toBeNull();
   });

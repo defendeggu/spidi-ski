@@ -43,7 +43,7 @@ describe('leaderboard (concept 6.3)', () => {
     const list = await top();
     expect(list.map((e) => e.ms)).toEqual(sub.runs.map((r) => r.ms).sort((a, b) => a - b));
     const g = (await (await fetch(`${base}/api/ghost?id=${list[0].id}`)).json()) as BoardEntry & Replay;
-    const sim = replaySim(g.trackId, g.discipline, g.lane);
+    const sim = replaySim(g.trackId, g.discipline, g.lane, g.hits);
     for (const p of decodeInputs(g.inputs)!) sim.step([unpackInput(p)]);
     expect(sim.racers[0].finishMs).toBe(g.ms);
   });

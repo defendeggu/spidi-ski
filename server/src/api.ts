@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import {
-  encodeInputs, MAX_PROFILES, parseProfile, parseSubmission, publicName, trackById,
+  MAX_PROFILES, parseProfile, parseSubmission, publicName, replayOf, trackById,
   type Profile, type RoomSettings,
 } from '@spidi-ski/shared';
 import { sameOrigin } from './hub';
@@ -144,7 +144,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
         if (r.bestJump) jumps.add({ name: publicName(run.slot.name), trackId: settings.trackId, m: r.bestJump, online: true });
         board.add({
           name: publicName(run.slot.name), ...settings, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
-          replay: { lane: run.slot.lane, inputs: encodeInputs(run.sim.logs[0].slice(0, r.endTicks)) },
+          replay: replayOf(run.sim, 0, run.slot.lane),
         });
       }
     },
