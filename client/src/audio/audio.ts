@@ -3,6 +3,23 @@ import { Music } from './music';
 /** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.5.0) */
 const MASTER = 0.58;
 
+/** Leaves everything up to 0.7 as it is and rounds off louder peaks below 1, instead of clipping them hard. */
+function softLimit(c: AudioContext) {
+  const shape = c.createWaveShaper(), n = 4097, knee = 0.7, range = 4;
+  shape.curve = Float32Array.from({ length: n }, (_, i) => {
+    const x = ((i / (n - 1)) * 2 - 1) * range, a = Math.abs(x);
+    return a <= knee ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh((a - knee) / (1 - knee)));
+  });
+  // the curve covers inputs from -1 to 1 only
+  const fit = c.createGain();
+  fit.gain.value = 1 / range;
+  fit.connect(shape);
+  return { input: fit, shape };
+}
+
+/** crowd and bells behind their limiter: well above the wind */
+const STADIUM_GAIN = 1.4;
+
 /** pitches of the cowbells at the finish (Hz) */
 const BELLS = [410, 470, 540, 620, 740];
 
@@ -13,6 +30,9 @@ const BELLS = [410, 470, 540, 620, 740];
 class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private out: ReturnType<typeof softLimit> | null = null;
+  /** crowd, bells and shouts together, limited so that they may be loud without distortion */
+  private stadium: DynamicsCompressorNode | null = null;
   private volume = 0.6;
   readonly music = new Music(() => this.ctx);
 
@@ -32,7 +52,17 @@ class Audio {
         this.ctx = new AudioContext();
         this.master = this.ctx.createGain();
         this.master.gain.value = this.volume * MASTER;
-        this.master.connect(this.ctx.destination);
+        this.out = softLimit(this.ctx);
+        this.master.connect(this.out.input);
+        this.out.shape.connect(this.ctx.destination);
+        this.stadium = this.ctx.createDynamicsCompressor();
+        this.stadium.threshold.value = -20;
+        this.stadium.ratio.value = 20;
+        this.stadium.attack.value = 0.001;
+        this.stadium.release.value = 0.2;
+        const out = this.ctx.createGain();
+        out.gain.value = STADIUM_GAIN;
+        this.stadium.connect(out).connect(this.master);
         this.music.connect(this.ctx, this.master);
       } catch {
         return;
@@ -42,9 +72,9 @@ class Audio {
   }
 
   /** A tone gliding from f0 to f1 Hz, starting `delay` seconds from now. */
-  private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3, delay = 0) {
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType = 'square', vol = 0.3, delay = 0, out: AudioNode | null = this.master) {
     const c = this.ctx;
-    if (!c || !this.master || this.muted) return;
+    if (!c || !out || this.muted) return;
     const t = c.currentTime + delay;
     const o = c.createOscillator();
     const g = c.createGain();
@@ -53,7 +83,7 @@ class Audio {
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(out);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -118,7 +148,7 @@ class Audio {
     // crowd: noise in the bands of an open "aah" (many voices), each swelling at its own pace
     const crowd = c.createGain();
     crowd.gain.value = 0;
-    crowd.connect(this.master);
+    crowd.connect(this.stadium ?? this.master);
     const lfos: OscillatorNode[] = [], voices = [[520, 2.2, 1, 0.31], [1080, 3, 1, 0.47], [2500, 3.5, 0.45, 0.73]].map(([freq, q, vol, pace]) => {
       const v = mk('bandpass', freq, q), lfo = c.createOscillator(), depth = c.createGain();
       v.g.gain.value = vol;
@@ -144,28 +174,28 @@ class Audio {
     this.cheer = Math.max(0, this.cheer - dt * 0.16);
     // the noise grows while a skier comes closer
     const loud = Math.max(Math.min(1, this.cheer), near * near * 0.75);
-    const level = this.muted ? 0 : near * (0.18 + loud * 1.35);
+    const level = this.muted ? 0 : near * (0.9 + loud * 4.5);
     l.crowd.gain.setTargetAtTime(level, c.currentTime, 0.3);
     if (level > 0.03 && c.currentTime > this.bellsAt) {
       // several people swing their bells, each at his own pace; the louder the more of them
       this.bellsAt = c.currentTime + 0.12 + Math.random() * (0.9 - loud * 0.65);
       const f = BELLS[Math.floor(Math.random() * BELLS.length)], pace = 0.13 + Math.random() * 0.06, swings = 2 + Math.floor(Math.random() * 4);
-      for (let k = 0; k < swings; k++) this.cowbell(f * (k % 2 ? 1 : 0.985), Math.min(0.2, 0.03 + level * 0.17) * (0.7 + Math.random() * 0.3), k * pace);
+      for (let k = 0; k < swings; k++) this.cowbell(f * (k % 2 ? 1 : 0.985), Math.min(2.8, 0.6 + level * 0.6) * (0.7 + Math.random() * 0.3), k * pace);
       if (Math.random() < loud * 0.35) this.shout(level);
     }
   }
 
   /** Swiss cowbell: two tones out of tune with a hard clang, damped quickly. */
   private cowbell(f: number, vol: number, delay: number) {
-    this.tone(f, f * 0.995, 0.3, 'square', vol * 0.4, delay);
-    this.tone(f * 1.504, f * 1.497, 0.22, 'square', vol * 0.3, delay);
-    this.tone(f * 2.74, f * 2.7, 0.09, 'triangle', vol * 0.6, delay);
+    this.tone(f, f * 0.995, 0.3, 'square', vol * 0.4, delay, this.stadium);
+    this.tone(f * 1.504, f * 1.497, 0.22, 'square', vol * 0.3, delay, this.stadium);
+    this.tone(f * 2.74, f * 2.7, 0.09, 'triangle', vol * 0.6, delay, this.stadium);
   }
 
   /** "Hopp!" or a whistle out of the crowd. */
   private shout(level: number) {
-    if (Math.random() < 0.5) this.tone(1900, 2700 + Math.random() * 300, 0.35, 'sine', level * 0.06);
-    else this.tone(330 + Math.random() * 120, 520 + Math.random() * 160, 0.28, 'sawtooth', level * 0.04);
+    if (Math.random() < 0.5) this.tone(1900, 2700 + Math.random() * 300, 0.35, 'sine', level * 0.12, 0, this.stadium);
+    else this.tone(330 + Math.random() * 120, 520 + Math.random() * 160, 0.28, 'sawtooth', level * 0.1, 0, this.stadium);
   }
 
   private heli: { srcs: AudioScheduledSourceNode[]; out: GainNode } | null = null;
