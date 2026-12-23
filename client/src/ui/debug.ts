@@ -26,11 +26,13 @@ export class DebugOverlay {
 
   private renderPanel() {
     const t = this.game.sim.tuning;
+    // the server rides with the standard values: no sliders and no teleport in a network race
+    const net = !!this.game.opts.net;
     setHtml(this.root, html`
       <div class="debug-head">Debug</div>
       <pre class="debug-stats" data-d="stats"></pre>
       <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (durch die Tore)</label>
-      <div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}</div>
+      ${net ? '' : html`<div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}</div>
       <details open>
         <summary>Fahrgefühl (tuning.ts)</summary>
         ${TUNING_SLIDERS.map((s) => html`
@@ -39,8 +41,15 @@ export class DebugOverlay {
             <b data-v="${s.key}">${t[s.key]}</b></label>`)}
         <button data-d="reset">Standardwerte</button>
         <button data-d="copy">Als JSON kopieren</button>
-      </details>`);
+      </details>`}`);
     this.stats = this.root.querySelector<HTMLElement>('[data-d="stats"]')!;
+    // keys typed on the panel must not steer
+    this.root.onkeydown = (e) => e.stopPropagation();
+    this.root.querySelector<HTMLInputElement>('[data-d="line"]')!.addEventListener('change', (e) => {
+      this.line = (e.target as HTMLInputElement).checked;
+      this.game.view.showRacingLine(this.line);
+    });
+    if (net) return;
     const on = (d: string, fn: () => void) => this.root.querySelector(`[data-d="${d}"]`)!.addEventListener('click', fn);
     const len = this.game.sim.track.length;
     on('start', () => this.game.teleport(6));
@@ -48,10 +57,6 @@ export class DebugOverlay {
     on('end', () => this.game.teleport(len - 120));
     const jump = this.game.sim.track.jumps[0];
     if (jump) on('kicker', () => this.game.teleport(jump.start - 60));
-    this.root.querySelector<HTMLInputElement>('[data-d="line"]')!.addEventListener('change', (e) => {
-      this.line = (e.target as HTMLInputElement).checked;
-      this.game.view.showRacingLine(this.line);
-    });
     this.root.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((el) => {
       el.addEventListener('input', () => {
         const key = el.dataset.k as keyof Tuning;
@@ -64,8 +69,6 @@ export class DebugOverlay {
       this.renderPanel();
     });
     on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
-    // keys typed on the panel must not steer
-    this.root.addEventListener('keydown', (e) => e.stopPropagation());
   }
 
   frame(dt: number) {
@@ -93,10 +96,19 @@ export class DebugOverlay {
       `Sturz   ${sk.crashTicks ? `${sk.crashTicks} Ticks` : '–'}  Pre-Jump ${sk.jumpBuffer ? 'bereit' : '–'}`,
       `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${r.dnf ? '  DNF' : ''}`,
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
+      `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,
+      ...this.netLines(),
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
-      `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].trail.points} Punkte`,
+      `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');
+  }
+
+  private netLines() {
+    const net = this.game.opts.net;
+    if (!net) return [];
+    const delay = [...net.remotes.values()].map((r) => `${Math.round((r.delay * 1000) / 60)}`).join(' / ');
+    return [`Netz    Ping ${net.net.clock.rtt.toFixed(0)} ms  Uhr ${net.net.clock.offset.toFixed(0)} ms  Korrekturen ${net.fixes}`, `Andere  ${delay || '–'} ms verzögert`];
   }
 
   dispose() {

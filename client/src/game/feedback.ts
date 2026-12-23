@@ -1,0 +1,62 @@
+import { EV, RACE, RACE_EV, type RacerState, type SkierState } from '@spidi-ski/shared';
+import { audio } from '../audio/audio';
+import { rumble } from '../input/input';
+import { formatDiff, type BestTime } from '../ui/bestTimes';
+import { formatTime, type Hud } from '../ui/hud';
+
+/** What the feedback of one player needs to know. */
+export interface FeedbackTarget {
+  hud: Hud;
+  pad: number | null;
+  /** plays the shared sounds (countdown) */
+  first: boolean;
+}
+
+/** Sounds and HUD for countdown, gates, splits and finish. `tail` is added to the finish message. */
+export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, best: BestTime | null, ev: number, now: number, tail: string) {
+  // sounds only once in splitscreen for the shared countdown
+  if (p.first && ev & RACE_EV.beep) audio.beep();
+  if (p.first && ev & RACE_EV.go) audio.beep(true);
+  if (ev & (RACE_EV.gate | RACE_EV.miss)) p.hud.setGates(r.nextGate - r.missed, gates, r.missed);
+  if (ev & RACE_EV.gate) audio.gate();
+  if (ev & RACE_EV.miss) {
+    audio.miss();
+    p.hud.message(`Tor verpasst! +${RACE.gatePenaltyMs / 1000} s`, now, 2);
+    rumble(p.pad, 0.6, 0.2, 250);
+  }
+  if (ev & RACE_EV.split) {
+    const k = r.splits.length - 1;
+    const t = r.splits[k];
+    const ref = best?.splits[k];
+    audio.split();
+    p.hud.showSplit(formatTime(t / 1000, true), ref ? formatDiff(t - ref) : null, ref ? t < ref : false, now);
+  }
+  if (ev & RACE_EV.dnf) {
+    audio.miss();
+    p.hud.message('Zeit abgelaufen – nicht im Ziel', now, 0);
+  }
+  if (ev & RACE_EV.finish) {
+    audio.finish();
+    const diff = best ? `  ${formatDiff(r.finishMs - best.ms)}` : '';
+    p.hud.message(`Im Ziel! ${formatTime(r.finishMs / 1000, true)}${diff}${tail}`, now, 0);
+  }
+}
+
+/** Sounds, vibration and messages from the skier physics. */
+export function skierFeedback(p: FeedbackTarget, sk: SkierState, ev: number, speed: number, now: number) {
+  if (ev & EV.push) audio.push();
+  if (ev & (EV.jump | EV.hop)) audio.jump();
+  if (ev & EV.jump) p.hud.message('Pre-Jump!', now, 1);
+  if (ev & EV.crash) {
+    audio.crash();
+    rumble(p.pad, 1, 0.8, 400);
+  } else if (ev & EV.land) {
+    audio.land(sk.lastImpact);
+    if (sk.lastImpact > 3) rumble(p.pad, Math.min(1, sk.lastImpact / 10), 0.3, 120);
+  }
+  if (ev & EV.net) {
+    audio.net();
+    rumble(p.pad, 0.8, 0.5, 200);
+  }
+  if (sk.slip > 0.4 && sk.grounded && speed > 8) rumble(p.pad, 0, sk.slip * 0.4, 60);
+}

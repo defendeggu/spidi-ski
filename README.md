@@ -2,18 +2,24 @@
 
 Ski-Abfahrtsrennen im Browser – Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race)
 und [Spidi Run](https://github.com/defendeggu/spidi-run), im gleichen Stil und mit der gleichen Technik:
-Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Gamepad (PlayStation & Xbox).
+Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Netzwerk für bis zu 8, Gamepad (PlayStation & Xbox).
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · [Offene Punkte](docs/OFFENE-PUNKTE.md)
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 0.5.2 (Meilensteine M0 bis M4.2)
+## Stand: Version 0.6.0 (Meilensteine M0 bis M5)
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
 Zwischenzeiten, Ergebnis mit Rangliste und lokale Bestzeit. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
 Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
+
+**Netzwerk-Rennen für bis zu 8 Fahrer**, pro Gerät 1 bis 2 Spieler: Alle öffnen die gleiche Adresse, jemand eröffnet
+einen Raum, die anderen treten bei. Der Server rechnet jede Fahrt nach und entscheidet über Tore und Zeiten.
+Dicht hinter einem anderen Fahrer hilft der Windschatten.
+
+**Hilfe für Kinder**: Schalter pro Spieler in der Lobby, mit Lenkhilfe und ohne Stürze.
 
 Drei Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*. Gewalzte Pisten mit Skispuren,
 Schneegischt, ein Bergpanorama, Rennläufer mit Startnummer, eine Zielarena mit Publikum und Ton.
@@ -49,6 +55,9 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 docker compose up -d --build
 # → http://localhost:8092   (anderer Port: SPIDI_SKI_PORT=9000 docker compose up -d)
 ```
+
+Hinter einem Reverse-Proxy: dessen Adresse als `TRUST_PROXY` setzen (mehrere mit Komma), damit die Grenzen pro
+Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket und den `Host`-Header durchreichen.
 
 Entwicklung (Node 22):
 

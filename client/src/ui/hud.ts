@@ -35,6 +35,7 @@ export class Hud {
       </div>
       <div class="hud-limit" data-h="limit"></div>
       <div class="hud-gate" data-h="gate"><i></i><span></span></div>
+      <div class="hud-draft" data-h="draft">Windschatten</div>
       <div class="hud-count" data-h="count"></div>
       <div class="hud-progress"><div data-h="bar"></div></div>
       <div class="hud-place" data-h="place"></div>
@@ -54,9 +55,11 @@ export class Hud {
     this.lines = q('lines');
     this.limit = q('limit');
     this.gate = q('gate');
+    this.draft = q('draft');
   }
 
   private lines: HTMLElement;
+  private draft: HTMLElement;
   private limit: HTMLElement;
   private gate: HTMLElement;
   private lastGate = '';
@@ -72,6 +75,11 @@ export class Hud {
     this.gate.classList.toggle('show', angle !== null);
     (this.gate.firstElementChild as HTMLElement).style.transform = `rotate(${deg}deg)`;
     this.gate.lastElementChild!.textContent = text;
+  }
+
+  /** Label while riding in a slipstream. */
+  setDraft(on: boolean) {
+    this.draft.classList.toggle('show', on);
   }
 
   private lastLimit = '';

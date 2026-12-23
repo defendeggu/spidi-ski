@@ -1,0 +1,242 @@
+import { NET, TRACKS, trackById, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { audio } from '../audio/audio';
+import { RESULT_DELAY } from '../game';
+import { Net } from '../net/net';
+import { NetRace } from '../net/netRace';
+import { cssColor, seatColor } from '../render/skierModel';
+import type { App } from './app';
+import { html, type SafeHtml } from './html';
+import { formatTime } from './hud';
+
+type RoomMsg = Extract<ServerMsg, { type: 'room' }>;
+
+/**
+ * Network mode (concept 6.2): connection, list of rooms, room lobby, race and results. Lives from the
+ * moment the players of this device are chosen until they leave.
+ */
+export class NetworkSession {
+  private net = new Net();
+  private rooms: RoomInfo[] = [];
+  private room: RoomMsg | null = null;
+  private results: NetResult[] | null = null;
+  private notice = '';
+  private resultTimer = 0;
+  private closed = false;
+
+  constructor(private readonly app: App) {
+    app.backdrop.show();
+    app.setScreen('net-connect', html`<div class="menu panel"><h2>Netzwerk</h2><p>Verbinde mit dem Server …</p><button data-a="back">Abbrechen</button></div>`);
+    app.bind({ back: () => this.quit() });
+    this.net.on((m) => this.receive(m));
+    this.net.onClose = () => this.fail('Die Verbindung zum Server ist abgebrochen.');
+    this.net.connect().then(
+      () => !this.closed && this.showRooms(),
+      (e: Error) => this.fail(e.message),
+    );
+  }
+
+  private players() {
+    const { prefs, seats } = this.app;
+    return seats.players().slice(0, NET.maxPerClient).map((p) => ({ name: prefs.names[p.seat], help: prefs.help[p.seat], slot: p.slot }));
+  }
+
+  private receive(m: ServerMsg) {
+    switch (m.type) {
+      case 'rooms':
+        this.rooms = m.rooms;
+        if (this.app.screen === 'net-rooms') this.showRooms();
+        break;
+      case 'room':
+        this.room = m;
+        this.notice = '';
+        // not over a running race or its results
+        if (this.app.screen === 'net-rooms' || this.app.screen === 'net-room') this.showRoom();
+        break;
+      case 'left':
+        this.room = null;
+        if (this.net.id) this.showRooms();
+        break;
+      case 'error':
+        this.notice = m.text;
+        this.showRooms();
+        break;
+      case 'start':
+        this.startRace(m);
+        break;
+      case 'aborted':
+        this.notice = m.by === 'Server' ? 'Das Rennen wurde wegen eines Fehlers abgebrochen.' : `${m.by} hat das Rennen abgebrochen.`;
+        this.backToRoom();
+        break;
+      case 'end':
+        this.results = m.results;
+        this.resultTimer = window.setTimeout(() => this.showResults(), RESULT_DELAY);
+        break;
+    }
+  }
+
+  // ---------------------------------------------------------------- screens
+
+  private noticeHtml() {
+    return this.notice ? html`<div class="notice">${this.notice}</div>` : '';
+  }
+
+  private showRooms() {
+    const join = (room: string | null) => {
+      this.notice = '';
+      this.net.send({ type: 'join', room, players: this.players().map(({ name, help }) => ({ name, help })) });
+    };
+    this.app.setScreen('net-rooms', html`
+      <div class="menu panel wide">
+        <h2>Netzwerk · Raum wählen</h2>
+        <p class="hint">Alle Geräte öffnen die gleiche Adresse im Browser. Jemand eröffnet einen Raum, die anderen treten bei. Pro Gerät 1 bis 2 Spieler, höchstens ${NET.maxSkiers} im Rennen.</p>
+        ${this.noticeHtml()}
+        <div class="tracks">
+          <button class="track-pick" data-a="new" autofocus><b>+ Neuer Raum</b><span>Du wählst die Piste und startest das Rennen.</span></button>
+          ${this.rooms.map((r) => html`<button class="track-pick" data-a="join" data-id="${r.id}">
+            <b>Raum ${r.id}</b><span>von ${r.host} · ${trackById(r.trackId)?.name ?? ''}</span>
+            <small>${r.skiers} / ${NET.maxSkiers} Fahrer${r.phase === 'race' ? ' · Rennen läuft' : ''}</small></button>`)}
+        </div>
+        <div class="row"><button data-a="back">Zurück</button></div>
+      </div>`);
+    this.app.bind({ new: () => join(null), join: (el) => join(el.dataset.id!), back: () => this.quit() });
+  }
+
+  private showRoom() {
+    const m = this.room!;
+    const me = this.net.id, host = m.hostId === me;
+    const own = m.clients.find((c) => c.id === me);
+    const waiting = m.clients.filter((c) => c.id !== m.hostId && !c.ready).length;
+    let idx = 0;
+    const list = m.clients.map((c) => html`<div class="net-client">
+      ${c.players.map((p) => html`<b><i class="dot" style="background:${cssColor(seatColor(idx++))}"></i>${p.name}${p.help ? html` <small>Hilfe</small>` : ''}</b>`)}
+      <span>${c.racing ? 'fährt gerade' : c.id === m.hostId ? 'Host' : c.ready ? 'Bereit ✔' : 'noch nicht bereit'}</span></div>`);
+    this.app.setScreen('net-room', html`
+      <div class="menu panel wide">
+        <h2>Raum ${m.id}</h2>
+        ${this.noticeHtml()}
+        <div class="net-clients">${list}</div>
+        ${this.settingsHtml(m.settings, host)}
+        ${m.phase === 'race' ? html`<p class="hint">Es läuft gerade ein Rennen. Beim nächsten seid ihr dabei.</p>` : ''}
+        <div class="row">
+          <button data-a="leave">Raum verlassen</button>
+          ${host
+            ? html`<button class="go" data-a="start" autofocus ${m.phase === 'race' ? html`disabled` : ''}>${waiting ? `Starten (${waiting} nicht bereit)` : 'Starten ▶'}</button>`
+            : html`<button class="go" data-a="ready" autofocus>${own?.ready ? 'Doch nicht bereit' : 'Bereit ✔'}</button>`}
+        </div>
+      </div>`);
+    const set = (s: Partial<RoomSettings>) => this.net.send({ type: 'settings', settings: { ...m.settings, ...s } });
+    this.app.bind({
+      leave: () => this.net.send({ type: 'leave' }),
+      start: () => this.net.send({ type: 'start' }),
+      ready: () => this.net.send({ type: 'ready', ready: !own?.ready }),
+      track: (el) => {
+        const def = trackById(el.dataset.id!);
+        if (def) set({ trackId: def.id, discipline: def.disciplines.includes(m.settings.discipline) ? m.settings.discipline : def.disciplines[0] });
+      },
+    });
+  }
+
+  private settingsHtml(s: RoomSettings, host: boolean): SafeHtml {
+    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''}</b> <span class="hint">(wählt der Host)</span></p>`;
+    return html`<div class="toggle"><span>Piste:</span>${TRACKS.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>`;
+  }
+
+  // ---------------------------------------------------------------- race
+
+  private startRace(m: Extract<ServerMsg, { type: 'start' }>) {
+    const track = trackById(m.settings.trackId);
+    const race = new NetRace(this.net, m);
+    // joined while the race was starting
+    if (!track || !race.own.length) return race.dispose();
+    this.results = null;
+    this.notice = '';
+    const devices = this.players();
+    this.app.runGame({
+      track, mode: 'race', discipline: m.settings.discipline, net: race,
+      players: race.own.map((s) => ({ name: s.name, help: s.help, seat: s.idx, slot: devices[s.k].slot })),
+    }, () => this.showMenu());
+    audio.menuOk();
+  }
+
+  /** Esc during the race: it goes on, the menu lies on top. */
+  private showMenu() {
+    const g = this.app.game;
+    if (!g || this.app.screen !== 'game') return;
+    g.menuOpen = true;
+    const host = this.room?.hostId === this.net.id;
+    this.app.setScreen('net-menu', html`
+      <div class="menu panel overlay">
+        <h2>Menü</h2>
+        <p class="hint">Das Rennen läuft weiter.</p>
+        <button class="big" data-a="resume" autofocus>Weiter</button>
+        ${host ? html`<button class="big secondary" data-a="abort">Rennen abbrechen</button>` : ''}
+        <button class="big secondary" data-a="leave">Raum verlassen</button>
+        ${this.app.soundHtml()}
+      </div>`);
+    this.app.ui.classList.add('dim');
+    this.app.bind({
+      ...this.app.soundActions(),
+      resume: () => this.app.resume(),
+      abort: () => this.net.send({ type: 'abort' }),
+      leave: () => {
+        this.app.endGame();
+        this.app.backdrop.show();
+        this.net.send({ type: 'leave' });
+      },
+    });
+  }
+
+  private showResults() {
+    const g = this.app.game, list = this.results;
+    if (!g || !list) return;
+    g.pause();
+    const own = new Set(g.opts.net?.own.map((s) => s.idx));
+    const t = (ms: number) => formatTime(ms / 1000, true);
+    this.app.setScreen('net-results', html`
+      <div class="menu panel overlay results">
+        <h2>${g.opts.track.name} · Ziel</h2>
+        <table class="result-table ranking">
+          <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
+          ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
+            <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(seatColor(r.idx))}"></i>${r.name}</td>
+            <td>${r.dnf ? 'nicht im Ziel' : t(r.ms)}</td><td>${k && !r.dnf ? `+${((r.ms - list[0].ms) / 1000).toFixed(2)}` : ''}</td>
+            <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
+        </table>
+        <button class="big" data-a="room" autofocus>Zurück zum Raum</button>
+      </div>`);
+    this.app.ui.classList.add('dim');
+    this.app.bind({ room: () => this.backToRoom() });
+  }
+
+  private backToRoom() {
+    clearTimeout(this.resultTimer);
+    this.results = null;
+    this.app.endGame();
+    this.app.backdrop.show();
+    if (this.room) this.showRoom();
+    else this.showRooms();
+  }
+
+  // ---------------------------------------------------------------- end
+
+  private fail(text: string) {
+    if (this.closed) return;
+    this.dispose();
+    this.app.endGame();
+    this.app.backdrop.show();
+    this.app.setScreen('net-error', html`<div class="menu panel"><h2>Netzwerk</h2><div class="error">${text}</div>
+      <button class="big" data-a="again" autofocus>Nochmals verbinden</button><button class="big secondary" data-a="back">Hauptmenü</button></div>`);
+    this.app.bind({ again: () => this.app.showNetwork(), back: () => this.app.showMain() });
+  }
+
+  private quit() {
+    this.dispose();
+    this.app.showMain();
+  }
+
+  private dispose() {
+    this.closed = true;
+    clearTimeout(this.resultTimer);
+    this.net.close();
+  }
+}

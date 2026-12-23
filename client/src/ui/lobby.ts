@@ -1,16 +1,19 @@
+import { NET } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
-import { seatColor } from '../game';
 import { gamepads, input } from '../input/input';
 import { isPlayStation } from '../input/padMapping';
 import { deviceLabel, MAX_SEATS, type Device } from '../input/seats';
 import { isTouchDevice, requestTilt } from '../input/touch';
+import { cssColor, seatColor } from '../render/skierModel';
 import type { App } from './app';
 import { html } from './html';
 import type { Mode } from './menus';
 
 /** A second press of the join button continues, but not right after joining (double presses). */
 const CONTINUE_AFTER_MS = 400;
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+export type LobbyMode = Mode | 'network';
+const TITLES: Record<LobbyMode, string> = { race: 'Rennen', training: 'Training', network: 'Netzwerk' };
 
 /**
  * Local lobby (concept 5.4): every device that presses its button takes the next free seat (colour,
@@ -18,8 +21,11 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
  * "Weiter" goes on to the piste choice. The lobby polls the devices itself (the menu navigation is off
  * here, ✕ joins instead of clicking).
  */
-export function showLobby(app: App, mode: Mode) {
+export function showLobby(app: App, mode: LobbyMode) {
   const seats = app.seats;
+  const max = mode === 'network' ? NET.maxPerClient : MAX_SEATS;
+  // more players than the network allows per device: the last ones step back
+  for (let i = MAX_SEATS - 1; i >= 0 && seats.count > max; i--) seats.seats[i] = null;
   const joinedAt = new Map<number, number>();
   input.clearPressed();
   input.syncPads();
@@ -28,7 +34,8 @@ export function showLobby(app: App, mode: Mode) {
   const render = () => {
     const n = seats.count;
     const cards = seats.seats.map((d, i) => {
-      const color = hex(seatColor(i));
+      const color = cssColor(seatColor(i));
+      if (!d && n >= max) return '';
       if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Leertaste · Enter · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
       const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
       const label = deviceLabel(d, pad ? (isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad') : 'Gamepad');
@@ -36,15 +43,17 @@ export function showLobby(app: App, mode: Mode) {
         <i class="seat-suit"></i>
         <input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${app.prefs.names[i]}" aria-label="Name Spieler ${i + 1}" />
         <small>${label}</small>
+        <button class="seat-help ${app.prefs.help[i] ? 'sel' : ''}" data-a="help" data-seat="${i}" aria-pressed="${app.prefs.help[i] ? 'true' : 'false'}"
+          title="Für Kinder: lenkt sanft zur Ideallinie, keine Stürze. Zählt nicht als Bestzeit.">Hilfe ${app.prefs.help[i] ? 'an' : 'aus'}</button>
         <button class="seat-leave" data-a="leave" data-seat="${i}" title="Austreten">✕ Austreten</button>
       </div>`;
     });
     app.setScreen('lobby', html`
       <div class="menu panel wide lobby">
-        <h2>${mode === 'race' ? 'Rennen' : 'Training'} · Spieler</h2>
+        <h2>${TITLES[mode]} · Spieler${mode === 'network' ? ' an diesem Gerät' : ''}</h2>
         <p class="hint">Jeder drückt seine Taste zum Beitreten: <kbd>Leertaste</kbd> (Tastatur links), <kbd>Enter</kbd> (Tastatur rechts),
           ✕ / A am Gamepad${touch ? ', oder unten tippen' : ''}. Austreten mit ○ / B oder <kbd>Rücktaste</kbd>.
-          Nochmals drücken oder Start: weiter zur Piste.</p>
+          Nochmals drücken oder Start: weiter. <b>Hilfe</b> ist für Kinder: Lenkhilfe und keine Stürze.</p>
         <div class="seats">${cards}</div>
         ${n === 2 ? html`<div class="toggle split"><span>2 Spieler:</span>
           <button class="${app.prefs.split2 === 'stacked' ? 'sel' : ''}" data-a="split" data-id="stacked">übereinander</button>
@@ -52,7 +61,7 @@ export function showLobby(app: App, mode: Mode) {
         ${n === 3 ? html`<p class="hint">Bei 3 Spielern zeigt das vierte Feld den Führenden von oben und den Stand.</p>` : ''}
         <div class="row">
           <button data-a="back">Zurück</button>
-          ${touch && n < MAX_SEATS ? html`<button class="big" data-a="touch">Hier tippen zum Beitreten</button>` : ''}
+          ${touch && n < max ? html`<button class="big" data-a="touch">Hier tippen zum Beitreten</button>` : ''}
           <button class="go" data-a="go" ${n === 0 ? html`disabled` : ''}>Weiter ▶</button>
         </div>
       </div>`);
@@ -62,6 +71,12 @@ export function showLobby(app: App, mode: Mode) {
         const v = (el as HTMLInputElement).value.trim().slice(0, 16);
         app.prefs.names[seat] = v || `Spieler ${seat + 1}`;
         app.savePrefs();
+      },
+      help: (el) => {
+        const seat = Number(el.dataset.seat);
+        app.prefs.help[seat] = !app.prefs.help[seat];
+        app.savePrefs();
+        render();
       },
       leave: (el) => {
         const d = seats.seats[Number(el.dataset.seat)];
@@ -82,6 +97,7 @@ export function showLobby(app: App, mode: Mode) {
   };
 
   const join = (d: Device) => {
+    if (seats.count >= max) return;
     const seat = seats.join(d);
     if (seat < 0) return;
     joinedAt.set(seat, performance.now());
@@ -102,7 +118,7 @@ export function showLobby(app: App, mode: Mode) {
   const go = () => {
     if (seats.count === 0) return;
     audio.menuOk();
-    close(() => app.showTracks(mode));
+    close(() => (mode === 'network' ? app.showNetwork() : app.showTracks(mode)));
   };
 
   // Space and Enter join here: they must not click the focused button as well

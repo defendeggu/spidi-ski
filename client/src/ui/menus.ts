@@ -1,5 +1,6 @@
 import { buildTrack, TRACKS, type TrackDef } from '@spidi-ski/shared';
-import { seatColor, type RunResult } from '../game';
+import type { RunResult } from '../game';
+import { cssColor, seatColor } from '../render/skierModel';
 import { padKindAt } from '../input/input';
 import { requestTilt } from '../input/touch';
 import { audio } from '../audio/audio';
@@ -23,8 +24,9 @@ export function showMain(app: App) {
   app.setScreen('main', html`
     <div class="menu main">
       <h1 class="logo">SPIDI<span>SKI</span></h1>
-      <div class="tagline">Abfahrt, Carving, Sprünge – bis zu 4 auf der Couch</div>
+      <div class="tagline">Abfahrt, Carving, Sprünge – bis zu 4 auf der Couch, bis zu 8 im Netz</div>
       <button class="big" data-a="race" autofocus>Rennen</button>
+      <button class="big" data-a="network">Netzwerk</button>
       <button class="big" data-a="training">Training</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
@@ -33,7 +35,7 @@ export function showMain(app: App) {
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, { race: () => app.showLobby('race'), training: () => app.showLobby('training') });
+  bindMain(app, { race: () => app.showLobby('race'), training: () => app.showLobby('training'), network: () => app.showLobby('network') });
 }
 
 export function graphicsToggle(app: App) {
@@ -142,7 +144,6 @@ export function showResults(
   const t = (ms: number) => formatTime(ms / 1000, true);
   const diff = (ms: number, ref: number | undefined) =>
     ref ? html`<span class="${ms < ref ? 'faster' : 'slower'}">${formatDiff(ms - ref)}</span>` : '';
-  const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
   const time = (r: RunResult) => (r.dnf ? 'nicht im Ziel' : t(r.ms));
   const recordRun = results.find((r) => r.seat === recordSeat);
   const best = recordRun
@@ -163,7 +164,7 @@ export function showResults(
       <table class="result-table ranking">
         <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
         ${results.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}">
-          <td>${k + 1}.</td><td><i class="dot" style="background:${hex(seatColor(r.seat))}"></i>${r.name}</td><td>${time(r)}</td>
+          <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(seatColor(r.seat))}"></i>${r.name}</td><td>${time(r)}</td>
           <td>${k && !r.dnf ? `+${((r.ms - me.ms) / 1000).toFixed(2)}` : ''}</td><td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
       </table>`;
   app.setScreen('results', html`
@@ -171,6 +172,7 @@ export function showResults(
       <h2>${track.name} · Ziel</h2>
       ${body}
       ${app.debug ? html`<p class="hint">Debug-Modus: Die Zeit zählt nicht als Bestzeit.</p>` : ''}
+      ${results.some((r) => r.help) ? html`<p class="hint">Zeiten mit Hilfe zählen nicht als Bestzeit.</p>` : ''}
       <button class="big" data-a="again" autofocus>Nochmal</button>
       <button class="big secondary" data-a="other">Andere Piste</button>
       <button class="big secondary" data-a="quit">Hauptmenü</button>

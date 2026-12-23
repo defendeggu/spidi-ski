@@ -2,6 +2,7 @@ import { angleDiff, clamp } from '../math';
 import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
 import { EV, headingOf, createSkier, inSlipstream, speedOf, stepSkier, type SkierState } from '../skier/skier';
 import { BTN, makeInput, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
+import { MAX_REPLAY_TICKS } from '../replay';
 import { DEFAULT_TUNING, HELP_TUNING, type Tuning } from '../skier/tuning';
 import { buildTrack, type Track } from '../track/track';
 import type { Discipline, TrackDef } from '../trackSchema';
@@ -103,7 +104,8 @@ export class Sim {
         const draft = pos.some((o, j) => j !== i && inSlipstream(pos[i], o, this.tuning));
         inp = { ...inp, buttons: (inp.buttons & ~BTN.draft) | (draft ? BTN.draft : 0) };
       }
-      this.logs[i][this.raceTick - 1] = packInput(inp);
+      // endless riding (training, menu) keeps only what fits into a replay
+      if (this.raceTick <= MAX_REPLAY_TICKS) this.logs[i][this.raceTick - 1] = packInput(inp);
       this.stepOne(i, inp, this.tick);
     });
     if (this.tick >= this.dnfTick) for (let i = 0; i < this.racers.length; i++) this.retire(i);

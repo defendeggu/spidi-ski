@@ -165,7 +165,7 @@ export function progressRacer(r: RacerState, course: Course, from: { s: number; 
  * Order of the skiers for the standings (concept 6.1): finished ones by their time, then the ones still
  * racing by how far down the piste they are, at last the ones who are out (DNF). Returns skier indices, leader first.
  */
-export function standings(racers: readonly RacerState[], progress: readonly number[]): number[] {
+export function standings(racers: readonly Pick<RacerState, 'finishMs' | 'dnf'>[], progress: readonly number[]): number[] {
   return racers
     .map((r, i) => i)
     .sort((a, b) => {

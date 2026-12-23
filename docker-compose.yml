@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     ports:
       - "${SPIDI_SKI_PORT:-8092}:8092"
+    environment:
+      # Adresse des eigenen Reverse-Proxys (leer: X-Forwarded-For wird ignoriert)
+      TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       # permanente Daten (ab M6: leaderboard.json, profiles.json; git-ignoriert)
       - ./data:/app/data

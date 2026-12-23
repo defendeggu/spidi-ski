@@ -184,6 +184,10 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .hud-gate i { width: 18px; height: 18px; background: var(--gold); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
 .hud.compact .hud-gate { top: 36px; font-size: 14px; padding: 2px 9px 2px 7px; }
 .hud.compact .hud-gate i { width: 13px; height: 13px; }
+/* right behind another skier */
+.hud-draft { position: absolute; right: 22px; bottom: 100px; font-size: 18px; color: var(--ice); opacity: 0; transition: opacity 0.2s; }
+.hud-draft.show { opacity: 1; }
+.hud.compact .hud-draft { bottom: 62px; font-size: 14px; }
 .hud-count { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 120px; color: #fff; opacity: 0; }
 .hud-count.show { animation: count-pop 1s ease-out forwards; }
 @keyframes count-pop { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(0.9); } }
@@ -275,3 +279,13 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
   -webkit-mask-image: radial-gradient(ellipse at 50% 45%, transparent 38%, #000 75%); mask-image: radial-gradient(ellipse at 50% 45%, transparent 38%, #000 75%);
   animation: speedlines 0.35s steps(3) infinite; }
 @keyframes speedlines { 0% { transform: rotate(0deg); } 50% { transform: rotate(1.7deg); } 100% { transform: rotate(-1.1deg); } }
+
+/* ---------------------------------------------------------------- network rooms */
+.seat-help { font-size: 12px; padding: 3px 10px; }
+.seat-help.sel { border-color: var(--gold); background: linear-gradient(#3a78c8, #1f4b8f); }
+.net-clients { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 6px 0; }
+.net-client { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: rgba(20, 50, 100, 0.45); }
+.net-client .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; }
+.net-client span, .net-client small { font-size: 12px; color: var(--ice); }
+.toggle > span { align-self: center; }
+.result-table.ranking tr.own td { background: rgba(143, 220, 255, 0.14); }

@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.6.0] – 2026-12-23 · M5 Netzwerk-Modus
+
+### Neu
+- **Netzwerk-Rennen** für bis zu 8 Fahrer auf mehreren Geräten, pro Gerät 1 bis 2 Spieler (Splitscreen und Netz zusammen).
+  - Räume mit Code: Jemand eröffnet einen Raum und ist Host, die anderen treten bei und melden sich bereit. Der Host wählt die Piste und startet.
+  - Gemeinsamer Start über abgeglichene Uhren, fremde Fahrer werden flüssig nachgeführt.
+  - **Der Server ist Schiedsrichter**: Er rechnet die Eingaben jedes Fahrers mit der gleichen Simulation nach. Tore und Zeiten kommen nie vom Gerät eines Spielers.
+  - Wer die Verbindung verliert, ist „nicht im Ziel“, das Rennen läuft weiter. Geht der Host, übernimmt der nächste.
+- **Windschatten**: Knapp hinter einem anderen Fahrer sinkt der Luftwiderstand um bis zu 25 %, auch im Splitscreen.
+- **Hilfe für Kinder**: Schalter pro Spieler in der Lobby. Lenkt sanft zur Ideallinie durch die Tore, keine Stürze. Zeiten mit Hilfe zählen nicht als Bestzeit.
+- Acht Anzugfarben.
+- Debug-Overlay: Windschatten, Hilfe, Ping, Uhr und Korrekturen im Netz.
+
+### Sicherheit
+- WebSocket nur von der eigenen Seite, Grenzen für Nachrichtengrösse und -rate, Verbindungen (gesamt und pro Adresse) und Räume. Jede Nachricht wird geprüft, ein Fehler in einem Raum beendet den Server nicht.
+- `TRUST_PROXY`: Adresse des eigenen Reverse-Proxys. Nur ihm glaubt der Server die Adresse des Besuchers.
+
+### Intern
+- `game.ts` aufgeteilt: Fahrer im Bild, Rückmeldungen, Übersicht und fremde Fahrer liegen in `client/src/game/`.
+- Neue Laufzeit-Abhängigkeit im Server: `ws` (wie im Konzept vorgesehen).
+
 ## [0.5.2] – 2026-12-22 · M4.2 Bildqualität
 
 ### Neu

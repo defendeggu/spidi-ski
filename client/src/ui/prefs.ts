@@ -6,6 +6,8 @@ export type CameraMode = 'chase' | 'helmet';
 export interface Prefs {
   /** names of the four seats in the lobby */
   names: string[];
+  /** children's help mode per seat */
+  help: boolean[];
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
@@ -25,6 +27,7 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'
 
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   names: DEFAULT_NAMES,
+  help: [false, false, false, false],
   graphics: 'auto',
   deadZone: 0.15,
   camera: 'chase',
@@ -35,7 +38,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
 export function parsePrefs(raw: string | null): Prefs {
-  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES] };
+  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES], help: [...DEFAULT_PREFS.help] };
   if (!raw) return p;
   try {
     const o = JSON.parse(raw) as Partial<Prefs> & { name?: unknown };
@@ -45,6 +48,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
     if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
+    if (Array.isArray(o.help)) o.help.slice(0, 4).forEach((h, i) => (p.help[i] = h === true));
     if (Array.isArray(o.names)) o.names.slice(0, 4).forEach((n, i) => typeof n === 'string' && n.trim() && (p.names[i] = n.slice(0, 16)));
     // up to 0.3: one name for the single player
     else if (typeof o.name === 'string' && o.name.trim()) p.names[0] = o.name.slice(0, 16);
