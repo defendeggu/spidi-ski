@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { ticks, type NetSkier, type SkierState, type Track, type Vec3 } from '@spidi-ski/shared';
+import { ticks, type Look, type NetSkier, type SkierState, type Track, type Vec3 } from '@spidi-ski/shared';
 import type { SnowParticles } from '../render/particles';
 import { SkierModel } from '../render/skierModel';
 import { SkiTrail } from '../render/trails';
@@ -61,12 +61,12 @@ export class Rider {
     private readonly snow: SnowParticles,
     /** unique per scene: carries the fractional snow grains */
     private readonly id: number,
-    color: number,
+    look: Look,
     number: number,
     /** a ghost leaves no marks in the snow and is always see-through */
     readonly ghost = false,
   ) {
-    this.model = new SkierModel(color, number);
+    this.model = new SkierModel(look, number);
     scene.add(this.model.group, this.trail.mesh);
   }
 

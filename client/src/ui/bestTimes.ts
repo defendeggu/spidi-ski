@@ -1,6 +1,7 @@
-import type { Discipline } from '@spidi-ski/shared';
+import { PHYSICS, type Discipline, type Replay } from '@spidi-ski/shared';
+import type { GhostRun } from '../game/others';
 
-/** Local best time of one piste and discipline (concept 6.3; the server-side leaderboard follows in M6). */
+/** Local best time of one piste and discipline (concept 6.3; the leaderboard of the server is in api.ts). */
 export interface BestTime {
   ms: number;
   /** split times of that run (ms) */
@@ -63,4 +64,25 @@ export function submitTime(track: string, disc: Discipline, run: Omit<BestTime, 
 export function formatDiff(ms: number) {
   const s = Math.abs(ms) / 1000;
   return `${ms < 0 ? '−' : '+'}${s.toFixed(2)}`;
+}
+
+const ghostKey = (track: string, disc: Discipline) => `spidi-ski-ghost:${key(track, disc)}`;
+
+/** Keeps the replay of a new best time as the own ghost. */
+export function saveGhost(track: string, disc: Discipline, run: GhostRun, store = storage()) {
+  try {
+    store?.setItem(ghostKey(track, disc), JSON.stringify({ ...run, physics: PHYSICS }));
+  } catch {
+    /* storage full: only the ghost is missing */
+  }
+}
+
+/** The own best run, null if there is none that fits the present physics. */
+export function ownGhost(track: string, disc: Discipline, store = storage()): GhostRun | null {
+  try {
+    const g = JSON.parse(store?.getItem(ghostKey(track, disc)) ?? 'null') as (Replay & GhostRun & { physics: number }) | null;
+    return g && g.physics === PHYSICS && typeof g.inputs === 'string' && typeof g.lane === 'number' ? { name: String(g.name), ms: Number(g.ms), lane: g.lane, inputs: g.inputs } : null;
+  } catch {
+    return null;
+  }
 }

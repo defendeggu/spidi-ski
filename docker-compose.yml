@@ -9,8 +9,10 @@ services:
     environment:
       # Adresse des eigenen Reverse-Proxys (leer: X-Forwarded-For wird ignoriert)
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # off: keine Spielerprofile auf dem Server
+      PROFILES: ${PROFILES:-on}
     volumes:
-      # permanente Daten (ab M6: leaderboard.json, profiles.json; git-ignoriert)
+      # permanente Daten (leaderboard.json, replays/, profiles.json; git-ignoriert)
       - ./data:/app/data
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true

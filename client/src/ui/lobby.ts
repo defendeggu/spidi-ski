@@ -4,16 +4,17 @@ import { gamepads, input } from '../input/input';
 import { isPlayStation } from '../input/padMapping';
 import { deviceLabel, MAX_SEATS, type Device } from '../input/seats';
 import { isTouchDevice, requestTilt } from '../input/touch';
-import { cssColor, seatColor } from '../render/skierModel';
+import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
 import { html } from './html';
-import type { Mode } from './menus';
+import type { PickMode } from './menus';
+import { chooseProfile, seatPlayer } from './players';
 
 /** A second press of the join button continues, but not right after joining (double presses). */
 const CONTINUE_AFTER_MS = 400;
 
-export type LobbyMode = Mode | 'network';
-const TITLES: Record<LobbyMode, string> = { race: 'Rennen', training: 'Training', network: 'Netzwerk' };
+export type LobbyMode = PickMode | 'network';
+const TITLES: Record<LobbyMode, string> = { race: 'Rennen', training: 'Training', cup: 'Weltcup', network: 'Netzwerk' };
 
 /**
  * Local lobby (concept 5.4): every device that presses its button takes the next free seat (colour,
@@ -34,14 +35,16 @@ export function showLobby(app: App, mode: LobbyMode) {
   const render = () => {
     const n = seats.count;
     const cards = seats.seats.map((d, i) => {
-      const color = cssColor(seatColor(i));
+      const who = seatPlayer(app.prefs, i);
+      const color = cssColor(suitColor(who.look));
       if (!d && n >= max) return '';
       if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Leertaste · Enter · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
       const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
       const label = deviceLabel(d, pad ? (isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad') : 'Gamepad');
       return html`<div class="seat taken" style="--c:${color}">
         <i class="seat-suit"></i>
-        <input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${app.prefs.names[i]}" aria-label="Name Spieler ${i + 1}" />
+        ${who.profile ? html`<b>${who.name}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
+        ${app.prefs.profiles.length ? html`<button class="seat-help" data-a="profile" data-seat="${i}" title="Nächstes Profil">${who.profile ? 'Profil wechseln' : 'Gast · Profil wählen'}</button>` : ''}
         <small>${label}</small>
         <button class="seat-help ${app.prefs.help[i] ? 'sel' : ''}" data-a="help" data-seat="${i}" aria-pressed="${app.prefs.help[i] ? 'true' : 'false'}"
           title="Für Kinder: lenkt sanft zur Ideallinie, keine Stürze. Zählt nicht als Bestzeit.">Hilfe ${app.prefs.help[i] ? 'an' : 'aus'}</button>
@@ -71,6 +74,16 @@ export function showLobby(app: App, mode: LobbyMode) {
         const v = (el as HTMLInputElement).value.trim().slice(0, 16);
         app.prefs.names[seat] = v || `Spieler ${seat + 1}`;
         app.savePrefs();
+      },
+      profile: (el) => {
+        // guest → first profile → … → guest; the ones of the other seats are left out
+        const seat = Number(el.dataset.seat);
+        const now = app.prefs.seatProfile[seat];
+        const taken = seats.seats.flatMap((s, i) => (s && i !== seat ? [app.prefs.seatProfile[i]] : []));
+        const free = [null, ...app.prefs.profiles.map((p) => p.id).filter((id) => !taken.includes(id))];
+        chooseProfile(app.prefs, seat, free[(free.indexOf(now) + 1) % free.length]);
+        app.savePrefs();
+        render();
       },
       help: (el) => {
         const seat = Number(el.dataset.seat);

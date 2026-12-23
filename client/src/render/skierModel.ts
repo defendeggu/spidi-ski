@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Vec3 } from '@spidi-ski/shared';
+import { GEAR, seatLook, type Look, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
@@ -13,9 +13,10 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _c = new THREE.Vector3();
 
-/** Suit colours of the player slots (concept 5.4), four on one device and up to eight in the network. */
-export const SUIT_COLORS = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a, 0x9b3fd6, 0xf07a1a, 0x12b5b0, 0xe85aa8];
-export const seatColor = (seat: number) => SUIT_COLORS[seat % SUIT_COLORS.length];
+/** Colour a player is recognised by: his suit. */
+export const suitColor = (look: Look) => GEAR.suit[look.suit].color;
+/** size of the small figure (children) */
+const SMALL = 0.8;
 export const cssColor = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** The surface is the same for every skier: built once, kept for the whole session. */
@@ -76,9 +77,13 @@ export class SkierModel {
   private mats: THREE.Material[] = [];
   private bib: THREE.Texture;
 
-  constructor(color = SUIT_COLORS[0], number = 1) {
+  constructor(look: Look = seatLook(0), number = 1) {
+    const color = suitColor(look);
     const suit = new THREE.Color(color);
     const colors: GearColors = { suit, dark: new THREE.Color(0x161b28), light: new THREE.Color(0xf4f6fa) };
+    const helmet = { ...colors, suit: new THREE.Color(GEAR.helmet[look.helmet].color) };
+    const skis = { ...colors, suit: new THREE.Color(GEAR.ski[look.ski].color) };
+    if (look.small) this.group.scale.setScalar(SMALL);
     const boot = suit.clone().multiplyScalar(0.16).lerp(colors.dark, 0.35);
     const own = <M extends THREE.Material>(m: M) => {
       this.mats.push(m);
@@ -108,7 +113,7 @@ export class SkierModel {
     // no environment map: the lens glows a little in its own colours instead of mirroring the sky
     const lens = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, emissive: 0x2a1220, side: THREE.DoubleSide }));
     const bone = (n: (typeof BONES)[number]) => this.bones[BONES.indexOf(n)];
-    const head = headGeometry(colors);
+    const head = headGeometry(helmet);
     add(bone('head'), head.shell, glossy);
     add(bone('head'), head.matte, gear);
     add(bone('head'), head.lens, lens);
@@ -116,7 +121,7 @@ export class SkierModel {
       add(bone(`shin${side}`), cuffGeometry(colors, boot, BODY.shin), glossy);
       const ski = new THREE.Group();
       add(ski, footGeometry(colors, boot), glossy);
-      add(ski, skiGeometry(colors), glossy);
+      add(ski, skiGeometry(skis), glossy);
       const pole = new THREE.Group();
       add(pole, poleGeometry(colors), gear);
       this.skis.push(ski);

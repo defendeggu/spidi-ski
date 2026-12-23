@@ -1,13 +1,24 @@
+import { parseProfile, type Discipline, type Profile } from '@spidi-ski/shared';
+
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
 
 export type CameraMode = 'chase' | 'helmet';
+
+/** race alone against nobody, the own best run or the best one of the leaderboard */
+export type GhostMode = 'off' | 'own' | 'best';
 
 export interface Prefs {
   /** names of the four seats in the lobby */
   names: string[];
   /** children's help mode per seat */
   help: boolean[];
+  /** player profiles of this browser (concept 6.4), and which one sits on which seat (null: guest) */
+  profiles: Profile[];
+  seatProfile: (string | null)[];
+  /** last choice of discipline and ghost */
+  discipline: Discipline;
+  ghost: GhostMode;
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
@@ -28,6 +39,10 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   names: DEFAULT_NAMES,
   help: [false, false, false, false],
+  profiles: [],
+  seatProfile: [null, null, null, null],
+  discipline: 'abfahrt',
+  ghost: 'own',
   graphics: 'auto',
   deadZone: 0.15,
   camera: 'chase',
@@ -38,7 +53,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
 export function parsePrefs(raw: string | null): Prefs {
-  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES], help: [...DEFAULT_PREFS.help] };
+  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES], help: [...DEFAULT_PREFS.help], profiles: [], seatProfile: [...DEFAULT_PREFS.seatProfile] };
   if (!raw) return p;
   try {
     const o = JSON.parse(raw) as Partial<Prefs> & { name?: unknown };
@@ -48,6 +63,10 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
     if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
+    if (Array.isArray(o.profiles)) p.profiles = o.profiles.map(parseProfile).filter((x) => x !== null);
+    if (Array.isArray(o.seatProfile)) o.seatProfile.slice(0, 4).forEach((id, i) => (p.seatProfile[i] = p.profiles.some((x) => x.id === id) ? id : null));
+    if (o.discipline === 'abfahrt' || o.discipline === 'superg' || o.discipline === 'riesenslalom') p.discipline = o.discipline;
+    if (o.ghost === 'off' || o.ghost === 'own' || o.ghost === 'best') p.ghost = o.ghost;
     if (Array.isArray(o.help)) o.help.slice(0, 4).forEach((h, i) => (p.help[i] = h === true));
     if (Array.isArray(o.names)) o.names.slice(0, 4).forEach((n, i) => typeof n === 'string' && n.trim() && (p.names[i] = n.slice(0, 16)));
     // up to 0.3: one name for the single player

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, DT, EV, HZ, inSlipstream, makeInput, RACE, RACE_EV, raceMs, Sim, speedOf, standings,
-  type Discipline, type SkierInput, type SkierState, type TrackDef, type Vec3,
+  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, HZ, inSlipstream, makeInput, PHYSICS, RACE, RACE_EV, raceMs, Sim, speedOf, standings, startLane,
+  type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
-import { draftPos, NetOther, type OtherSkier } from './game/others';
+import { draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
 import { Overview } from './game/overview';
 import { poseOf, Rider } from './game/rider';
 import { input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
@@ -15,7 +15,7 @@ import type { NetRace } from './net/netRace';
 import { graphics, renderer, renderViewports, setRenderScale, targetFps, type Viewport } from './renderer';
 import { SnowParticles } from './render/particles';
 import { RenderScale } from './render/renderScale';
-import { cssColor, seatColor } from './render/skierModel';
+import { cssColor, suitColor } from './render/skierModel';
 import { TrackView } from './render/trackView';
 import type { BestTime } from './ui/bestTimes';
 import { DebugOverlay } from './ui/debug';
@@ -25,8 +25,11 @@ import type { Prefs } from './ui/prefs';
 export interface PlayerSetup {
   name: string;
   slot: DeviceSlot;
-  /** lobby seat (network: index in the race): suit colour and start number */
+  /** lobby seat (network: index in the race): start number */
   seat: number;
+  look: Look;
+  /** profile that gets the medals */
+  profile?: string;
   /** children's help mode */
   help: boolean;
 }
@@ -53,12 +56,16 @@ export interface GameOptions {
   touchSteer: Prefs['touchSteer'];
   /** network race: common clock, the skiers of the other devices, results from the server */
   net?: NetRace;
+  /** replay to race against */
+  ghost?: GhostRun;
 }
 
 /** Result of one player's run. */
 export interface RunResult {
   name: string;
   seat: number;
+  color: number;
+  profile?: string;
   ms: number;
   /** ran out of time */
   dnf: boolean;
@@ -73,8 +80,13 @@ export const RESULT_DELAY = 2500;
 /** other skiers closer than this to a camera fade out (m), down to GHOST_MIN opacity */
 const GHOST_NEAR = 9;
 const GHOST_MIN = 0.3;
+/** a ghost stays see-through at any distance, but must stand out against the snow */
+const GHOST_MAX = 0.65;
 /** the spectators are heard from this far before the finish line (m) */
 const CROWD_HEARD = 180;
+
+/** ghosts ride in midnight blue with turquoise gear: pale colours vanish on the snow */
+const GHOST_LOOK: Look = { suit: 8, helmet: 6, ski: 6, small: false };
 
 /** Snapshot of a skier for interpolating between two ticks. */
 interface Snap {
@@ -86,6 +98,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface Player extends FeedbackTarget {
   setup: PlayerSetup;
+  color: number;
   rider: Rider;
   cam: ChaseCamera;
   camera: THREE.PerspectiveCamera;
@@ -103,6 +116,7 @@ export class Game {
   readonly view: TrackView;
   readonly players: Player[];
   readonly others: OtherSkier[] = [];
+  private ghost: Ghost | null = null;
   private acc = 0;
   private raf = 0;
   private last = 0;
@@ -134,27 +148,27 @@ export class Game {
     this.rects = viewportRects(n, opts.split2 === 'side');
     // one shadow pass per viewport: with 3–4 fields only the skiers and buildings cast shadows
     if (n >= 3 && graphics !== 'high') this.view.setTreeShadows(false);
+    // everybody recognisable: a suit colour appears only once
+    const net = opts.net;
+    const looks = net ? distinctLooks(net.slots.map((s) => s.look)) : distinctLooks(opts.players.map((p) => p.look));
     this.players = opts.players.map((setup, i) => {
-      const color = seatColor(setup.seat);
+      const look = net ? looks[setup.seat] : looks[i];
+      const color = suitColor(look);
       const sk = this.sim.skiers[i];
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
       if (i === 0) cam.mode = input.prefs.camera;
-      const label = opts.mode === 'race' ? `${opts.track.name} · Rennen` : opts.track.name;
+      const label = `${opts.track.name} · ${opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}`;
       const named = !solo || !!opts.net;
       const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
       return {
-        setup, cam, hud, rider: new Rider(scene, this.snow, i, color, setup.seat + 1),
+        setup, cam, hud, color, rider: new Rider(scene, this.snow, i, look, setup.seat + 1),
         camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), prev: snap(sk), pad: setup.slot.pad, first: i === 0,
       };
     });
-    const net = opts.net;
-    if (net)
-      for (const s of net.others) {
-        const color = seatColor(s.idx);
-        this.others.push(new NetOther(s.name, color, new Rider(scene, this.snow, 100 + s.idx, color, s.idx + 1), net, s.idx));
-      }
+    if (net) for (const s of net.others) this.others.push(new NetOther(s.name, suitColor(looks[s.idx]), new Rider(scene, this.snow, 100 + s.idx, looks[s.idx], s.idx + 1), net, s.idx));
+    if (opts.ghost) this.ghost = new Ghost(opts.ghost, new Rider(scene, this.snow, 200, GHOST_LOOK, 0, true), opts.track.id, opts.discipline);
     if (n === 3) {
       const rect: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
       this.overview = new Overview(hudLayer, rect);
@@ -225,7 +239,7 @@ export class Game {
       p.hud.message('', performance.now(), 0.01);
       p.rider.reset();
     });
-    for (const o of this.others) o.rider.reset();
+    this.ghost?.restart();
     this.snow.clear();
     this.acc = 0;
   }
@@ -296,8 +310,9 @@ export class Game {
     const alpha = this.acc / DT;
     const now = performance.now();
     for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha);
+    this.ghost?.update(dt, sim.raceTick, alpha);
     const order = standings([...sim.racers, ...this.others.map((o) => o.racer)], [...sim.skiers, ...this.others].map((s) => s.s));
-    this.overview?.update(sim, order, this.players.map((p) => ({ name: p.setup.name, color: seatColor(p.setup.seat) })), dt);
+    this.overview?.update(sim, order, this.players.map((p) => ({ name: p.setup.name, color: p.color })), dt);
     this.snow.update(dt);
     this.view.animate(dt, raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0);
     this.players.forEach((p, i) => this.showPlayer(p, i, alpha, dt, now, events[i], raceEvents[i], order));
@@ -321,8 +336,24 @@ export class Game {
   private results(): RunResult[] {
     return this.players.map((p, i) => {
       const r = this.sim.racers[i];
-      return { name: p.setup.name, seat: p.setup.seat, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, help: p.setup.help };
+      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, help: p.setup.help };
     });
+  }
+
+  /** The race for the leaderboard: everybody's inputs, because their slipstreams depend on each other. */
+  submission(): Submission {
+    const { sim, opts } = this;
+    const end = Math.max(0, ...sim.racers.map((r) => r.endTicks));
+    return {
+      trackId: opts.track.id, discipline: opts.discipline, physics: PHYSICS,
+      runs: this.players.map((p, i) => ({ name: p.setup.name, help: p.setup.help, ms: sim.racers[i].finishMs, inputs: encodeInputs(sim.logs[i].slice(0, end)) })),
+    };
+  }
+
+  /** The ride of one player as a ghost. */
+  ghostOf(i: number): GhostRun {
+    const r = this.sim.racers[i];
+    return { name: this.players[i].setup.name, ms: r.finishMs, lane: startLane(i, this.players.length), inputs: encodeInputs(this.sim.logs[i].slice(0, r.endTicks)) };
   }
 
   private switchCamera(i: number) {
@@ -379,15 +410,15 @@ export class Game {
   onPrefsChanged: () => void = () => {};
 
   private render() {
-    const riders = [...this.players.map((p) => p.rider), ...this.others.map((o) => o.rider)];
+    const riders = [...this.players.map((p) => p.rider), ...this.others.map((o) => o.rider), ...(this.ghost ? [this.ghost.rider] : [])];
     const seen = this.others.map((o) => o.shown !== null);
     /** everybody visible except `own` in the helmet view; others close to the camera turn see-through */
     const show = (own: Rider | null, helmet: boolean, eye: THREE.Vector3 | null) =>
       riders.forEach((q, j) => {
         const k = j - this.players.length;
-        q.model.group.visible = !(q === own && helmet) && (k < 0 || seen[k]);
+        q.model.group.visible = !(q === own && helmet) && (k < 0 || (seen[k] ?? true));
         const near = !eye || q === own ? 1 : Math.max(GHOST_MIN, Math.min(1, eye.distanceTo(q.model.group.position) / GHOST_NEAR));
-        q.model.setOpacity(q.ghost ? Math.min(GHOST_MIN, near) : near);
+        q.model.setOpacity(q.ghost ? Math.min(GHOST_MAX, near) : near);
       });
     const views: Viewport[] = this.players.map((p, i) => {
       const c = p.cam;
@@ -440,6 +471,7 @@ export class Game {
       p.rider.dispose();
     }
     for (const o of this.others) o.rider.dispose();
+    this.ghost?.rider.dispose();
     this.view.dispose();
   }
 }
