@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, HZ, inSlipstream, makeInput, PHYSICS, RACE, RACE_EV, raceMs, Sim, speedOf, standings, startLane,
-  type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
+  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, Sim, speedOf, standings, startLane,
+  type BotLevel, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
-import { draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
+import { BotSkier, draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
 import { Overview } from './game/overview';
 import { poseOf, Rider } from './game/rider';
 import { input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
@@ -32,12 +32,14 @@ export interface PlayerSetup {
   profile?: string;
   /** children's help mode */
   help: boolean;
+  /** faster rider (ACE_TUNING): his race counts for no list */
+  ace?: boolean;
 }
 
 /** Control hint of a player's devices for the bottom of his field. */
 function hintFor(slot: DeviceSlot, solo: boolean) {
-  if (slot.keys === 1 && !solo) return '←/→ lenken · ↑ Hocke · ↓ bremsen · Enter abstossen/springen · Shift rechts Kamera';
-  if (slot.keys !== null) return 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera · Esc Pause';
+  if (slot.keys === 1 && !solo) return 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera';
+  if (slot.keys !== null) return `←/→ lenken · ↑ Hocke · ↓ bremsen · Enter abstossen/springen · Shift rechts Kamera${solo ? ' · Esc Pause' : ''}`;
   return 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen/springen · △ Kamera';
 }
 
@@ -58,6 +60,8 @@ export interface GameOptions {
   net?: NetRace;
   /** replay to race against */
   ghost?: GhostRun;
+  /** computer opponents */
+  bots?: { count: number; level: BotLevel };
 }
 
 /** Result of one player's run. */
@@ -72,7 +76,12 @@ export interface RunResult {
   splits: number[];
   missed: number;
   crashes: number;
+  /** longest landed jump (m), 0 = none */
+  jump: number;
   help: boolean;
+  /** computer opponent */
+  bot?: boolean;
+  ace?: boolean;
 }
 
 /** time between crossing the finish line and the result screen (ms) */
@@ -82,11 +91,21 @@ const GHOST_NEAR = 9;
 const GHOST_MIN = 0.3;
 /** a ghost stays see-through at any distance, but must stand out against the snow */
 const GHOST_MAX = 0.65;
+/** a push within this many ticks after the start signal is praised */
+const PERFECT_START = 9;
 /** the spectators are heard from this far before the finish line (m) */
 const CROWD_HEARD = 180;
 
 /** ghosts ride in midnight blue with turquoise gear: pale colours vanish on the snow */
-const GHOST_LOOK: Look = { suit: 8, helmet: 6, ski: 6, small: false };
+const GHOST_LOOK: Look = { suit: 8, helmet: 6, ski: 6, small: false, female: false };
+
+/** computer opponents: short names, start numbers after the four seats */
+const BOT_NAMES = ['Flocke', 'Gian', 'Vreni', 'Pulver', 'Nora', 'Ueli', 'Lia', 'Reto', 'Mira'];
+const BOT_SEAT = 4;
+function botLook(seed: number, k: number): Look {
+  const r = (n: number) => (seed * 7 + k * 5 + n * 3) % 8;
+  return { suit: k === 0 && seed % 4 === 0 ? GEAR.suit.length - 1 : r(1), helmet: r(2), ski: r(3), small: false, female: (seed + k) % 2 === 0 };
+}
 
 /** Snapshot of a skier for interpolating between two ticks. */
 interface Snap {
@@ -116,6 +135,9 @@ export class Game {
   readonly view: TrackView;
   readonly players: Player[];
   readonly others: OtherSkier[] = [];
+  private readonly bots: BotSkier[] = [];
+  /** varies line and mistakes of the opponents from race to race */
+  private botSeed = Math.floor(Math.random() * 1000);
   private ghost: Ghost | null = null;
   private acc = 0;
   private raf = 0;
@@ -150,7 +172,7 @@ export class Game {
     if (n >= 3 && graphics !== 'high') this.view.setTreeShadows(false);
     // everybody recognisable: a suit colour appears only once
     const net = opts.net;
-    const looks = net ? distinctLooks(net.slots.map((s) => s.look)) : distinctLooks(opts.players.map((p) => p.look));
+    const looks = net ? distinctLooks(net.slots.map((s) => s.look)) : distinctLooks([...opts.players.map((p) => p.look), ...Array.from({ length: this.botCount }, (_, k) => botLook(this.botSeed, k))]);
     this.players = opts.players.map((setup, i) => {
       const look = net ? looks[setup.seat] : looks[i];
       const color = suitColor(look);
@@ -167,7 +189,15 @@ export class Game {
         camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), prev: snap(sk), pad: setup.slot.pad, first: i === 0,
       };
     });
+    const lanes = net ? net.slots.map((s) => s.lane) : this.sim.skiers.map((_, i) => startLane(i, this.sim.skiers.length));
+    this.view.buildStart(lanes);
     if (net) for (const s of net.others) this.others.push(new NetOther(s.name, suitColor(looks[s.idx]), new Rider(scene, this.snow, 100 + s.idx, looks[s.idx], s.idx + 1), net, s.idx));
+    for (let k = 0; k < this.botCount; k++) {
+      const look = looks[n + k], name = BOT_NAMES[(this.botSeed + k * 2) % BOT_NAMES.length];
+      const bot = new BotSkier(name, suitColor(look), new Rider(scene, this.snow, 100 + k, look, BOT_SEAT + k + 1), () => this.sim, n + k);
+      this.bots.push(bot);
+      this.others.push(bot);
+    }
     if (opts.ghost) this.ghost = new Ghost(opts.ghost, new Rider(scene, this.snow, 200, GHOST_LOOK, 0, true), opts.track.id, opts.discipline);
     if (n === 3) {
       const rect: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
@@ -182,13 +212,20 @@ export class Game {
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
+  /** computer opponents in this race */
+  get botCount() {
+    return this.opts.mode === 'race' && !this.opts.net ? (this.opts.bots?.count ?? 0) : 0;
+  }
+
   private newSim() {
     const o = this.opts;
-    return new Sim(o.track, o.players.length, this.sim?.tuning, {
+    return new Sim(o.track, o.players.length + this.botCount, this.sim?.tuning, {
       discipline: o.discipline,
       countdownMs: o.mode === 'race' ? RACE.countdownMs : 0,
       timeLimit: o.mode === 'race',
       help: o.players.map((p) => p.help),
+      ace: o.players.map((p) => p.ace === true),
+      bots: this.botCount,
       lanes: o.net?.own.map((s) => s.lane),
       draftFromInput: !!o.net,
     });
@@ -210,7 +247,7 @@ export class Game {
       this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
-    if (this.opts.mode === 'training') for (const p of this.players) p.hud.message('Abstossen: Leertaste / Enter / ✕ / A', performance.now(), 3);
+    if (this.opts.mode === 'training') for (const p of this.players) p.hud.message('Abstossen: Enter / Leertaste / ✕ / A', performance.now(), 3);
   }
 
   resume() {
@@ -223,11 +260,13 @@ export class Game {
 
   pause() {
     this.paused = true;
+    audio.music.play(null);
     audio.stopRide();
   }
 
   /** Back to the start with a fresh simulation (keeps the live tuning of the debug overlay). */
   restart() {
+    this.botSeed++;
     this.sim = this.newSim();
     this.doneAt = 0;
     this.players.forEach((p, i) => {
@@ -239,6 +278,7 @@ export class Game {
       p.hud.message('', performance.now(), 0.01);
       p.rider.reset();
     });
+    this.bots.forEach((b) => b.restart());
     this.ghost?.restart();
     this.snow.clear();
     this.acc = 0;
@@ -287,7 +327,7 @@ export class Game {
       if (c.camera) this.switchCamera(i);
     });
 
-    const sim = this.sim, net = this.opts.net;
+    const sim = this.sim, net = this.opts.net, n = this.players.length;
     let events = sim.skiers.map(() => 0);
     let raceEvents = sim.skiers.map(() => 0);
     let first = true;
@@ -296,7 +336,8 @@ export class Game {
     while (this.acc >= DT) {
       this.acc -= DT;
       this.players.forEach((p, i) => (p.prev = snap(sim.skiers[i])));
-      sim.step(controls.map((c, i) => this.inputFor(i, c, first)));
+      this.bots.forEach((b) => b.beforeTick());
+      sim.step([...controls.map((c, i) => this.inputFor(i, c, first)), ...this.botInputs()]);
       if (first) input.tickDone();
       first = false;
       events = events.map((e, i) => e | sim.skiers[i].events);
@@ -309,21 +350,28 @@ export class Game {
 
     const alpha = this.acc / DT;
     const now = performance.now();
-    for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha);
+    for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha, alpha);
     this.ghost?.update(dt, sim.raceTick, alpha);
-    const order = standings([...sim.racers, ...this.others.map((o) => o.racer)], [...sim.skiers, ...this.others].map((s) => s.s));
+    const order = standings([...sim.racers.slice(0, n), ...this.others.map((o) => o.racer)], [...sim.skiers.slice(0, n), ...this.others].map((s) => s.s));
     this.overview?.update(sim, order, this.players.map((p) => ({ name: p.setup.name, color: p.color })), dt);
     this.snow.update(dt);
-    this.view.animate(dt, raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0);
+    // a new best time of a player on this device brings the house down
+    const best = this.opts.best;
+    const record = raceEvents.slice(0, n).some((e, i) => e & RACE_EV.finish && best && sim.racers[i].finishMs < best.ms && !this.players[i].setup.help);
+    const lead = Math.min(...[...sim.skiers, ...this.others].map((s) => Math.abs(sim.course.finishS - s.s)));
+    this.view.animate(dt, record ? 2 : raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0, Math.max(0, 1 - lead / CROWD_HEARD));
+    this.view.showStart(sim.waiting ? Math.ceil((sim.startTick - sim.tick) / HZ) : 0, dt);
     this.players.forEach((p, i) => this.showPlayer(p, i, alpha, dt, now, events[i], raceEvents[i], order));
+    // music while they wait in the start house, then only wind and skis
+    audio.music.play(sim.waiting ? 'start' : null);
     // the wind follows player 1 (one set of loops is enough also in splitscreen)
     const s0 = sim.skiers[0];
     audio.ride(sim.waiting ? 0 : speedOf(s0), s0.slip, s0.grounded);
     // the crowd at the finish: audible from CROWD_HEARD metres before the line
     audio.crowd(Math.max(0, 1 - Math.abs(sim.course.finishS - s0.s) / CROWD_HEARD), dt);
-    if (raceEvents.some((e) => e & RACE_EV.finish)) audio.cheerUp();
+    if (raceEvents.some((e) => e & RACE_EV.finish)) audio.cheerUp(record);
     // result screen a moment after the last player crossed the line (network: when the server says so)
-    if (this.opts.mode === 'race' && !net && sim.done) {
+    if (this.opts.mode === 'race' && !net && sim.racers.slice(0, n).every((r) => r.finishMs || r.dnf)) {
       if (!this.doneAt) this.doneAt = now;
       else if (now - this.doneAt > RESULT_DELAY) {
         this.doneAt = Infinity;
@@ -333,11 +381,24 @@ export class Game {
     this.render();
   }
 
+  private botInputs() {
+    const { sim, opts } = this;
+    return this.bots.map((b) => (b.racer.finishMs || b.racer.dnf ? makeInput(0, 0, 1) : opponentInput(sim, b.idx, opts.bots!.level, this.botSeed)));
+  }
+
+  /** Players first, then the computer opponents. */
   private results(): RunResult[] {
-    return this.players.map((p, i) => {
+    // opponents still on their way ride on without a picture, so everybody has a time
+    while (this.bots.length && !this.sim.done) this.sim.step([...this.players.map(() => makeInput(0, 0, 1)), ...this.botInputs()]);
+    const own = this.players.map((p, i) => {
       const r = this.sim.racers[i];
-      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, help: p.setup.help };
+      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace };
     });
+    const bots = this.bots.map((b, k) => {
+      const r = this.sim.racers[b.idx];
+      return { name: b.name, seat: BOT_SEAT + k, color: b.color, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: false, bot: true };
+    });
+    return [...own, ...bots];
   }
 
   /** The race for the leaderboard: everybody's inputs, because their slipstreams depend on each other. */
@@ -346,14 +407,17 @@ export class Game {
     const end = Math.max(0, ...sim.racers.map((r) => r.endTicks));
     return {
       trackId: opts.track.id, discipline: opts.discipline, physics: PHYSICS,
-      runs: this.players.map((p, i) => ({ name: p.setup.name, help: p.setup.help, ms: sim.racers[i].finishMs, inputs: encodeInputs(sim.logs[i].slice(0, end)) })),
+      runs: sim.racers.map((r, i) => ({
+        ...(i < this.players.length ? { name: this.players[i].setup.name, help: this.players[i].setup.help } : { name: this.others[i - this.players.length].name, help: false, bot: true }),
+        ms: r.finishMs, inputs: encodeInputs(sim.logs[i].slice(0, end)),
+      })),
     };
   }
 
   /** The ride of one player as a ghost. */
   ghostOf(i: number): GhostRun {
     const r = this.sim.racers[i];
-    return { name: this.players[i].setup.name, ms: r.finishMs, lane: startLane(i, this.players.length), inputs: encodeInputs(this.sim.logs[i].slice(0, r.endTicks)) };
+    return { name: this.players[i].setup.name, ms: r.finishMs, lane: startLane(i, this.sim.skiers.length), inputs: encodeInputs(this.sim.logs[i].slice(0, r.endTicks)) };
   }
 
   private switchCamera(i: number) {
@@ -386,7 +450,9 @@ export class Game {
     else p.hud.countdown('');
     const tail = this.opts.mode === 'training' ? ' · Esc → Neustart' : this.opts.net && order.length > 1 ? ' · Warten auf die anderen' : '';
     raceFeedback(p, r, sim.course.gates.length, this.opts.best, raceEv, now, tail);
-    skierFeedback(p, sk, ev, speed, now);
+    skierFeedback(p, sk, ev, speed, now, r.bestJump);
+    if (ev & EV.start) p.hud.message(sim.raceTick <= PERFECT_START ? 'Perfekter Start!' : 'Guter Start!', now, 1.2);
+    else if (raceEv & RACE_EV.go && sim.startedEarly(i)) p.hud.message('Zu früh abgestossen', now, 1.2);
   }
 
   /** index of a player's next gate, null after the last one or the end of the run */

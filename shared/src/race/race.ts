@@ -1,6 +1,6 @@
 import { clamp } from '../math';
 import type { Track } from '../track/track';
-import { GATE_WIDTH, type Discipline } from '../trackSchema';
+import { GATE_PANEL, GATE_WIDTH, type Discipline } from '../trackSchema';
 
 /**
  * Race rules (concept chapter 5): countdown, gates with time penalty, split times and the finish line.
@@ -23,6 +23,8 @@ export const RACE = {
   autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55 } as Record<Discipline, number>,
   /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
   autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55 } as Record<Discipline, number>,
+  /** … and less in a bend: half as far at this radius (m) */
+  autoBendRadius: 45,
   /** keep this much room between a gate pole and the piste edge (m) */
   edgeRoom: 2,
 } as const;
@@ -59,7 +61,8 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
       // keep away from kicker lips: a gate in the air cannot be passed
       if (track.inJump(s, 25)) continue;
       const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
-      gates.push({ s, d: side * room * RACE.autoSwing[discipline], width });
+      const bend = 1 / (1 + Math.abs(track.curvature[Math.round(s)]) * RACE.autoBendRadius);
+      gates.push({ s, d: side * room * RACE.autoSwing[discipline] * bend, width });
       side = -side;
     }
   }
@@ -98,6 +101,9 @@ export const RACE_EV = {
   finish: 32,
   /** out of time: did not finish */
   dnf: 64,
+  /** hit a gate pole or its panel; only brushed it */
+  hook: 128,
+  brush: 256,
 } as const;
 
 export interface RacerState {
@@ -115,12 +121,14 @@ export interface RacerState {
   /** did not finish (time limit of the race) */
   dnf: boolean;
   crashes: number;
+  /** longest landed jump (m), 0 = none */
+  bestJump: number;
   /** RACE_EV bits of the last tick */
   events: number;
 }
 
 export function createRacer(startTick: number): RacerState {
-  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, endTicks: 0, dnf: false, crashes: 0, events: 0 };
+  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, endTicks: 0, dnf: false, crashes: 0, bestJump: 0, events: 0 };
 }
 
 /** Race time (ms) at a tick, penalties included. */
@@ -129,17 +137,26 @@ export function raceMs(r: RacerState, tick: number, dt: number) {
   return Math.max(0, tick - r.startTick) * dt * 1000 + r.missed * RACE.gatePenaltyMs;
 }
 
+/** Distance (m) of a crossing point from the panels of a gate, 0 = right into one. */
+export function panelDistance(g: Gate, d: number) {
+  const a = Math.abs(d - g.d) - g.width / 2;
+  return Math.max(0, -a, a - GATE_PANEL);
+}
+
+/** Lateral position where the way between two ticks crosses a line across the piste. */
+export const crossingAt = (line: number, from: { s: number; d: number }, to: { s: number; d: number }) =>
+  from.d + (to.d - from.d) * clamp((line - from.s) / Math.max(1e-6, to.s - from.s), 0, 1);
+
 /**
  * Checks what a skier passed between two ticks: gates (the crossing point must lie between the poles),
  * split lines and the finish line. `from` and `to` are (s, d) on the piste.
  */
 export function progressRacer(r: RacerState, course: Course, from: { s: number; d: number }, to: { s: number; d: number }, tick: number, dt: number) {
   if (r.finishMs || r.dnf) return;
-  const crossD = (line: number) => from.d + (to.d - from.d) * clamp((line - from.s) / Math.max(1e-6, to.s - from.s), 0, 1);
   while (r.nextGate < course.gates.length && to.s >= course.gates[r.nextGate].s) {
     const g = course.gates[r.nextGate++];
     // only a crossing from above counts; jumping past (a restart, teleport) is a miss
-    const inside = from.s < g.s && Math.abs(crossD(g.s) - g.d) <= g.width / 2;
+    const inside = from.s < g.s && Math.abs(crossingAt(g.s, from, to) - g.d) <= g.width / 2;
     if (inside) r.events |= RACE_EV.gate;
     else {
       r.missed++;

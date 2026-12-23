@@ -1,9 +1,9 @@
-import { angleDiff, clamp } from '../math';
-import { buildCourse, createRacer, lineOffset, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
-import { EV, headingOf, createSkier, inSlipstream, speedOf, stepSkier, type SkierState } from '../skier/skier';
-import { BTN, makeInput, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
+import { clamp } from '../math';
+import { buildCourse, createRacer, crossingAt, lineOffset, panelDistance, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
+import { EV, hitPole, createSkier, inSlipstream, speedOf, stepSkier, type SkierState } from '../skier/skier';
+import { BTN, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
 import { MAX_REPLAY_TICKS } from '../replay';
-import { DEFAULT_TUNING, HELP_TUNING, type Tuning } from '../skier/tuning';
+import { ACE_TUNING, DEFAULT_TUNING, HELP_TUNING, type Tuning } from '../skier/tuning';
 import { buildTrack, type Track } from '../track/track';
 import type { Discipline, TrackDef } from '../trackSchema';
 
@@ -14,7 +14,7 @@ export const DT = 1 / HZ;
 export const ticks = (ms: number) => Math.max(1, Math.round((ms / 1000) * HZ));
 
 /** Start position on the piste (m after the start line) and lateral spacing of several skiers. */
-export const START_S = 6;
+export const START_S = 3;
 export const START_SPACING = 4;
 
 /** Lateral start position of skier i of `count`, side by side around the centre line. */
@@ -29,8 +29,12 @@ export interface SimOptions {
   lanes?: readonly number[];
   /** children's help mode per skier */
   help?: readonly boolean[];
+  /** the faster rider (ACE_TUNING) per skier */
+  ace?: readonly boolean[];
   /** take the slipstream from the inputs (replays, network) instead of the other skiers in this simulation */
   draftFromInput?: boolean;
+  /** the last ones are computer opponents: they do not start the clock for the players */
+  bots?: number;
   /** race: who is too slow is out (RACE.dnfAfterFirstMs, RACE.maxMs), so every race ends */
   timeLimit?: boolean;
 }
@@ -51,6 +55,8 @@ export class Sim {
   tick = 0;
   /** packed inputs of each skier since the start signal, one per tick (replay, ghost, network) */
   readonly logs: number[][];
+  /** pushed too early, just before the start signal */
+  private readonly early: boolean[];
   private readonly line = (s: number) => lineOffset(this.course, s);
 
   constructor(
@@ -65,8 +71,15 @@ export class Sim {
     this.startTick = opts.countdownMs ? ticks(opts.countdownMs) : 0;
     this.dnfTick = opts.timeLimit ? this.startTick + ticks(RACE.maxMs) : Infinity;
     this.skiers = Array.from({ length: count }, (_, i) => createSkier(this.track, START_S, opts.lanes?.[i] ?? startLane(i, count)));
+    for (const sk of this.skiers) sk.startWindow = ticks(this.tuning.startPushMs);
+    this.early = this.skiers.map(() => false);
     this.logs = this.skiers.map(() => []);
     this.racers = this.skiers.map(() => createRacer(this.startTick));
+  }
+
+  /** Did a skier push too early, just before the start signal? */
+  startedEarly(i: number) {
+    return this.early[i];
   }
 
   /** Still in the countdown? */
@@ -93,7 +106,10 @@ export class Sim {
         if (left === 0) r.events |= RACE_EV.go;
         else if ((left + 1) % HZ === 0) r.events |= RACE_EV.beep;
       }
-      for (const sk of this.skiers) sk.events = 0;
+      this.skiers.forEach((sk, i) => {
+        sk.events = 0;
+        if (left < ticks(this.tuning.startEarlyMs) && (inputs[i]?.buttons ?? 0) & BTN.push) this.early[i] = true;
+      });
       return;
     }
     // slipstream from the positions before anybody moves, so the order of the skiers does not matter
@@ -104,6 +120,7 @@ export class Sim {
         const draft = pos.some((o, j) => j !== i && inSlipstream(pos[i], o, this.tuning));
         inp = { ...inp, buttons: (inp.buttons & ~BTN.draft) | (draft ? BTN.draft : 0) };
       }
+      if (this.raceTick === 1 && this.early[i]) inp = { ...inp, buttons: inp.buttons | BTN.early };
       // endless riding (training, menu) keeps only what fits into a replay
       if (this.raceTick <= MAX_REPLAY_TICKS) this.logs[i][this.raceTick - 1] = packInput(inp);
       this.stepOne(i, inp, this.tick);
@@ -114,12 +131,27 @@ export class Sim {
   private stepOne(i: number, inp: SkierInput, tick: number) {
     const sk = this.skiers[i], r = this.racers[i];
     const from = { s: sk.s, d: sk.d };
-    const help = this.opts.help?.[i];
-    stepSkier(sk, inp, this.track, help ? { ...this.tuning, ...HELP_TUNING } : this.tuning, DT, this.line);
-    if (sk.events & EV.crash && !r.finishMs && !r.dnf) r.crashes++;
+    const racing = !r.finishMs && !r.dnf;
+    const help = this.opts.help?.[i], ace = this.opts.ace?.[i];
+    const t = help || ace ? { ...this.tuning, ...(ace ? ACE_TUNING : {}), ...(help ? HELP_TUNING : {}) } : this.tuning;
+    stepSkier(sk, inp, this.track, t, DT, this.line);
+    const gate = r.nextGate;
     progressRacer(r, this.course, from, sk, tick, DT);
+    if (sk.crashTicks === 0 && !(sk.events & EV.restart) && sk.pos.y - this.track.heightAt(sk.pos.x, sk.pos.z, sk.hint).y < t.poleHeight) {
+      for (let k = gate; k < r.nextGate; k++) {
+        const g = this.course.gates[k];
+        // a teleport over several gates touches none
+        const gap = from.s < g.s && sk.s - from.s < 5 ? panelDistance(g, crossingAt(g.s, from, sk)) : Infinity;
+        if (gap > t.poleBrush) continue;
+        const hit = gap <= t.poleHit;
+        r.events |= hit ? RACE_EV.hook : RACE_EV.brush;
+        hitPole(sk, t, DT, hit);
+      }
+    }
+    if (racing && sk.events & EV.crash) r.crashes++;
+    if (racing && sk.events & EV.measured) r.bestJump = Math.max(r.bestJump, sk.jumpM);
     // the first one in the finish starts the clock for the others
-    if (r.events & RACE_EV.finish && this.dnfTick < Infinity) this.dnfTick = Math.min(this.dnfTick, tick + ticks(RACE.dnfAfterFirstMs));
+    if (r.events & RACE_EV.finish && this.dnfTick < Infinity && i < this.skiers.length - (this.opts.bots ?? 0)) this.dnfTick = Math.min(this.dnfTick, tick + ticks(RACE.dnfAfterFirstMs));
   }
 
   /** A skier is out: time limit, or the connection is gone. */
@@ -159,27 +191,7 @@ export class Sim {
     for (const s of this.skiers) {
       for (const v of [s.pos.x, s.pos.y, s.pos.z, s.vel.x, s.vel.y, s.vel.z, s.heading, s.tuck, s.brake, s.slip, s.airTicks, s.crashTicks]) add(v);
     }
-    for (const r of this.racers) for (const v of [r.nextGate, r.missed, r.finishMs]) add(v);
+    for (const r of this.racers) for (const v of [r.nextGate, r.missed, r.finishMs, r.bestJump]) add(v);
     return (h >>> 0).toString(16).padStart(8, '0');
   }
-}
-
-/** how far ahead the bot looks (m): tight gates need a short look */
-const BOT_LOOK: Record<Discipline, number> = { abfahrt: 22, superg: 22, riesenslalom: 14 };
-
-/**
- * A simple bot: aims at the racing line (through the gates) `look` metres ahead, tucks on the
- * straights, pushes at the start. Used by the piste tests (concept 10) and as a stand-in rider in the
- * menu background.
- */
-export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipline]): SkierInput {
-  const sk = sim.skiers[i];
-  const ahead = sk.s + look;
-  const c = sim.track.pointAt(ahead, lineOffset(sim.course, ahead));
-  // in the air: skis along the flight for a clean landing
-  const want = sk.grounded ? headingOf(c.x - sk.pos.x, c.z - sk.pos.z) : headingOf(sk.vel.x, sk.vel.z);
-  const diff = angleDiff(sk.heading, want);
-  const steer = clamp(-diff * 3, -1, 1);
-  const straight = Math.abs(diff) < 0.08;
-  return makeInput(steer, straight ? 1 : 0, 0, speedOf(sk) < 4 ? BTN.push : 0);
 }

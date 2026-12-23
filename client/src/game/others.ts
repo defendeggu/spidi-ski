@@ -13,10 +13,11 @@ export interface OtherSkier {
   readonly rider: Rider;
   readonly racer: Pick<RacerState, 'finishMs' | 'dnf'>;
   /** position for the standings (m along the piste, without the delay of the connection) */
-  s: number;
+  readonly s: number;
   /** where he is shown (slipstream); null: not yet seen */
-  shown: DraftPos | null;
-  update(dt: number, track: Track, raceTick: number): void;
+  readonly shown: DraftPos | null;
+  /** raceTick with fraction; alpha: the fraction alone */
+  update(dt: number, track: Track, raceTick: number, alpha: number): void;
 }
 
 /** Skier of another device: states from the server, shown a little in the past (concept 6.2). */
@@ -48,6 +49,53 @@ export class NetOther implements OtherSkier {
 }
 
 export const draftPos = (sk: Parameters<typeof speedOf>[0] & { s: number; d: number }): DraftPos => ({ s: sk.s, d: sk.d, speed: speedOf(sk) });
+
+/** Computer opponent: rides in the simulation of this device. */
+export class BotSkier implements OtherSkier {
+  private prev: { pos: Vec3; heading: number };
+
+  constructor(
+    readonly name: string,
+    readonly color: number,
+    readonly rider: Rider,
+    private readonly sim: () => Sim,
+    /** index in the simulation */
+    readonly idx: number,
+  ) {
+    this.prev = this.now();
+  }
+
+  private now() {
+    const sk = this.sim().skiers[this.idx];
+    return { pos: { ...sk.pos }, heading: sk.heading };
+  }
+  get racer() {
+    return this.sim().racers[this.idx];
+  }
+  get s() {
+    return this.sim().skiers[this.idx].s;
+  }
+  get shown() {
+    return draftPos(this.sim().skiers[this.idx]);
+  }
+
+  /** before every tick */
+  beforeTick() {
+    this.prev = this.now();
+  }
+
+  update(dt: number, track: Track, _raceTick: number, alpha: number) {
+    const sim = this.sim(), sk = sim.skiers[this.idx], p = this.prev;
+    const mix = (a: number, b: number) => a + (b - a) * alpha;
+    const pos = { x: mix(p.pos.x, sk.pos.x), y: mix(p.pos.y, sk.pos.y), z: mix(p.pos.z, sk.pos.z) };
+    this.rider.updateSeen(dt, track, poseOf(sk, pos, p.heading + angleDiff(p.heading, sk.heading) * alpha, sim.tuning.crashMs));
+  }
+
+  restart() {
+    this.beforeTick();
+    this.rider.reset();
+  }
+}
 
 /** A replay to race against. */
 export interface GhostRun extends Replay {

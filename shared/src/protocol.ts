@@ -36,6 +36,8 @@ export interface NetPlayer {
   /** children's help mode */
   help: boolean;
   look: Look;
+  /** rides with ACE_TUNING; counts for no list */
+  ace?: boolean;
 }
 
 export interface RoomSettings {
@@ -81,6 +83,7 @@ export interface NetSlot {
   name: string;
   help: boolean;
   look: Look;
+  ace?: boolean;
   /** lateral start position (m) */
   lane: number;
 }
@@ -118,6 +121,8 @@ export interface NetResult {
   splits: number[];
   missed: number;
   crashes: number;
+  /** longest landed jump (m), 0 = none */
+  jump: number;
 }
 
 export type ServerMsg =
@@ -183,7 +188,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!Array.isArray(o.players) || o.players.length < 1 || o.players.length > NET.maxPerClient) return null;
       const players = o.players.map((p, i) => {
         const x = obj(p);
-        return x && { name: cleanName(x.name) || `Spieler ${i + 1}`, help: x.help === true, look: parseLook(x.look) };
+        return x && { name: cleanName(x.name) || `Spieler ${i + 1}`, help: x.help === true, look: parseLook(x.look), ...(x.ace === true ? { ace: true } : {}) };
       });
       return players.every((p) => p !== null) ? { type: 'join', room: o.room, players } : null;
     }

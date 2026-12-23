@@ -28,6 +28,7 @@ export const uebungshang: TrackDef = {
     { type: 'jump', at: 0.42, height: 2, length: 16 },
     { type: 'waves', from: 0.6, to: 0.7, amp: 1, length: 30 },
   ],
+  startRamp: { height: 4.5, length: 30 },
   gates: {
     abfahrt: [{ at: 0.2, offset: -5 }, { at: 0.45, offset: 6 }, { at: 0.75, offset: -4 }],
     superg: 'auto',

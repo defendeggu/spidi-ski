@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.2.0] – 2026-12-23 · M8 Rennstimmung und Einzelspieler
+
+### Neu
+- **Einzelrennen**: ein Knopf im Hauptmenü startet direkt, mit dem letzten Profil und der letzten Piste.
+- **Computergegner**: bis zu 3, in den Stärken leicht, mittel und stark. Sie fahren mit der gleichen Physik wie die Spieler. Rennen gegen sie zählen für die Rangliste, der Server rechnet die Gegner mit.
+- **Starthäuschen** mit steiler Rampe, Startboxen und Uhr. Abstossen im richtigen Moment gibt Tempo.
+- **Zielhang** mit Tribüne, jubelndem Publikum und Fahnen.
+- **Musik** im Menü, vor dem Start und im Ziel, mit eigenem Lautstärke-Regler.
+- **Sprungweiten**: nach der Landung angezeigt, die weiteste im Ergebnis, dazu eine Rekordliste pro Piste. Die Weite ermittelt der Server.
+- **Figuren**: weiblich oder männlich wählbar, neuer Anzug „Käse“ im Stil der 90er-Jahre.
+
+### Geändert
+- **Stürze**: Wer an einem Tor einfädelt, stürzt. Streifen kostet Tempo. Netze führen schon bei weniger Tempo zum Sturz. Mit Hilfe gibt es weiterhin keine Stürze.
+- **Tastatur getauscht**: Spieler 1 fährt mit den Pfeiltasten, Spieler 2 mit WASD. Wer allein fährt, kann beides benutzen.
+- Automatisch gesetzte Tore schwingen in engen Kurven weniger aus.
+
+### Hinweise
+- Physik und Pisten sind neu (`PHYSICS` 2): Ältere Einträge der Rangliste verlieren ihren Ghost.
+
 ## [1.1.0] – 2026-12-23 · M7 Releases und Windows-App
 
 ### Neu

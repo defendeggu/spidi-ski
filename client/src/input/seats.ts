@@ -14,7 +14,7 @@ export const sameDevice = (a: Device, b: Device) =>
 /** Label of a device for the lobby cards. */
 export function deviceLabel(d: Device, padName = 'Gamepad') {
   if (d.kind === 'touch') return 'Touch';
-  if (d.kind === 'keys') return d.index === 0 ? 'Tastatur links (WASD)' : 'Tastatur rechts (Pfeile)';
+  if (d.kind === 'keys') return d.index === 0 ? 'Tastatur rechts (Pfeile)' : 'Tastatur links (WASD)';
   return `${padName} ${d.index + 1}`;
 }
 
@@ -54,13 +54,13 @@ export class Seats {
 
   /**
    * The players for a game, in seat order without gaps. A single player may use every device at once
-   * (keyboard 1, the first gamepad, touch); in splitscreen each player has exactly the device he joined with.
+   * (both sides of the keyboard, the first gamepad, touch); in splitscreen each player has exactly the device he joined with.
    */
   players(): { seat: number; slot: DeviceSlot }[] {
     const taken = this.seats.map((d, seat) => ({ d, seat })).filter((x): x is { d: Device; seat: number } => x.d !== null);
     if (taken.length === 1) {
       const d = taken[0].d;
-      return [{ seat: taken[0].seat, slot: { keys: d.kind === 'keys' ? d.index : 0, pad: d.kind === 'pad' ? d.index : 0, touch: true } }];
+      return [{ seat: taken[0].seat, slot: { keys: d.kind === 'keys' ? d.index : 0, allKeys: true, pad: d.kind === 'pad' ? d.index : 0, touch: true } }];
     }
     return taken.map(({ d, seat }) => ({
       seat,

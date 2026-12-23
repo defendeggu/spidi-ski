@@ -3,7 +3,8 @@ import { BTN, makeInput, unpackInput } from '../skier/input';
 import { EV, inSlipstream, speedOf } from '../skier/skier';
 import { DEFAULT_TUNING } from '../skier/tuning';
 import { TRACKS } from '../tracks/index';
-import { botInput, Sim } from './sim';
+import { Sim } from './sim';
+import { botInput } from './bot';
 
 describe('slipstream (concept 3.2)', () => {
   it('reaches only skiers close behind, on the same line and fast enough', () => {

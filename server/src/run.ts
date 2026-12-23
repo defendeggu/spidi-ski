@@ -1,5 +1,5 @@
 import {
-  BTN, decodeInputs, inSlipstream, NET, packSkier, Sim, speedOf, ticks, trackById, unpackInput,
+  BTN, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, trackById, unpackInput,
   type DraftPos, type NetResult, type NetSlot, type RoomSettings,
 } from '@spidi-ski/shared';
 
@@ -30,7 +30,7 @@ export class Run {
     settings: RoomSettings,
   ) {
     this.sim = new Sim(trackById(settings.trackId)!, 1, undefined, {
-      discipline: settings.discipline, lanes: [slot.lane], help: [slot.help], draftFromInput: true,
+      discipline: settings.discipline, lanes: [slot.lane], help: [slot.help], ace: [slot.ace === true], draftFromInput: true,
     });
   }
 
@@ -106,6 +106,6 @@ export class Run {
 
   result(): NetResult {
     const r = this.racer;
-    return { idx: this.slot.idx, name: this.slot.name, ms: r.finishMs, dnf: !r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes };
+    return { idx: this.slot.idx, name: this.slot.name, ms: r.finishMs, dnf: !r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: roundJump(r.bestJump) };
   }
 }

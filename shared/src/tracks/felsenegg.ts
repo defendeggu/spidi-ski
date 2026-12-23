@@ -48,6 +48,7 @@ export const felsenegg: TrackDef = {
     { type: 'waves', from: 0.44, to: 0.52, amp: 0.9, length: 30 },
     { type: 'jump', at: 0.7, height: 2.2, length: 18 },
   ],
+  startRamp: { height: 7, length: 34 },
   gates: {
     abfahrt: [
       { at: 0.1, offset: 4 }, { at: 0.22, offset: -6 }, { at: 0.36, offset: 5 }, { at: 0.48, offset: -4 },

@@ -32,6 +32,7 @@ export const gletscherblick: TrackDef = {
   width: [{ at: 0, w: 30 }, { at: 0.15, w: 24 }, { at: 0.5, w: 22 }, { at: 0.8, w: 26 }, { at: 1, w: 42 }],
   bank: [{ at: 0.3, deg: 6 }, { at: 0.7, deg: 5 }],
   features: [{ type: 'jump', at: 0.36, height: 1.6, length: 16 }],
+  startRamp: { height: 8, length: 36 },
   gates: {
     abfahrt: [{ at: 0.22, offset: 3 }, { at: 0.45, offset: -3 }, { at: 0.62, offset: 3 }, { at: 0.82, offset: -4 }],
     superg: 'auto',

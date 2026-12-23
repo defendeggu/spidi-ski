@@ -6,7 +6,8 @@ import { cupStandings, racePoints } from './race/cup';
 import { medalFor, medalTimes } from './race/medals';
 import { encodeInputs, MAX_REPLAY_TICKS } from './replay';
 import { unpackInput } from './skier/input';
-import { botInput, Sim } from './sim/sim';
+import { Sim } from './sim/sim';
+import { botInput } from './sim/bot';
 import { TRACKS } from './tracks/index';
 
 const def = TRACKS[0];
@@ -78,8 +79,8 @@ describe('medals and profiles', () => {
   });
 
   it('reads only valid profiles and takes back gear that is not earned', () => {
-    const p = { id: 'abcdef12', name: 'Mia', look: { suit: 10, helmet: 8, ski: 99, small: true }, help: 1, medals: { 'uebungshang:abfahrt': 2, 'x:y': 3, 'felsenegg:abfahrt': 9 } };
-    expect(parseProfile(p)).toEqual({ id: 'abcdef12', name: 'Mia', look: { suit: 0, helmet: 8, ski: 0, small: true }, help: false, medals: { 'uebungshang:abfahrt': 2 } });
+    const p = { id: 'abcdef12', name: 'Mia', look: { suit: 10, helmet: 8, ski: 99, small: true, female: true }, help: 1, medals: { 'uebungshang:abfahrt': 2, 'x:y': 3, 'felsenegg:abfahrt': 9 } };
+    expect(parseProfile(p)).toEqual({ id: 'abcdef12', name: 'Mia', look: { suit: 0, helmet: 8, ski: 0, small: true, female: true }, help: false, medals: { 'uebungshang:abfahrt': 2 } });
     for (const bad of [null, {}, { ...p, id: '../../x' }, { ...p, name: ' ' }, { ...p, name: 5 }]) expect(parseProfile(bad)).toBeNull();
     expect(parseLook('x').suit).toBe(0);
   });

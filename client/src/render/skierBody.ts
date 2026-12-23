@@ -21,21 +21,33 @@ interface Shape {
 /** how softly neighbouring shapes melt together (m) */
 const BLEND = 0.034;
 
-function shapes(): Shape[] {
+/** Both builds share the bones (and so the poses and the riding); only the shapes around them differ. */
+function shapes(female: boolean): Shape[] {
   const out: Shape[] = [];
   const cone = (bone: BoneName, a: Vec, b: Vec, ra: number, rb: number) => out.push({ bone: BONES.indexOf(bone), a, b, ra, rb });
   const ball = (bone: BoneName, a: Vec, r: Vec) => out.push({ bone: BONES.indexOf(bone), a, r, ra: 0, rb: 0 });
+  // slimmer limbs and shoulders, narrower waist, wider hips
+  const limb = female ? 0.89 : 1;
   // torso (local: y up the spine, −z front)
-  ball('pelvis', [0, 0, 0.005], [0.158, 0.115, 0.108]);
-  ball('belly', [0, 0.06, 0], [0.14, 0.165, 0.102]);
-  ball('chest', [0, 0.11, -0.012], [0.158, 0.185, 0.113]);
-  ball('chest', [0, 0.17, 0.025], [0.165, 0.12, 0.085]);
-  cone('chest', [-0.125, 0.225, 0.008], [0.125, 0.225, 0.008], 0.054, 0.054);
+  if (female) {
+    ball('pelvis', [0, 0, 0.005], [0.17, 0.118, 0.112]);
+    ball('belly', [0, 0.06, 0], [0.116, 0.165, 0.09]);
+    ball('chest', [0, 0.11, -0.008], [0.135, 0.18, 0.1]);
+    ball('chest', [0, 0.17, 0.022], [0.146, 0.115, 0.076]);
+    cone('chest', [-0.122, 0.225, 0.008], [0.122, 0.225, 0.008], 0.045, 0.045);
+  } else {
+    ball('pelvis', [0, 0, 0.005], [0.158, 0.115, 0.108]);
+    ball('belly', [0, 0.06, 0], [0.14, 0.165, 0.102]);
+    ball('chest', [0, 0.11, -0.012], [0.158, 0.185, 0.113]);
+    ball('chest', [0, 0.17, 0.025], [0.165, 0.12, 0.085]);
+    cone('chest', [-0.125, 0.225, 0.008], [0.125, 0.225, 0.008], 0.054, 0.054);
+  }
   cone('chest', [0, 0.24, 0.008], [0, BODY.neckY + 0.05, -0.012], 0.066, 0.053);
   for (const s of ['L', 'R'] as const) {
     const side = s === 'L' ? -1 : 1;
-    ball('pelvis', [side * 0.062, -0.03, 0.034], [0.08, 0.092, 0.078]);
-    ball('chest', [side * 0.07, 0.17, -0.066], [0.08, 0.065, 0.04]);
+    ball('pelvis', [side * 0.066, -0.03, 0.036], female ? [0.087, 0.096, 0.083] : [0.08, 0.092, 0.078]);
+    if (female) ball('chest', [side * 0.06, 0.14, -0.066], [0.06, 0.058, 0.042]);
+    else ball('chest', [side * 0.07, 0.17, -0.066], [0.08, 0.065, 0.04]);
     // legs: quadriceps in front, hamstrings behind, calves
     cone(`thigh${s}`, [0, 0.0, 0], [0, BODY.thigh, 0], 0.09, 0.058);
     ball(`thigh${s}`, [0, 0.19, 0.026], [0.074, 0.17, 0.066]);
@@ -54,6 +66,14 @@ function shapes(): Shape[] {
     ball(`hand${s}`, [0, 0.045, 0], [0.043, 0.055, 0.05]);
     cone(`hand${s}`, [-side * 0.03, 0.03, -0.022], [-side * 0.022, 0.07, -0.04], 0.018, 0.016);
   }
+  // boots and gloves have one size: limbs get slimmer, their ends stay
+  if (female)
+    for (const s of out)
+      if (/^(thigh|upperArm|forearm|shin)/.test(BONES[s.bone])) {
+        s.ra *= limb;
+        s.rb *= limb;
+        if (s.r) s.r = [s.r[0] * limb, s.r[1], s.r[2] * limb];
+      }
   return out;
 }
 
@@ -65,11 +85,11 @@ export interface BodyGeometry {
 }
 
 /** Builds the surface with cells of `cell` metres. */
-export function buildBody(cell: number): BodyGeometry {
+export function buildBody(cell: number, female = false): BodyGeometry {
   const rig = bindRig();
   const inverses = BONES.map((n) => new THREE.Matrix4().compose(rig.bones[n].pos, rig.bones[n].quat, new THREE.Vector3(1, 1, 1)).invert());
   const inv = inverses.map((m) => m.elements);
-  const list = shapes();
+  const list = shapes(female);
   const nb = BONES.length;
   const lp = new Float64Array(nb * 3);
   const boneDist = new Float64Array(nb);

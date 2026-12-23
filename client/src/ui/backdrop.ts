@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import { angleDiff, botInput, DT, Sim, ticks, TRACKS, type SkierState } from '@spidi-ski/shared';
+import { angleDiff, botInput, DT, parseLook, Sim, ticks, TRACKS, type SkierState } from '@spidi-ski/shared';
 import { ChaseCamera } from '../camera/chaseCamera';
 import { renderViewports } from '../renderer';
 import { SkierModel } from '../render/skierModel';
 import { TrackView } from '../render/trackView';
 
+/** the bot starts below the start house, the circling camera must not end up inside it (m) */
+const BACKDROP_S = 45;
+
 /**
  * The scene behind the menus: a bot skis down the practice slope, the camera circles it slowly.
  * When it reaches the bottom it starts again at the top.
  * Developer aid `?figur=1`: the skier stands still, the camera circles close and the poses cycle
- * (upright → tuck → snowplough → lean → push → air → fall).
+ * (upright → tuck → snowplough → lean → push → air → fall); `&suit=11&female=true` dresses it.
  */
 export class Backdrop {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
@@ -27,8 +30,11 @@ export class Backdrop {
     if (!this.view) {
       const def = TRACKS[0];
       this.view = new TrackView(def);
+      this.view.buildStart([0]);
+      this.view.showStart(0, 1);
       this.sim = new Sim(def);
-      this.model = new SkierModel();
+      this.sim.place(0, BACKDROP_S);
+      this.model = new SkierModel(this.figure ? parseLook(Object.fromEntries([...new URLSearchParams(location.search)].map(([k, v]) => [k, v === 'true' || Number(v)]))) : undefined);
       this.view.scene.add(this.model.group);
       const sk = this.sim.skiers[0];
       this.cam = new ChaseCamera({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });
@@ -61,7 +67,7 @@ export class Backdrop {
       this.prev = { x: sk.pos.x, y: sk.pos.y, z: sk.pos.z, h: sk.heading };
       sim.step([botInput(sim, 0)]);
       if (sk.s > sim.track.length - 40) {
-        sim.place(0, 6);
+        sim.place(0, BACKDROP_S);
         sk = sim.skiers[0];
         this.prev = { x: sk.pos.x, y: sk.pos.y, z: sk.pos.z, h: sk.heading };
         this.cam!.snap({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });
@@ -84,6 +90,7 @@ export class Backdrop {
     const shift = aspect > 1.2 ? 0.36 : 0;
     const dx = c.focus.x - cx, dz = c.focus.z - cz;
     this.camera.lookAt(c.focus.x + dz * shift, c.focus.y + 1.1, c.focus.z - dx * shift);
+    view.animate(dt, 0, Math.max(0, 1 - Math.abs(sim.course.finishS - sk.s) / 120));
     view.update(pos);
     renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }

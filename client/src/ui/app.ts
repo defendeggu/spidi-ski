@@ -1,5 +1,6 @@
-import { TRACKS, type Discipline, type TrackDef } from '@spidi-ski/shared';
+import { TRACKS, trackById, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
+import { ODI, typeCheat } from '../cheats';
 import { Game, type GameOptions, type RunResult } from '../game';
 import { input } from '../input/input';
 import { Backdrop } from './backdrop';
@@ -17,6 +18,8 @@ import { NetworkSession } from './network';
 import { award, seatedPlayers, type Award } from './players';
 import { showProfiles } from './profiles';
 import { DEFAULT_PREFS, savePrefs } from './prefs';
+
+const RESULT_SCREENS = new Set(['results', 'cup', 'net-results']);
 
 /**
  * Menu and game orchestration (like Spidi Race / Spidi Run). The screens live in menus.ts; they receive
@@ -42,6 +45,13 @@ export class App {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     audio.setVolume(this.prefs.volume);
+    audio.music.setVolume(this.prefs.music);
+    window.addEventListener('keydown', (e) => {
+      if (this.screen !== 'main' || e.repeat || !typeCheat(e.key)) return;
+      audio.unlockRider();
+      this.prefs.seatProfile[0] = ODI.id;
+      this.showMain('Fahrer Odi ist freigeschaltet und startet im Einzelrennen. In der Lobby über „Profil wählen“.');
+    });
     // M: sound off / on everywhere, back to the volume from before
     let loud = this.prefs.volume || DEFAULT_PREFS.volume;
     window.addEventListener('keydown', (e) => {
@@ -52,6 +62,7 @@ export class App {
     // another tab or app in front: pause, otherwise wind and crowd go on without a picture
     document.addEventListener('visibilitychange', () => {
       const net = !!this.game?.opts.net;
+      audio.music.setHidden(document.hidden);
       if (document.hidden && net) audio.stopRide();
       else if (document.hidden) this.pause();
       else if (net && !this.game?.paused) audio.startRide();
@@ -70,6 +81,9 @@ export class App {
 
   setScreen(name: string, content: SafeHtml) {
     this.screen = name;
+    // party music over the results, silence in the pause menus of a race
+    if (RESULT_SCREENS.has(name)) audio.music.play('finish');
+    else if (!this.game) audio.music.play('menu');
     this.ui.className = '';
     setHtml(this.ui, content);
     this.nav.focusFirst(name);
@@ -82,9 +96,9 @@ export class App {
     });
   }
 
-  showMain() {
+  showMain(notice = '') {
     this.cup = null;
-    showMain(this);
+    showMain(this, notice);
   }
   showBoard() { showBoard(this); }
   showProfiles() { showProfiles(this); }
@@ -101,13 +115,30 @@ export class App {
 
   /** Training (free riding) or a race on a piste with the players of the lobby (splitscreen with 2–4). */
   startGame(track: TrackDef, mode: Mode, discipline: Discipline = this.prefs.discipline, ghost?: GhostRun) {
-    const game = this.runGame({ track, mode, discipline, ghost, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
+    // against a ghost the opponents stay at home
+    const bots = ghost ? undefined : { count: this.prefs.bots, level: this.prefs.botLevel };
+    const game = this.runGame({ track, mode, discipline, ghost, bots, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
     game.onFinish = (results) => this.finished(game, results);
   }
 
-  /** A race from the piste choice: a single player gets the ghost he has chosen. */
+  /** One player only, whoever sat in the lobby last. */
+  private sitAlone() {
+    for (let k = MAX_SEATS - 1; k >= 0 && this.seats.count > 1; k--) this.seats.seats[k] = null;
+  }
+
+  /** Straight from the main menu into a race: last piste, discipline, opponents, profile and device. */
+  startSolo() {
+    const track = trackById(this.prefs.track) ?? TRACKS[0];
+    const { discipline } = this.prefs;
+    this.sitAlone();
+    void this.startRace(track, track.disciplines.includes(discipline) ? discipline : track.disciplines[0]);
+  }
+
+  /** A race from the piste choice: a single player without opponents gets the ghost he has chosen. */
   async startRace(track: TrackDef, discipline: Discipline) {
-    const alone = this.seats.count <= 1;
+    this.prefs.track = track.id;
+    this.savePrefs();
+    const alone = this.seats.count <= 1 && !this.prefs.bots;
     let ghost = alone && this.prefs.ghost !== 'off' ? ownGhost(track.id, discipline) : null;
     if (alone && this.prefs.ghost === 'best') {
       const screen = this.ui.firstElementChild;
@@ -124,8 +155,7 @@ export class App {
     const screen = this.ui.firstElementChild;
     const ghost = await fetchGhost(id).catch(() => null);
     if (!ghost || this.ui.firstElementChild !== screen) return;
-    // one player, whoever sat in the lobby last
-    for (let k = MAX_SEATS - 1; k > 0 && this.seats.count > 1; k--) this.seats.seats[k] = null;
+    this.sitAlone();
     this.startGame(track, 'race', discipline, ghost);
   }
 
@@ -140,7 +170,7 @@ export class App {
   }
 
   /** Starts a session on a piste, whatever mode it is. */
-  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost'>, onPause: () => void) {
+  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost' | 'bots'>, onPause: () => void) {
     this.backdrop.hide();
     this.game?.dispose();
     const game = new Game(this.hudLayer, {
@@ -164,6 +194,7 @@ export class App {
 
   /** Race over: best time, medals and leaderboard; the result screen lies over the frozen scene. */
   private finished(g: Game, results: RunResult[]) {
+    const counts = (r: RunResult) => !r.dnf && !r.help && !r.bot && !r.ace;
     const { track, discipline } = g.opts;
     const before = bestTime(track.id, discipline);
     // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
@@ -176,7 +207,7 @@ export class App {
       awards = ranked.map((r) => award(this.prefs.profiles, track, discipline, r));
       this.savePrefs();
       // the children's help never sets a best time
-      const best = order.find((i) => !results[i].dnf && !results[i].help);
+      const best = order.find((i) => counts(results[i]));
       if (best !== undefined && submitTime(track.id, discipline, results[best])) {
         recordSeat = results[best].seat;
         saveGhost(track.id, discipline, g.ghostOf(best));
@@ -202,13 +233,14 @@ export class App {
         } },
         quit: { label: 'Hauptmenü', fn: () => this.quitGame() },
       });
-    if (this.debug || !results.some((r) => !r.dnf && !r.help)) return;
+    // a rider with other values: the server could not ride this race again
+    if (this.debug || results.some((r) => r.ace) || !results.some(counts)) return;
     const screen = this.ui.firstElementChild;
-    const show = (text: (i: number) => string) => {
-      if (this.ui.firstElementChild === screen) order.forEach((i, k) => showBoardPlace(this, k, text(i)));
+    const show = (text: (i: number) => string, jump: (i: number) => string = () => '') => {
+      if (this.ui.firstElementChild === screen) order.forEach((i, k) => results[i].bot || showBoardPlace(this, k, text(i), jump(i)));
     };
     submitRace(g.submission()).then(
-      (r) => show((i) => (r[i].rank ? `Rang ${r[i].rank}` : r[i].error ?? '')),
+      (r) => show((i) => (r[i].rank ? `Rang ${r[i].rank}` : r[i].error ?? ''), (i) => (r[i].jump?.rank ? `Sprungliste Rang ${r[i].jump.rank}` : '')),
       (e: Error) => show(() => e.message),
     );
   }

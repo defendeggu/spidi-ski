@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCourse, buildTrack, lineOffset, placeDecor, rng, TERRAIN, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import { buildCourse, buildTrack, GATE_PANEL, lineOffset, placeDecor, rng, TERRAIN, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { buildMountains, buildSky, HAZE, HORIZON, sunDirection } from './landscape';
+import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
+import { StartHouse } from './startHouse';
 import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } from './textures';
 
 /** Trees and rocks are grouped in square blocks of this size (m) for frustum culling. */
 const DECOR_BLOCK = 120;
 /** How far the terrain mesh reaches beyond the centre line's bounding box (m). */
 const MARGIN = 170;
-/** width of a gate's flag panel (m) */
-const GATE_PANEL = 2;
 /** dye lines beside the racing line (m): distance from it, width, length of a dash and of the gap */
 const DYE_SIDE = 6;
 const DYE_WIDTH = 0.24;
@@ -37,10 +37,9 @@ export class TrackView {
   private disposables: { dispose(): void }[] = [];
   private racingLine: THREE.Line | null = null;
   private trees: THREE.InstancedMesh[] = [];
-  /** spectators at the finish: base matrices and phase for the jumping */
-  private crowd: { meshes: THREE.InstancedMesh[]; base: THREE.Matrix4[]; phase: number[]; offsets: number[] } | null = null;
+  private finish: FinishArea | null = null;
+  private house: StartHouse | null = null;
   private crowdTime = 0;
-  private cheer = 0;
 
   constructor(
     readonly def: TrackDef,
@@ -77,7 +76,12 @@ export class TrackView {
     this.buildArches(t);
     this.buildGates(t, this.course);
     this.buildDyeLines(t, this.course);
-    if (def.decor.spectators !== 'keine') this.buildFinishArea(t, this.course);
+    if (def.decor.spectators !== 'keine') {
+      this.finish = new FinishArea(t, this.course, def.seed);
+      this.scene.add(this.finish.group);
+      this.own(this.finish);
+      this.buildBanners(t, this.course);
+    }
     this.buildKickers(t);
   }
 
@@ -226,7 +230,11 @@ export class TrackView {
   // ---------------------------------------------------------------- forest and rocks
 
   private buildDecor(t: Track) {
-    const items = placeDecor(t);
+    // room for the grandstands
+    const items = placeDecor(t).filter((d) => {
+      const loc = t.locate(d.x, d.z);
+      return !inFinishArea(this.course, loc.s) || Math.abs(loc.d) > t.netOffset(loc.s) + STAND_DEPTH;
+    });
     const trees = items.filter((d) => d.kind === 'tree');
     const rocks = items.filter((d) => d.kind === 'rock');
     const tint = (g: THREE.BufferGeometry, hex: number) => {
@@ -336,27 +344,19 @@ export class TrackView {
       this.scene.add(group);
       this.own(postGeo, postMat, tex, bannerMat, bannerGeo);
     };
-    arch(2, 'START', '#1f4fb8');
     arch(t.length - 35, 'ZIEL', '#d81f2a');
+  }
 
-    // start hut behind the start
-    const hutGeo = new THREE.BoxGeometry(6, 3.2, 5);
-    const hutMat = new THREE.MeshLambertMaterial({ color: 0x8a5a33 });
-    const roofGeo = new THREE.ConeGeometry(4.8, 2, 4);
-    const roofMat = new THREE.MeshLambertMaterial({ color: 0xf2f6fc });
-    const p = t.pointAt(0, 0);
-    const tg = t.tangent(0);
-    const hut = new THREE.Mesh(hutGeo, hutMat);
-    const hx = p.x - tg.x * 9, hz = p.z - tg.z * 9;
-    const hy = t.heightAt(hx, hz).y;
-    hut.position.set(hx, hy + 1.6, hz);
-    hut.rotation.y = Math.atan2(-tg.x, -tg.z);
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(hx, hy + 4.2, hz);
-    roof.rotation.y = hut.rotation.y + Math.PI / 4;
-    hut.castShadow = roof.castShadow = true;
-    this.scene.add(hut, roof);
-    this.own(hutGeo, hutMat, roofGeo, roofMat);
+  /** Start house with a box for every skier (lateral positions in metres). */
+  buildStart(lanes: readonly number[]) {
+    this.house = new StartHouse(this.track, lanes);
+    this.scene.add(this.house.group);
+    this.own(this.house);
+  }
+
+  /** Start bars and clock: seconds left to the start signal, 0 = free. */
+  showStart(left: number, dt: number) {
+    this.house?.show(left, dt);
   }
 
   // ---------------------------------------------------------------- gates
@@ -471,55 +471,8 @@ export class TrackView {
 
   // ---------------------------------------------------------------- finish area
 
-  /**
-   * Spectators behind the nets on both sides of the finish line (concept 4.1), in rows, in colourful
-   * jackets with caps; banners on the nets. They jump and cheer when somebody comes in (see animate).
-   */
-  private buildFinishArea(t: Track, course: Course) {
-    const r = rng(this.def.seed + 4242);
-    const jackets = [0xe8202a, 0x1f6fe0, 0x1fa64a, 0xf5b31a, 0xff7a1a, 0x8b3fd9, 0xf4f6fa, 0x1b1f2a, 0xe83f8c];
-    const skins = [0xf1c7a5, 0xe0ac86, 0xc68a62, 0x8d5a3b];
-    const place: { x: number; y: number; z: number; yaw: number; jacket: number; skin: number; cap: number }[] = [];
-    const rows = graphics === 'low' ? 2 : 3;
-    for (let s = course.finishS - 40; s <= course.finishS + 22; s += 1.1)
-      for (const side of [-1, 1])
-        for (let row = 0; row < rows; row++) {
-          if (r() < 0.22) continue;
-          const d = side * (t.netOffset(s) + 1.6 + row * 1.2 + r() * 0.4);
-          const p = t.pointAt(s + (r() - 0.5) * 0.6, d);
-          const y = t.heightAt(p.x, p.z).y;
-          // look towards the piste
-          const tg = t.tangent(s);
-          const yaw = Math.atan2(-tg.x, -tg.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) + (r() - 0.5) * 0.6;
-          place.push({ x: p.x, y, z: p.z, yaw, jacket: jackets[Math.floor(r() * jackets.length)], skin: skins[Math.floor(r() * skins.length)], cap: jackets[Math.floor(r() * jackets.length)] });
-        }
-    const body = new THREE.CylinderGeometry(0.2, 0.25, 1.15, 7).translate(0, 0.58 + 0.45, 0);
-    const legs = new THREE.CylinderGeometry(0.16, 0.14, 0.5, 6).translate(0, 0.25, 0);
-    const torso = mergeGeometries([body, legs])!;
-    body.dispose();
-    legs.dispose();
-    const head = new THREE.SphereGeometry(0.14, 10, 8).translate(0, 1.78, 0);
-    const cap = new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.8, 0);
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    const meshes = [torso, head, cap].map((g) => new THREE.InstancedMesh(g, mat, place.length));
-    const base: THREE.Matrix4[] = [];
-    const c = new THREE.Color();
-    place.forEach((p, i) => {
-      const m = new THREE.Matrix4().makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      base.push(m);
-      meshes.forEach((mesh, k) => {
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, c.set(k === 0 ? p.jacket : k === 1 ? p.skin : p.cap));
-      });
-    });
-    for (const mesh of meshes) {
-      mesh.computeBoundingSphere();
-      mesh.castShadow = graphics === 'high';
-      this.scene.add(mesh);
-    }
-    this.crowd = { meshes, base, phase: place.map(() => r() * Math.PI * 2), offsets: place.map(() => 0) };
-    this.own(torso, head, cap, mat);
-
+  /** Banners on the nets along the finish area. */
+  private buildBanners(t: Track, course: Course) {
     // banners on the nets along the finish area (no brands: the game's own name and the finish)
     const tex = bannerTexture('SPIDI SKI', '#1f4fb8');
     const tex2 = bannerTexture('ZIEL', '#d81f2a');
@@ -540,21 +493,10 @@ export class TrackView {
     this.own(tex, tex2, bm, bm2, bg);
   }
 
-  /** Once per frame: the spectators bob, and jump while `cheer` (0..1) is up after an arrival. */
-  animate(dt: number, cheer = 0) {
+  /** Once per frame: spectators and flags; see FinishArea.animate. */
+  animate(dt: number, cheer = 0, near = 0) {
     this.crowdTime += dt;
-    this.cheer = Math.max(cheer, this.cheer - dt * 0.4);
-    const c = this.crowd;
-    if (!c) return;
-    const m = new THREE.Matrix4();
-    c.base.forEach((b, i) => {
-      const w = Math.sin(this.crowdTime * (2 + this.cheer * 6) + c.phase[i]);
-      const hop = (0.03 + this.cheer * 0.25) * Math.max(0, w);
-      m.copy(b);
-      m.elements[13] += hop;
-      for (const mesh of c.meshes) mesh.setMatrixAt(i, m);
-    });
-    for (const mesh of c.meshes) mesh.instanceMatrix.needsUpdate = true;
+    this.finish?.animate(dt, cheer, near);
   }
 
   // ---------------------------------------------------------------- kickers

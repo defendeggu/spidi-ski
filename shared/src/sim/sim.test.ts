@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeInput } from '../skier/input';
 import { EV, speedOf } from '../skier/skier';
 import { TRACKS } from '../tracks/index';
-import { botInput, DT, Sim } from './sim';
+import { DT, Sim } from './sim';
+import { botInput } from './bot';
 
 /** A fixed input sequence that steers, tucks, brakes and pushes. */
 const script = (k: number) => makeInput(Math.sin(k / 37) * 0.9, k % 200 < 120 ? 1 : 0, k % 500 > 460 ? 1 : 0, k < 90 ? 1 : 0);

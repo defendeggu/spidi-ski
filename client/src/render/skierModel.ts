@@ -3,7 +3,7 @@ import { GEAR, seatLook, type Look, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
-import { cuffGeometry, footGeometry, headGeometry, poleGeometry, skiGeometry, type GearColors } from './skierGear';
+import { braidGeometry, cuffGeometry, footGeometry, headGeometry, poleGeometry, skiGeometry, type GearColors } from './skierGear';
 import { BODY, BONES, poseSkier, type Joint, type SkierPose } from './skierPose';
 import { bibTexture } from './textures';
 
@@ -15,16 +15,42 @@ const _c = new THREE.Vector3();
 
 /** Colour a player is recognised by: his suit. */
 export const suitColor = (look: Look) => GEAR.suit[look.suit].color;
+/** the braid turns up this far in a full tuck (radians) */
+const BRAID_TUCK = 0.75;
 /** size of the small figure (children) */
 const SMALL = 0.8;
 export const cssColor = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
-/** The surface is the same for every skier: built once, kept for the whole session. */
-let body: BodyGeometry | null = null;
-const sharedBody = () => (body ??= buildBody(graphics === 'low' ? 0.026 : 0.018));
+/** One surface per build, the same for every skier: built once, kept for the whole session. */
+const bodies: Partial<Record<'f' | 'm', BodyGeometry>> = {};
+const sharedBody = (female: boolean) => (bodies[female ? 'f' : 'm'] ??= buildBody(graphics === 'low' ? 0.026 : 0.018, female));
+const HAIR = [0x5a3820, 0xd9b26a, 0x2a1c14, 0xa4532a];
+
+/**
+ * Cheese suit in the style of the nineties: round holes of different sizes, a darker bottom and a light
+ * rim on one side. The holes are balls in space around the body, one per cell of a grid, cut by the surface.
+ */
+const CHEESE = `
+vec3 cheeseRand(vec3 p) {
+  return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+}
+vec3 cheese(vec3 suit, vec3 at) {
+  vec3 p = at / 0.1, cell = floor(p);
+  // one width for all edges: derivatives inside the loop would show the cells
+  float w = max(length(fwidth(p)) * 0.6, 1e-3);
+  float hole = 0.0, rim = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec3 c = cell + vec3(float(i), float(j), float(k)), r = cheeseRand(c);
+    float size = 0.24 + 0.28 * r.x;
+    float d = length(p - c - 0.25 - 0.5 * r) - size;
+    hole = max(hole, 1.0 - smoothstep(-w, w, d));
+    rim = max(rim, 1.0 - smoothstep(0.0, w * 2.0, abs(d) - 0.035));
+  }
+  return mix(mix(suit, suit * vec3(0.62, 0.3, 0.12), hole), suit * vec3(1.0, 0.95, 0.9) + 0.06, rim * 0.7);
+}`;
 
 /** Race suit: colours are cut out per pixel from the paint fields of the body, so their borders are crisp. */
-function suitMaterial(c: GearColors, bib: THREE.Texture) {
+function suitMaterial(c: GearColors, bib: THREE.Texture, pattern?: 'cheese') {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSuit: { value: c.suit }, uDark: { value: c.dark }, uLight: { value: c.light }, uBib: { value: bib } });
@@ -37,10 +63,11 @@ varying vec4 vPaint;
 varying vec3 vChest;
 uniform vec3 uSuit, uDark, uLight;
 uniform sampler2D uBib;
+${pattern ? CHEESE : ''}
 float area(float f) { float w = max(fwidth(f), 1e-4); return smoothstep(-w, w, f); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
-  vec3 col = uSuit;
+  vec3 col = ${pattern ? 'cheese(uSuit, vChest)' : 'uSuit'};
   col = mix(col, uDark, area(vPaint.y));
   col = mix(col, uLight, area(vPaint.x));
   // start number on chest and back
@@ -55,7 +82,7 @@ float area(float f) { float w = max(fwidth(f), 1e-4); return smoothstep(-w, w, f
       // light scattered by the snow all around: keeps the suit colour readable against the sun
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.1;');
   };
-  m.customProgramCacheKey = () => 'skier-suit';
+  m.customProgramCacheKey = () => `skier-suit-${pattern ?? ''}`;
   return m;
 }
 
@@ -70,6 +97,8 @@ export class SkierModel {
   /** the whole figure; turns over in a fall */
   private figure = new THREE.Group();
   private bones = BONES.map(() => new THREE.Bone());
+  /** hangs down the back, in a tuck and at speed it streams backwards */
+  private braid = new THREE.Group();
   private skis: THREE.Object3D[] = [];
   private poles: THREE.Object3D[] = [];
   private skeleton: THREE.Skeleton;
@@ -98,8 +127,8 @@ export class SkierModel {
 
     // ---- body
     this.bib = bibTexture(number, color);
-    const { geometry, inverses } = sharedBody();
-    const skin = new THREE.SkinnedMesh(geometry, own(suitMaterial(colors, this.bib)));
+    const { geometry, inverses } = sharedBody(look.female);
+    const skin = new THREE.SkinnedMesh(geometry, own(suitMaterial(colors, this.bib, GEAR.suit[look.suit].pattern)));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
     this.figure.add(...this.bones, skin);
     skin.bind(this.skeleton, new THREE.Matrix4());
@@ -117,6 +146,10 @@ export class SkierModel {
     add(bone('head'), head.shell, glossy);
     add(bone('head'), head.matte, gear);
     add(bone('head'), head.lens, lens);
+    if (look.female) {
+      add(this.braid, braidGeometry(new THREE.Color(HAIR[(number + look.helmet) % HAIR.length]), helmet.suit), gear);
+      bone('head').add(this.braid);
+    }
     for (const side of ['L', 'R'] as const) {
       add(bone(`shin${side}`), cuffGeometry(colors, boot, BODY.shin), glossy);
       const ski = new THREE.Group();
@@ -150,6 +183,8 @@ export class SkierModel {
     BONES.forEach((name, i) => put(this.bones[i], rig.bones[name]));
     this.skis.forEach((s, i) => put(s, rig.skis[i]));
     this.poles.forEach((s, i) => put(s, rig.poles[i]));
+    this.braid.position.set(0, -0.06, 0.1).applyEuler(_e.set(-pose.tuck * BRAID_TUCK, 0, pose.lean * 0.3)).negate().add(_c.set(0, -0.06, 0.1));
+    this.braid.rotation.copy(_e);
     this.figure.position.set(0, 0, 0);
     this.figure.quaternion.identity();
     if (pose.crash > 0) this.tumble(pose.crash);

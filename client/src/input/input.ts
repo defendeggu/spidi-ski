@@ -4,12 +4,12 @@ import { rampSteer } from './keyRamp';
 import type { TouchControls } from './touch';
 
 /**
- * Keyboard layouts (concept 5.1). Player 1 on WASD + space, player 2 on the arrow keys + Enter / right Ctrl.
+ * Keyboard layouts (concept 5.1). Player 1 on the arrow keys + Enter / right Ctrl, player 2 on WASD + space.
  * More than two players on one keyboard are not planned: players 3 and 4 need gamepads.
  */
 export const KEYS = [
-  { left: ['KeyA'], right: ['KeyD'], tuck: ['KeyW'], brake: ['KeyS'], push: ['Space'], camera: ['KeyC'] },
   { left: ['ArrowLeft'], right: ['ArrowRight'], tuck: ['ArrowUp'], brake: ['ArrowDown'], push: ['Enter', 'NumpadEnter', 'ControlRight'], camera: ['ShiftRight'] },
+  { left: ['KeyA'], right: ['KeyD'], tuck: ['KeyW'], brake: ['KeyS'], push: ['Space'], camera: ['KeyC'] },
 ] as const;
 
 export const PAUSE_KEYS = ['Escape', 'KeyP'];
@@ -36,6 +36,8 @@ export interface Controls {
 /** Which devices drive a skier: a keyboard layout (0, 1), a gamepad (connection order) and/or the touch controls. */
 export interface DeviceSlot {
   keys: number | null;
+  /** a single player: both keyboard layouts at once */
+  allKeys?: boolean;
   pad: number | null;
   touch?: boolean;
 }
@@ -108,14 +110,15 @@ class InputManager {
     let steer = 0, tuck = 0, brake = 0, push = false, camera = false, pause = false, usesPad = false;
     const id = `${slot.keys}:${slot.pad}`;
     if (slot.keys !== null) {
-      const k = KEYS[slot.keys];
+      const sets = slot.allKeys ? KEYS : [KEYS[slot.keys]];
+      const all = (what: keyof (typeof KEYS)[number]) => sets.flatMap((s) => [...s[what]]);
       const d = (codes: readonly string[]) => (this.isDown(codes) ? 1 : 0);
-      steer = this.keySteer[slot.keys] = rampSteer(this.keySteer[slot.keys], d(k.right) - d(k.left), dt);
-      tuck = d(k.tuck);
-      brake = d(k.brake);
-      push = this.isDown(k.push);
-      if (this.consume(k.push)) this.latched.add(id);
-      camera = this.consume(k.camera);
+      steer = this.keySteer[slot.keys] = rampSteer(this.keySteer[slot.keys], d(all('right')) - d(all('left')), dt);
+      tuck = d(all('tuck'));
+      brake = d(all('brake'));
+      push = this.isDown(all('push'));
+      if (this.consume(all('push'))) this.latched.add(id);
+      camera = this.consume(all('camera'));
       pause = this.consume(PAUSE_KEYS);
     }
     if (slot.pad !== null) {

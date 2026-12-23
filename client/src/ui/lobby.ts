@@ -5,10 +5,11 @@ import { isPlayStation } from '../input/padMapping';
 import { deviceLabel, MAX_SEATS, type Device } from '../input/seats';
 import { isTouchDevice, requestTilt } from '../input/touch';
 import { cssColor, suitColor } from '../render/skierModel';
+import { cheats } from '../cheats';
 import type { App } from './app';
 import { html } from './html';
 import type { PickMode } from './menus';
-import { chooseProfile, seatPlayer } from './players';
+import { chooseProfile, freeProfiles, seatPlayer } from './players';
 
 /** A second press of the join button continues, but not right after joining (double presses). */
 const CONTINUE_AFTER_MS = 400;
@@ -38,13 +39,13 @@ export function showLobby(app: App, mode: LobbyMode) {
       const who = seatPlayer(app.prefs, i);
       const color = cssColor(suitColor(who.look));
       if (!d && n >= max) return '';
-      if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Leertaste · Enter · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
+      if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Enter · Leertaste · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
       const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
       const label = deviceLabel(d, pad ? (isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad') : 'Gamepad');
       return html`<div class="seat taken" style="--c:${color}">
         <i class="seat-suit"></i>
-        ${who.profile ? html`<b>${who.name}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
-        ${app.prefs.profiles.length ? html`<button class="seat-help" data-a="profile" data-seat="${i}" title="Nächstes Profil">${who.profile ? 'Profil wechseln' : 'Gast · Profil wählen'}</button>` : ''}
+        ${who.profile || who.ace ? html`<b>${who.name}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
+        ${app.prefs.profiles.length || cheats.odi ? html`<button class="seat-help" data-a="profile" data-seat="${i}" title="Nächstes Profil">${who.profile || who.ace ? 'Profil wechseln' : 'Gast · Profil wählen'}</button>` : ''}
         <small>${label}</small>
         <button class="seat-help ${app.prefs.help[i] ? 'sel' : ''}" data-a="help" data-seat="${i}" aria-pressed="${app.prefs.help[i] ? 'true' : 'false'}"
           title="Für Kinder: lenkt sanft zur Ideallinie, keine Stürze. Zählt nicht als Bestzeit.">Hilfe ${app.prefs.help[i] ? 'an' : 'aus'}</button>
@@ -54,7 +55,7 @@ export function showLobby(app: App, mode: LobbyMode) {
     app.setScreen('lobby', html`
       <div class="menu panel wide lobby">
         <h2>${TITLES[mode]} · Spieler${mode === 'network' ? ' an diesem Gerät' : ''}</h2>
-        <p class="hint">Jeder drückt seine Taste zum Beitreten: <kbd>Leertaste</kbd> (Tastatur links), <kbd>Enter</kbd> (Tastatur rechts),
+        <p class="hint">Jeder drückt seine Taste zum Beitreten: <kbd>Enter</kbd> (Pfeiltasten), <kbd>Leertaste</kbd> (WASD),
           ✕ / A am Gamepad${touch ? ', oder unten tippen' : ''}. Austreten mit ○ / B oder <kbd>Rücktaste</kbd>.
           Nochmals drücken oder Start: weiter. <b>Hilfe</b> ist für Kinder: Lenkhilfe und keine Stürze.</p>
         <div class="seats">${cards}</div>
@@ -80,7 +81,7 @@ export function showLobby(app: App, mode: LobbyMode) {
         const seat = Number(el.dataset.seat);
         const now = app.prefs.seatProfile[seat];
         const taken = seats.seats.flatMap((s, i) => (s && i !== seat ? [app.prefs.seatProfile[i]] : []));
-        const free = [null, ...app.prefs.profiles.map((p) => p.id).filter((id) => !taken.includes(id))];
+        const free = freeProfiles(app.prefs, seat, taken);
         chooseProfile(app.prefs, seat, free[(free.indexOf(now) + 1) % free.length]);
         app.savePrefs();
         render();
@@ -154,8 +155,8 @@ export function showLobby(app: App, mode: LobbyMode) {
       close(() => {});
       return;
     }
-    if (input.consume(['Space'])) press({ kind: 'keys', index: 0 });
-    if (input.consume(['Enter', 'NumpadEnter', 'ControlRight'])) press({ kind: 'keys', index: 1 });
+    if (input.consume(['Enter', 'NumpadEnter', 'ControlRight'])) press({ kind: 'keys', index: 0 });
+    if (input.consume(['Space'])) press({ kind: 'keys', index: 1 });
     if (input.consume(['Backspace'])) {
       const k = seats.lastKeyboard();
       if (k) leave(k);

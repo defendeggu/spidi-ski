@@ -1,8 +1,18 @@
-import { DISCIPLINE_NAMES, TRACKS, trackById, type BoardEntry, type Discipline } from '@spidi-ski/shared';
-import { fetchBoard } from '../net/api';
+import { DISCIPLINE_NAMES, TRACKS, trackById, type BoardEntry, type Discipline, type JumpEntry } from '@spidi-ski/shared';
+import { fetchBoard, fetchJumps } from '../net/api';
 import type { App } from './app';
 import { html } from './html';
-import { formatTime } from './hud';
+import { formatJump, formatTime } from './hud';
+
+const swiss = (iso: string) => iso.split('-').reverse().join('.');
+
+/** Buttons on both lists: piste, then discipline or jumps. */
+function choice(trackId: string, chosen: Discipline | 'jumps') {
+  const def = trackById(trackId)!;
+  return html`<div class="toggle">${TRACKS.map((t) => html`<button class="${t.id === trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
+    <div class="toggle">${def.disciplines.map((d) => html`<button class="${d === chosen ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}
+      <button class="${chosen === 'jumps' ? 'sel' : ''}" data-a="jumps">Sprungweiten</button></div>`;
+}
 
 /** Leaderboard of the server (concept 6.3): the best 50 of every course, the first ones with a ghost. */
 export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: Discipline = app.prefs.discipline) {
@@ -11,13 +21,12 @@ export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: 
     app.setScreen('board', html`
       <div class="menu panel wide">
         <h2>Rangliste</h2>
-        <div class="toggle">${TRACKS.map((t) => html`<button class="${t.id === trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
-        <div class="toggle">${def.disciplines.map((d) => html`<button class="${d === discipline ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}</div>
+        ${choice(trackId, discipline)}
         ${error ? html`<div class="error">${error}</div>` : ''}
         <div class="board">${list === null ? (error ? '' : html`<p class="hint">Lade …</p>`) : list.length === 0 ? html`<p>Noch keine Zeiten. Fahr das erste Rennen!</p>` : html`
           <table class="result-table ranking"><tr><th></th><th>Name</th><th>Zeit</th><th>Tore</th><th>Datum</th><th></th></tr>
             ${list.map((e, i) => html`<tr class="${i === 0 ? 'winner' : ''}"><td>${i + 1}.</td><td>${e.name}${e.online ? html` <small>Netz</small>` : ''}</td>
-              <td>${formatTime(e.ms / 1000, true)}</td><td>${e.missed ? `${e.missed} verpasst` : 'alle'}</td><td>${e.date.split('-').reverse().join('.')}</td>
+              <td>${formatTime(e.ms / 1000, true)}</td><td>${e.missed ? `${e.missed} verpasst` : 'alle'}</td><td>${swiss(e.date)}</td>
               <td>${e.ghost ? html`<button data-a="ghost" data-id="${e.id}" title="Allein gegen diese Fahrt antreten">Herausfordern</button>` : ''}</td></tr>`)}
           </table>`}</div>
         <div class="row"><button data-a="back">Zurück</button><span class="hint">Jede Zeit hat der Server nachgerechnet.</span></div>
@@ -25,6 +34,7 @@ export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: 
     app.bind({
       back: () => app.showMain(),
       track: (el) => showBoard(app, el.dataset.id, discipline),
+      jumps: () => showJumps(app, trackId, discipline),
       disc: (el) => showBoard(app, trackId, el.dataset.id as Discipline),
       ghost: (el) => void app.challenge(def, discipline, el.dataset.id!),
     });
@@ -35,4 +45,30 @@ export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: 
   const open = app.ui.firstElementChild;
   const show = (list: BoardEntry[] | null, error?: string) => app.ui.firstElementChild === open && render(list, error);
   fetchBoard(trackId, discipline).then((l) => show(l), (e: Error) => show(null, e.message));
+}
+
+/** The longest landed jumps of a piste, best one per name. */
+function showJumps(app: App, trackId: string, discipline: Discipline) {
+  const render = (list: JumpEntry[] | null, error = '') => {
+    app.setScreen('board', html`
+      <div class="menu panel wide">
+        <h2>Rangliste</h2>
+        ${choice(trackId, 'jumps')}
+        ${error ? html`<div class="error">${error}</div>` : ''}
+        <div class="board">${list === null ? (error ? '' : html`<p class="hint">Lade …</p>`) : list.length === 0 ? html`<p>Noch keine Sprünge. Ab über die Schanze!</p>` : html`
+          <table class="result-table ranking"><tr><th></th><th>Name</th><th>Weite</th><th>Datum</th></tr>
+            ${list.map((e, i) => html`<tr class="${i === 0 ? 'winner' : ''}"><td>${i + 1}.</td><td>${e.name}${e.online ? html` <small>Netz</small>` : ''}</td><td>${formatJump(e.m)}</td><td>${swiss(e.date)}</td></tr>`)}
+          </table>`}</div>
+        <div class="row"><button data-a="back">Zurück</button><span class="hint">Von der Kante bis zur Landung. Nur gestandene Sprünge aus fertigen Rennen, vom Server gemessen.</span></div>
+      </div>`);
+    app.bind({
+      back: () => app.showMain(),
+      track: (el) => showJumps(app, el.dataset.id!, discipline),
+      disc: (el) => showBoard(app, trackId, el.dataset.id as Discipline),
+    });
+  };
+  render(null);
+  const open = app.ui.firstElementChild;
+  const show = (list: JumpEntry[] | null, error?: string) => app.ui.firstElementChild === open && render(list, error);
+  fetchJumps(trackId).then((l) => show(l), (e: Error) => show(null, e.message));
 }

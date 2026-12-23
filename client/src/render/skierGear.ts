@@ -136,6 +136,25 @@ export function headGeometry(c: GearColors) {
   return { shell: merge([paint(shell, c.suit), paint(band, c.light)]), matte, lens: paint(lens, mid) };
 }
 
+/** A braid from under the helmet down the back (origin: middle of the head, −z forwards). */
+export function braidGeometry(hair: THREE.Color, band: THREE.Color) {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.06, 0.1), new THREE.Vector3(0, -0.12, 0.165), new THREE.Vector3(0.004, -0.2, 0.21), new THREE.Vector3(0, -0.29, 0.235), new THREE.Vector3(0.006, -0.37, 0.24),
+  ]);
+  // three strands wind around each other: knots, one after the other from left and right
+  const parts: THREE.BufferGeometry[] = [];
+  const N = 9;
+  for (let i = 0; i < N; i++) {
+    const p = curve.getPoint(i / (N - 1)), size = 0.03 - (i / N) * 0.011;
+    for (const side of [-1, 1])
+      parts.push(paint(new THREE.SphereGeometry(size, 9, 7).scale(0.85, 1.25, 0.9).rotateZ(side * 0.55).translate(p.x + side * size * 0.45, p.y - (side > 0 ? 0.018 : 0), p.z), hair));
+  }
+  const end = curve.getPoint(1);
+  parts.push(paint(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 9).translate(end.x, end.y - 0.03, end.z), band));
+  parts.push(paint(new THREE.ConeGeometry(0.02, 0.07, 9).rotateX(Math.PI).translate(end.x, end.y - 0.07, end.z), hair));
+  return merge(parts);
+}
+
 /** Lower part of the boot, fixed to the ski (origin: ski sole under the foot). */
 export function footGeometry(c: GearColors, bright: THREE.Color) {
   const shell = loft([

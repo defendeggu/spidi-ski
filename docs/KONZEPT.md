@@ -75,7 +75,7 @@ Eigene Physik, **kein Physik-Engine-Zwang**: Der Fahrer ist ein Punkt mit Ausric
 - **Bremsen/Schwingen**: Pflug/Querstellen, starker Tempoverlust.
 - **Abstossen**: Am Start und auf flachen Stücken mit Stockeinsatz-Taste beschleunigen.
 - **Sprünge**: Abheben, wenn die Gelände-Krümmung den Fahrer „abwirft“. Sprungtaste kurz vor Kante = höher (Pre-Jump). Landung schräg → Tempoverlust oder Sturz.
-- **Sturz**: Bei zu harter/schräger Landung oder Kollision mit Baum/Netz. Ragdoll-artige Rolle (einfach, gescriptet), nach 1,5 s Neustart auf der Piste, Zeit läuft weiter.
+- **Sturz**: Bei zu harter/schräger Landung, beim Einfädeln an einer Torstange oder im Netz (ab 6 m/s quer dazu). Eine Stange nur mit der Schulter streifen kostet Tempo. Ragdoll-artige Rolle (einfach, gescriptet), nach 1,5 s Neustart auf der Piste, Zeit läuft weiter.
 - **Windschatten**: Hinter einem Gegner leicht schneller (fördert enge Rennen).
 
 ### 3.3 Spielgefühl – Startwerte
@@ -94,8 +94,8 @@ Alle Werte in `shared/src/skier/tuning.ts`, im Debug-Overlay (`?debug=1`) live v
 
 ### 3.4 Hindernisse und Elemente
 
-- Richtungs- und Slalomtore (Kollisionsfähnchen, umknickbar)
-- Sicherheitsnetze am Rand (federn zurück, kosten Tempo)
+- Richtungs- und Slalomtore (Stangen mit Kollision: Einfädeln = Sturz)
+- Sicherheitsnetze am Rand (federn bei wenig Tempo zurück, sonst Sturz)
 - Bäume, Felsen, Schneekanonen, Pistenfahrzeuge (Sturz bei Kontakt)
 - Schanzen, Wellen, Steilhänge, Ziehwege
 - Optional: Booster-Felder (nur Arcade-Modus), Abkürzungen durch den Wald
@@ -121,7 +121,7 @@ Eine Piste ist ein **3D-Spline (Mittellinie)** mit Breite, Querneigung und Eleme
 | „Gletscherblick“ | steil, schmal, hohe Tempi |
 | Nachtrennen | Flutlicht, Fackeln |
 
-Fantasienamen für die eigenen Pisten. Ab M8 zusätzlich **echte Weltcup-Strecken** nach offenen Geodaten (siehe M8) – Orts- und Pistennamen ja, aber keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Personen.
+Fantasienamen für die eigenen Pisten. Ab M9 zusätzlich **echte Weltcup-Strecken** nach offenen Geodaten (siehe M9) – Orts- und Pistennamen ja, aber keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Personen.
 
 ### 4.3 Prozedurale Pisten (Ausbau)
 
@@ -135,13 +135,14 @@ Pistengenerator aus Seed + Schwierigkeit. Seed teilen = gleiche Piste für alle 
 
 | Aktion | Spieler 1 | Spieler 2 |
 | --- | --- | --- |
-| Lenken | A / D | ← / → |
-| Hocke | W | ↑ |
-| Bremsen | S | ↓ |
-| Abstossen / Sprung | Leertaste | Enter / rechte Strg |
+| Lenken | ← / → | A / D |
+| Hocke | ↑ | W |
+| Bremsen | ↓ | S |
+| Abstossen / Sprung | Enter / rechte Strg | Leertaste |
+| Kamera | Shift rechts | C |
 | Pause | Esc | Esc |
 
-Mehr als 2 Spieler auf einer Tastatur sind nicht vorgesehen; Spieler 3 und 4 brauchen Gamepads.
+Wer allein fährt, kann beide Tastensätze benutzen. Mehr als 2 Spieler auf einer Tastatur sind nicht vorgesehen; Spieler 3 und 4 brauchen Gamepads.
 
 ### 5.2 Gamepad
 
@@ -165,7 +166,7 @@ Vibration bei Landung, Drift und Sturz (`vibrationActuator`, falls vorhanden).
 
 ### 5.4 Lobby und Gerätezuweisung
 
-- Bildschirm „Drücke ✕ / A / Leertaste / tippe zum Beitreten“
+- Bildschirm „Drücke ✕ / A / Enter / Leertaste / tippe zum Beitreten“
 - Jedes Eingabegerät, das drückt, bekommt den nächsten freien Slot (Farbe + Name + Figur)
 - Spieler können mit Kreis/B wieder austreten
 - Splitscreen-Layout passt sich automatisch an: 1 = Vollbild, 2 = horizontal oder vertikal (Einstellung), 3–4 = 2×2 (bei 3 Spielern zeigt das vierte Feld Karte und Rangliste)
@@ -184,7 +185,7 @@ Vibration bei Landung, Drift und Sturz (`vibrationActuator`, falls vorhanden).
 
 | Modus | Beschreibung |
 | --- | --- |
-| **Einzelrennen** | 1 Spieler, optional gegen eigenen Ghost oder Bestzeit-Ghost der Rangliste |
+| **Einzelrennen** | 1 Spieler, mit einem Knopf aus dem Hauptmenü, gegen bis zu 3 Computergegner (leicht, mittel, stark), optional gegen eigenen Ghost oder Bestzeit-Ghost der Rangliste |
 | **Splitscreen-Rennen** | 2–4 Spieler gleichzeitig am selben Gerät |
 | **Netzwerk-Rennen** | mehrere Geräte, pro Gerät 1–2 Spieler (Splitscreen + Netz kombinierbar), bis 8 Fahrer |
 | **Weltcup** | mehrere Pisten nacheinander, Punkte wie im Weltcup (100, 80, 60 …) |
@@ -208,6 +209,7 @@ Fahrer kollidieren **nicht** miteinander (Geister-Fahrer, halbtransparent bei N�
 - Bestzeiten pro Piste und Disziplin, Top 50, permanent in `data/leaderboard.json`
 - Eintrag nur mit Replay (Eingabefolge), das der Server nachsimuliert (`replayVerify.ts`, deterministische Simulation aus `shared/`)
 - Ghost der Bestzeit ladbar
+- Weiteste Sprünge pro Piste in einer eigenen Liste (`data/jumps.json`), die Weite ermittelt der Server aus dem Replay
 - Rate-Limit pro IP, Namensfilter
 
 ### 6.4 Profile
@@ -289,6 +291,7 @@ export const uebungshang: TrackDef = {
   spline: [ // Kontrollpunkte [x, y, z], y = Höhe
     [0, 400, 0], [20, 380, -150], [-30, 340, -320], /* … */
   ],
+  startRamp: { height: 4.5, length: 30 },              // steile Rampe unter dem Starthaus, optional
   width: [{ at: 0, w: 40 }, { at: 0.5, w: 28 }],      // at = 0..1 entlang Piste
   bank: [{ at: 0.3, deg: 8 }],                         // Querneigung in Kurven
   features: [
@@ -359,7 +362,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.1.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.2.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -373,8 +376,8 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M5 Netzwerk | 0.6.0 | 🟡 umgesetzt, Test mit echten Geräten im LAN offen |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | 🟡 umgesetzt, gleiche Zeit in Safari noch prüfen |
 | M7 Releases, Windows-App | 1.1.0 | 🟡 umgesetzt, Test auf eigenem Windows 11 mit Gamepad offen |
-| M8 Originalpisten | 1.2.0 | geplant |
-| M9 Rennstimmung und Einzelspieler | 1.3.0 | geplant |
+| M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
+| M9 Originalpisten | 1.3.0 | geplant |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -421,15 +424,7 @@ Wie Spidi Race: GitHub-Releases pro Versions-Tag und eine installierbare Windows
 - Release-Ablauf dokumentiert (README): Version in `package.json` + CHANGELOG, Tag `vX.Y.Z` pushen
 **Abnahme**: Tag `v1.1.0` erzeugt ein GitHub-Release mit Windows-Installer; Installation auf Windows 11 startet das Spiel mit Gamepad und Splitscreen.
 
-### M8 – Originalpisten (1.2.0)
-Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (Chuenisbärgli), Wengen (Lauberhorn).
-- Linienführung aus OpenStreetMap (`piste:type=downhill`, ODbL → Quellenangabe in Credits), Höhen aus offenen Höhenmodellen (swisstopo swissALTI3D für CH, Copernicus DEM für AT/US)
-- `scripts/import-track.mjs`: GPX/OSM-Linie + Höhenmodell → `TrackDef` (Kontrollpunkte, Breite, Querneigung, Sprünge an markanten Kanten); Gelände optional als echtes Höhenfeld statt aus dem Spline abgeleitet
-- Markante Passagen als Features (z. B. Mausefalle, Hundschopf, Ziel-S), Torsetzung nach Rennprofil
-- Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
-**Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
-
-### M9 – Rennstimmung und Einzelspieler (1.3.0)
+### M8 – Rennstimmung und Einzelspieler (1.2.0)
 Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, allein schnell in ein Rennen kommen, mehr Risiko beim Fahren und ein Rekord für Sprünge.
 - **Zielhang**: Tribüne mit Publikum, das jubelt und Fahnen schwenkt. Fantasie-Fahnen in den Anzugfarben, keine Vereine oder Sponsoren. Der Jubel wächst beim Heranfahren und bei einer Bestzeit
 - **Musik**: im Menü, vor dem Start und im Ziel, eigener Lautstärke-Regler. Selbst erzeugt (Web Audio) oder CC0
@@ -446,6 +441,14 @@ Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, allein schne
 - **Käse-Dress im Stil der 90er-Jahre**: gelber Rennanzug mit Käselöchern, im Profil wählbar. Eigenes Muster, ohne Logos, Verbandsnamen und Sponsoren
 - Ändert Pisten und Physik: Referenz-Hash erneuern, `PHYSICS` erhöhen, alte Ghosts werden ungültig
 **Abnahme**: vom Hauptmenü mit einem Knopf ins Rennen; ein Rennen gegen 3 Computergegner läuft in jeder Stärke bis ins Ziel, „stark“ ist schneller als „leicht“ (Test); die Bots fahren alle Pisten mit dem neuen Start und den neuen Sturzregeln fehlerfrei; Tests für Einfädeln, Netzsturz und Hilfe ohne Sturz; angezeigte Sprungweite und Rekord auf dem Server stimmen überein (Test); Tribüne und Fahnen kosten auf „Mittel“ höchstens 10 % der Bildzeit; Stimmung und Musik von Adrian freigegeben.
+
+### M9 – Originalpisten (1.3.0)
+Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (Chuenisbärgli), Wengen (Lauberhorn).
+- Linienführung aus OpenStreetMap (`piste:type=downhill`, ODbL → Quellenangabe in Credits), Höhen aus offenen Höhenmodellen (swisstopo swissALTI3D für CH, Copernicus DEM für AT/US)
+- `scripts/import-track.mjs`: GPX/OSM-Linie + Höhenmodell → `TrackDef` (Kontrollpunkte, Breite, Querneigung, Sprünge an markanten Kanten); Gelände optional als echtes Höhenfeld statt aus dem Spline abgeleitet
+- Markante Passagen als Features (z. B. Mausefalle, Hundschopf, Ziel-S), Torsetzung nach Rennprofil
+- Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
+**Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
@@ -500,4 +503,4 @@ Konzept: docs/KONZEPT.md.
 - [x] Schiedsrichter im Netz → **Server rechnet die Eingaben selbst nach** (Vorschlag übernommen, 2026-12-23)
 - [x] Kinder-Hilfsmodus → **Schalter pro Spieler in der Lobby, mit 0.6.0** (Vorschlag übernommen, 2026-12-23)
 - [x] Releases mit Windows-Installer? → **Entschieden (2026-12-21): ja, Meilenstein M7** (wie Spidi Race, GitHub Actions)
-- [x] Originalpisten? → **Entschieden (2026-12-21): ja, als eigener Meilenstein M8** am Schluss (echte Strecken, keine Marken/Personen)
+- [x] Originalpisten? → **Entschieden (2026-12-21): ja, als eigener Meilenstein** am Schluss, seit 2026-12-23 M9 (echte Strecken, keine Marken/Personen)

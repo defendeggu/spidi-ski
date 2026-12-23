@@ -140,6 +140,9 @@ export class Track {
       const fade = Math.min(1, Math.abs(k) * 60);
       this.bankSlope[i] = Math.tan((deg * Math.PI) / 180) * Math.sign(k) * fade;
     }
+    // the ramp down from the start house: steepest at the top, runs out into the piste
+    const ramp = def.startRamp;
+    if (ramp) for (let i = 0; i * TRACK_DS < ramp.length; i++) this.cy[i] += ramp.height * (1 - (i * TRACK_DS) / ramp.length) ** 2;
     // waves change the centre height
     for (const f of def.features ?? []) {
       if (f.type !== 'waves') continue;
