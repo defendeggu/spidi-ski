@@ -359,7 +359,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.0.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.1.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -372,8 +372,9 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M4.2 Bildqualität | 0.5.2 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M5 Netzwerk | 0.6.0 | 🟡 umgesetzt, Test mit echten Geräten im LAN offen |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | 🟡 umgesetzt, gleiche Zeit in Safari noch prüfen |
-| M7 Releases, Windows-App | 1.1.0 | geplant |
+| M7 Releases, Windows-App | 1.1.0 | 🟡 umgesetzt, Test auf eigenem Windows 11 mit Gamepad offen |
 | M8 Originalpisten | 1.2.0 | geplant |
+| M9 Rennstimmung und Einzelspieler | 1.3.0 | geplant |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -427,6 +428,16 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Markante Passagen als Features (z. B. Mausefalle, Hundschopf, Ziel-S), Torsetzung nach Rennprofil
 - Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
 **Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
+
+### M9 – Rennstimmung und Einzelspieler (1.3.0)
+Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, und allein schnell in ein Rennen kommen.
+- **Zielhang**: Tribüne mit Publikum, das jubelt und Fahnen schwenkt. Fantasie-Fahnen in den Anzugfarben, keine Vereine oder Sponsoren. Der Jubel wächst beim Heranfahren und bei einer Bestzeit
+- **Musik**: im Menü, vor dem Start und im Ziel, eigener Lautstärke-Regler. Selbst erzeugt (Web Audio) oder CC0
+- **Einzelrennen direkt**: ein Knopf im Hauptmenü startet ohne Lobby, mit dem zuletzt gewählten Profil, Gerät und der letzten Piste
+- **Computergegner**: bis zu 3 im Rennen, drei Stärken (leicht, mittel, stark). Sie fahren mit der gleichen Simulation und Physik wie die Spieler und machen Fehler. Grundlage ist der Bot aus den Pistentests. Rennen gegen sie zählen für die Rangliste nur, wenn der Server sie nachrechnen kann
+- **Start aus dem Starthäuschen**: steile Startrampe, Starthaus mit Startbalken und Uhr, Abstossen im richtigen Moment gibt Tempo. Im Wettrennen starten alle gleichzeitig aus eigenen Startboxen nebeneinander
+- Ändert Pisten und Physik: Referenz-Hash erneuern, `PHYSICS` erhöhen, alte Ghosts werden ungültig
+**Abnahme**: vom Hauptmenü mit einem Knopf ins Rennen; ein Rennen gegen 3 Computergegner läuft in jeder Stärke bis ins Ziel, „stark“ ist schneller als „leicht“ (Test); die Bots fahren alle Pisten mit dem neuen Start fehlerfrei; Tribüne und Fahnen kosten auf „Mittel“ höchstens 10 % der Bildzeit; Stimmung und Musik von Adrian freigegeben.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“

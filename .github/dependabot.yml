@@ -21,6 +21,20 @@ updates:
       npm-minor-patch:
         update-types: [minor, patch]
 
+  # Windows app (Electron, own lockfile): Electron on its own, the build tools grouped
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    groups:
+      desktop-tools:
+        patterns: ['*']
+        exclude-patterns: [electron]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

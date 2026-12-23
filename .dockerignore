@@ -4,3 +4,4 @@ node_modules
 .git
 data/*.json*
 !data/*.template.json
+desktop

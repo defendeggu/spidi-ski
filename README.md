@@ -3,12 +3,13 @@
 Ski-Abfahrtsrennen im Browser – Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race)
 und [Spidi Run](https://github.com/defendeggu/spidi-run), im gleichen Stil und mit der gleichen Technik:
 Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Netzwerk für bis zu 8, Gamepad (PlayStation & Xbox).
+Spielbar im Browser oder als [Windows-App](#windows-app).
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · [Offene Punkte](docs/OFFENE-PUNKTE.md)
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.0.0 (Meilensteine M0 bis M6)
+## Stand: Version 1.1.0 (Meilensteine M0 bis M7)
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
@@ -53,7 +54,22 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 
 ![Hauptmenü](docs/menu.png)
 
-## Starten
+## Windows-App
+
+Für Windows gibt es Spidi Ski als normale App. Spiel und Server laufen in einem eigenen Fenster, ohne Docker und ohne Browser.
+
+1. Bei den [Releases](https://github.com/defendeggu/spidi-ski/releases) die Datei `Spidi-Ski-Setup-<Version>.exe` herunterladen und starten.
+2. Windows SmartScreen meldet beim ersten Mal „Der Computer wurde durch Windows geschützt“, weil der Installer nicht
+   kostenpflichtig signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+3. Installationsordner wählen. Spidi Ski steht danach im Startmenü und auf dem Desktop.
+
+- `F11` schaltet das Vollbild ein und aus. Gamepads funktionieren wie im Browser.
+- **Netzwerk-Rennen:** Die App ist auch der Server. Fragt die Windows-Firewall beim ersten Start, private Netzwerke zulassen.
+  Die Netzwerk-Lobby zeigt die Adresse, die die anderen Geräte im Browser öffnen. Ist Port 8092 belegt, nimmt die App den nächsten freien.
+- **Rangliste, Profile und Einstellungen** liegen unter `%APPDATA%\Spidi Ski` und bleiben bei Updates und beim Deinstallieren erhalten.
+- **Update:** die neue Setup-Datei einfach darüber installieren.
+
+## Mit Docker starten
 
 ```bash
 docker compose up -d --build
@@ -76,10 +92,30 @@ npm run typecheck
 npm run build && npm start
 ```
 
+Windows-App (`desktop/`, eigenes `package.json`, damit Docker und CI kein Electron laden):
+
+```bash
+npm run build -w client   # die App liefert client/dist aus
+cd desktop
+npm install
+npm start                 # App lokal starten, auch unter Linux und macOS
+npm run dist              # Installer bauen, nur unter Windows
+```
+
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0).
+
+**Release erstellen:**
+
+1. Die neue Version in allen `package.json` eintragen (Root, `shared`, `client`, `server`, `desktop`), danach `npm install`
+   im Root und in `desktop/`, damit die Lockfiles stimmen.
+2. Im [CHANGELOG](CHANGELOG.md) einen Abschnitt `## [X.Y.Z]` schreiben. Er wird zum Text des Releases.
+3. Nach dem Merge den Tag pushen: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
+
+Der Workflow **Windows-App** baut und testet dann den Installer und hängt ihn ans GitHub-Release. Passen Tag, Version
+und CHANGELOG nicht zusammen, bricht er ab.
 
 ## Lizenz
 

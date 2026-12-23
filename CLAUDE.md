@@ -10,6 +10,7 @@ Konzept: docs/KONZEPT.md.
 - npm test           # Vitest
 - npm run typecheck
 - npm run build
+- cd desktop && npm start   # Windows-App lokal (Electron, eigenes package.json)
 - npm run assets     # CC0-Assets laden (ab M4)
 
 ## Regeln
@@ -24,4 +25,5 @@ Konzept: docs/KONZEPT.md.
 - Nur CC0-Assets. Keine Marken, Logos oder echten Personen.
 - Netzwerknachrichten immer validieren (protocol.ts). Server entscheidet über Tore und Zeiten.
 - Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
+- Versionen in allen package.json gleich halten, auch desktop/ (der Release-Workflow bricht sonst ab).
 - Neue Mechanik = Test in shared/ + Eintrag im Debug-Overlay (client/src/ui/debug.ts).
