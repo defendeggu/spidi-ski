@@ -4,12 +4,19 @@ import { DEFAULT_PORT } from '@spidi-ski/shared';
 import { createApp } from './app';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
-const { server } = createApp({
+const { server, api } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
+  dataDir: resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data')),
+  profiles: process.env.PROFILES !== 'off',
   trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
 });
 
-for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => process.exit(0));
+// pending changes must not get lost when the container stops
+for (const sig of ['SIGTERM', 'SIGINT'] as const)
+  process.on(sig, () => {
+    api.flushSync();
+    process.exit(0);
+  });
 
 server.listen(PORT, () => {
   console.log(`Spidi Ski Server läuft auf Port ${PORT}`);

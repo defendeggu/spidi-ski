@@ -11,7 +11,7 @@ let port = 0;
 const open: WebSocket[] = [];
 
 beforeAll(async () => {
-  app = createApp({ staticDir: '/nirgends', trustProxy: ['127.0.0.1'] });
+  app = createApp({ staticDir: '/nirgends', dataDir: '/nirgends', trustProxy: ['127.0.0.1'] });
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
   port = (app.server.address() as { port: number }).port;
 });

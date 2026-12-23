@@ -6,7 +6,7 @@ export const gletscherblick: TrackDef = {
   name: 'Gletscherblick',
   description: 'Steil und schmal über der Waldgrenze – für Profis.',
   seed: 2803,
-  disciplines: ['abfahrt'],
+  disciplines: ['abfahrt', 'superg', 'riesenslalom'],
   spline: [
     [0, 2600, 0],
     [0, 2591, -50],
@@ -34,6 +34,8 @@ export const gletscherblick: TrackDef = {
   features: [{ type: 'jump', at: 0.36, height: 1.6, length: 16 }],
   gates: {
     abfahrt: [{ at: 0.22, offset: 3 }, { at: 0.45, offset: -3 }, { at: 0.62, offset: 3 }, { at: 0.82, offset: -4 }],
+    superg: 'auto',
+    riesenslalom: 'auto',
   },
   splits: [0.33, 0.66],
   decor: { forest: 0.12, rocks: 0.9, spectators: 'ziel', time: 'tag' },

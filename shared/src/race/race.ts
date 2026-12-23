@@ -20,9 +20,9 @@ export const RACE = {
   finishBeforeEnd: 35,
   /** generated gates ('auto'): first one at this fraction, spacing in metres per discipline */
   autoFirst: 0.06,
-  autoSpacing: { abfahrt: 120, riesenslalom: 30, superg: 55 } as Record<Discipline, number>,
-  /** generated gates swing this far towards the edge (fraction of the free room) */
-  autoSwing: 0.55,
+  autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55 } as Record<Discipline, number>,
+  /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
+  autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55 } as Record<Discipline, number>,
   /** keep this much room between a gate pole and the piste edge (m) */
   edgeRoom: 2,
 } as const;
@@ -59,7 +59,7 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
       // keep away from kicker lips: a gate in the air cannot be passed
       if (track.inJump(s, 25)) continue;
       const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
-      gates.push({ s, d: side * room * RACE.autoSwing, width });
+      gates.push({ s, d: side * room * RACE.autoSwing[discipline], width });
       side = -side;
     }
   }

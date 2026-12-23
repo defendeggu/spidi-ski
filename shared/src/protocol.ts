@@ -1,3 +1,5 @@
+import { cleanName } from './names';
+import { parseLook, type Look } from './profile';
 import { MAX_REPLAY_TICKS } from './replay';
 import type { RacerState } from './race/race';
 import type { SkierState } from './skier/skier';
@@ -18,7 +20,6 @@ export const NET = {
   /** skiers in one race, and per device (splitscreen and network combined) */
   maxSkiers: 8,
   maxPerClient: 2,
-  nameLength: 16,
   /** the server sends the skiers every this many ms, clients send their inputs every this many ticks */
   snapMs: 33,
   inputEvery: 2,
@@ -34,6 +35,7 @@ export interface NetPlayer {
   name: string;
   /** children's help mode */
   help: boolean;
+  look: Look;
 }
 
 export interface RoomSettings {
@@ -78,6 +80,7 @@ export interface NetSlot {
   k: number;
   name: string;
   help: boolean;
+  look: Look;
   /** lateral start position (m) */
   lane: number;
 }
@@ -153,12 +156,6 @@ export function unpackSkier(a: readonly number[]): NetSkier {
 
 // ---------------------------------------------------------------- checking what clients send
 
-/** A name without control characters and markup, at most `NET.nameLength` long; '' if nothing is left. */
-export function cleanName(v: unknown) {
-  if (typeof v !== 'string') return '';
-  return [...v.slice(0, 200).normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NET.nameLength).join('').trim();
-}
-
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 
@@ -186,7 +183,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!Array.isArray(o.players) || o.players.length < 1 || o.players.length > NET.maxPerClient) return null;
       const players = o.players.map((p, i) => {
         const x = obj(p);
-        return x && { name: cleanName(x.name) || `Spieler ${i + 1}`, help: x.help === true };
+        return x && { name: cleanName(x.name) || `Spieler ${i + 1}`, help: x.help === true, look: parseLook(x.look) };
       });
       return players.every((p) => p !== null) ? { type: 'join', room: o.room, players } : null;
     }

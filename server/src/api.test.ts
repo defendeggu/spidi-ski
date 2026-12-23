@@ -1,0 +1,123 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, replaySim, Sim, TRACKS, unpackInput,
+  type BoardEntry, type Replay, type Submission, type SubmitResult,
+} from '@spidi-ski/shared';
+import { createApp } from './app';
+import { Leaderboard } from './leaderboard';
+
+let dir = '', base = '', n = 0;
+let app: ReturnType<typeof createApp>;
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'spidi-ski-api-'));
+  app = createApp({ staticDir: dir, dataDir: join(dir, 'data'), trustProxy: ['127.0.0.1'] });
+  await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`;
+});
+afterAll(async () => {
+  app.hub.close();
+  await new Promise((r) => app.server.close(r));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** every request from another address, so the rate limit does not get in the way */
+const send = (path: string, body: unknown, headers: Record<string, string> = {}, method = 'POST') =>
+  fetch(base + path, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${n++}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const top = async () => ((await (await fetch(`${base}/api/leaderboard?track=uebungshang&discipline=abfahrt`)).json()) as { entries: BoardEntry[] }).entries;
+
+function ride(names: string[], help = false): Submission {
+  const sim = new Sim(TRACKS[0], names.length, undefined, { countdownMs: 3000, timeLimit: true, discipline: 'abfahrt', help: names.map(() => help) });
+  while (!sim.done) sim.step(names.map((_, i) => botInput(sim, i, 22 - i * 4)));
+  return { trackId: 'uebungshang', discipline: 'abfahrt', physics: PHYSICS, runs: names.map((name, i) => ({ name, help, ms: sim.racers[i].finishMs, inputs: encodeInputs(sim.logs[i]) })) };
+}
+
+describe('leaderboard (concept 6.3)', () => {
+  it('takes a real ride, gives its ghost, which finishes in the same time', async () => {
+    const sub = ride(['Mia', 'Leo']);
+    const { results } = (await (await send('/api/runs', sub)).json()) as { results: SubmitResult[] };
+    expect(results.map((r) => r.rank).sort()).toEqual([1, 2]);
+    const list = await top();
+    expect(list.map((e) => e.ms)).toEqual(sub.runs.map((r) => r.ms).sort((a, b) => a - b));
+    const g = (await (await fetch(`${base}/api/ghost?id=${list[0].id}`)).json()) as BoardEntry & Replay;
+    const sim = replaySim(g.trackId, g.discipline, g.lane);
+    for (const p of decodeInputs(g.inputs)!) sim.step([unpackInput(p)]);
+    expect(sim.racers[0].finishMs).toBe(g.ms);
+  });
+
+  it('refuses a manipulated time, changed inputs, help and broken data', async () => {
+    const before = await top();
+    const sub = ride(['Cheat']);
+    const faster = { ...sub, runs: [{ ...sub.runs[0], ms: sub.runs[0].ms - 1000 }] };
+    const other = { ...sub, runs: [{ ...sub.runs[0], inputs: encodeInputs(Array(4000).fill(0x80)) }] };
+    for (const s of [faster, other, ride(['Kind'], true)]) {
+      const { results } = (await (await send('/api/runs', s)).json()) as { results: SubmitResult[] };
+      expect(results[0]).toMatchObject({ rank: 0, id: '' });
+    }
+    expect((await send('/api/runs', '{')).status).toBe(400);
+    expect((await send('/api/runs', { ...sub, physics: 0 })).status).toBe(400);
+    expect((await send('/api/runs', 'x'.repeat(1024 * 1024 + 10)).catch(() => ({ status: 413 }))).status).toBe(413);
+    expect((await send('/api/runs', sub, { origin: 'https://example.com' })).status).toBe(403);
+    expect((await send('/api/runs', sub, { 'content-type': 'text/plain' })).status).toBe(415);
+    expect((await fetch(`${base}/api/ghost?id=../leaderboard`)).status).toBe(404);
+    expect((await fetch(`${base}/api/leaderboard?track=__proto__`)).status).toBe(400);
+    expect(await top()).toEqual(before);
+  });
+
+  it('limits changes per address', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 16; i++) codes.push((await send('/api/runs', '{', { 'x-forwarded-for': '10.9.9.9' })).status);
+    expect(codes[0]).toBe(400);
+    expect(codes.at(-1)).toBe(429);
+  });
+
+  it('keeps the best ride per name, the best 50, and ghosts only for the first ones', () => {
+    const d = join(dir, 'voll');
+    const b = new Leaderboard(d);
+    const run = (name: string, ms: number) => b.add({ name, ms, trackId: 'felsenegg', discipline: 'superg', splits: [], missed: 0, online: false, replay: { lane: 0, inputs: '' } });
+    for (let i = 0; i < 60; i++) run(`Fahrer ${i}`, 90_000 - i * 10);
+    expect(run('fahrer 59', 95_000).rank).toBe(0);
+    expect(run('Fahrer 59', 50_000).rank).toBe(1);
+    expect(run('Langsam', 99_000).rank).toBe(0);
+    const list = b.top('felsenegg', 'superg');
+    expect(list).toHaveLength(BOARD_SIZE);
+    expect(list.filter((e) => e.ghost)).toEqual(list.slice(0, GHOSTS_KEPT));
+    expect(readdirSync(join(d, 'replays'))).toHaveLength(GHOSTS_KEPT);
+    b.flush();
+    expect(new Leaderboard(d).top('felsenegg', 'superg')).toEqual(list);
+  });
+
+  it('starts with a damaged file and keeps it', () => {
+    const d = mkdtempSync(join(dir, 'defekt-'));
+    writeFileSync(join(d, 'leaderboard.json'), '{"entries":[');
+    expect(new Leaderboard(d).top('felsenegg', 'superg')).toEqual([]);
+    expect(readFileSync(join(d, 'leaderboard.json.defekt'), 'utf8')).toBe('{"entries":[');
+  });
+});
+
+describe('profiles on the server (concept 6.4)', () => {
+  const p = { id: 'abcdef12-1', name: 'Mia', look: { suit: 1, helmet: 0, ski: 2, small: true }, help: true, medals: {} };
+  it('stores, updates and deletes them', async () => {
+    const list = async () => ((await (await fetch(`${base}/api/profiles`)).json()) as { profiles: unknown[] }).profiles;
+    expect((await send('/api/profiles', p)).status).toBe(200);
+    expect((await send('/api/profiles', { ...p, name: 'Mia 2' })).status).toBe(200);
+    expect((await send('/api/profiles', { ...p, id: '..' })).status).toBe(400);
+    expect(await list()).toEqual([{ ...p, name: 'Mia 2' }]);
+    expect((await send('/api/profiles', { id: p.id }, {}, 'DELETE')).status).toBe(200);
+    expect(await list()).toEqual([]);
+    app.api.flushSync();
+    expect(existsSync(join(dir, 'data', 'profiles.json'))).toBe(true);
+  });
+
+  it('can be switched off', async () => {
+    const off = createApp({ staticDir: dir, dataDir: join(dir, 'aus'), profiles: false });
+    await new Promise<void>((r) => off.server.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(off.server.address() as { port: number }).port}/api/profiles`;
+    expect(await (await fetch(url)).json()).toEqual({ enabled: false, profiles: [] });
+    expect((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) })).status).toBe(403);
+    off.hub.close();
+    off.server.close();
+  });
+});

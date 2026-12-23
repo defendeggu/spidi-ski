@@ -60,7 +60,7 @@ export class Hub {
   private nextId = 1;
   private heartbeat: NodeJS.Timeout;
 
-  constructor() {
+  constructor(private readonly onRace: ConstructorParameters<typeof Room>[1] = () => {}) {
     this.heartbeat = setInterval(() => this.beat(), LIMITS.heartbeatMs);
     this.heartbeat.unref();
   }
@@ -135,7 +135,7 @@ export class Hub {
     let id: string;
     do id = Array.from({ length: 4 }, () => ROOM_CHARS[randomInt(ROOM_CHARS.length)]).join('');
     while (this.rooms.has(id));
-    const room = new Room(id);
+    const room = new Room(id, this.onRace);
     this.rooms.set(id, room);
     return room;
   }

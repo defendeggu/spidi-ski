@@ -5,6 +5,7 @@ import { extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer } from 'ws';
+import { createApi } from './api';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
 
 const TYPES: Record<string, string> = {
@@ -34,6 +35,10 @@ const SECURITY_HEADERS = {
 
 export interface AppOptions {
   staticDir: string;
+  /** folder of the permanent data (leaderboard, replays, profiles) */
+  dataDir: string;
+  /** offer to keep player profiles on the server */
+  profiles?: boolean;
   /** addresses of the own reverse proxy, whose X-Forwarded-For is believed */
   trustProxy?: string[];
 }
@@ -42,7 +47,9 @@ export interface AppOptions {
  * HTTP server (static client, health check) and the WebSocket of the network mode at /ws; not yet
  * listening. Taken from Spidi Race / Spidi Run.
  */
-export function createApp({ staticDir, trustProxy = [] }: AppOptions) {
+export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [] }: AppOptions) {
+  const api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy) });
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     let file = normalize(join(staticDir, pathname));
     // the resolved file must stay inside the static folder (no sibling folders with the same prefix)
@@ -117,6 +124,14 @@ export function createApp({ staticDir, trustProxy = [] }: AppOptions) {
       res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
       return;
     }
+    if (pathname.startsWith('/api/')) {
+      api.handle(req, res, url).catch((e) => {
+        console.error('[api]', e);
+        if (!res.headersSent) res.writeHead(500, SECURITY_HEADERS);
+        res.end();
+      });
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, SECURITY_HEADERS).end();
       return;
@@ -130,7 +145,7 @@ export function createApp({ staticDir, trustProxy = [] }: AppOptions) {
     }
   });
 
-  const hub = new Hub();
+  const hub = new Hub(api.addNetRace);
   const wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.messageBytes, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
@@ -142,5 +157,5 @@ export function createApp({ staticDir, trustProxy = [] }: AppOptions) {
     wss.handleUpgrade(req, socket, head, (ws) => hub.add(ws, ip));
   });
 
-  return { server, hub };
+  return { server, hub, api };
 }
