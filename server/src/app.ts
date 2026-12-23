@@ -21,6 +21,7 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
 };
 /** text formats worth compressing (models and images are already compact) */
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.md']);

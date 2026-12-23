@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Track } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
-import { bannerTexture, stoneTexture } from './textures';
+import { signBoard } from './sights';
+import { stoneTexture } from './textures';
 
 type Place = Track['landmarks'][number];
 
@@ -82,7 +83,9 @@ export class Landmarks {
     this.add(stone, this.mat({ color: 0x85868a }));
     this.add(pads, this.mat({ color: 0xff7a1a, emissive: 0xff7a1a, emissiveIntensity: 0.15 }));
     this.stream(m);
-    this.sign('BRÜGGLI-S', from - 14);
+    const board = signBoard(t, 'BRÜGGLI-S', from - 14, '#6b4526', 0x5d3a20);
+    this.group.add(board.group);
+    this.items.push(...board.items);
   }
 
   /** Water in the gully on both sides of the bridge. */
@@ -106,21 +109,6 @@ export class Landmarks {
     g.computeVertexNormals();
     this.items.push(g);
     this.group.add(new THREE.Mesh(g, this.mat({ color: 0x4a7f96, side: THREE.DoubleSide, emissive: 0x1a3440 })));
-  }
-
-  /** Name board on two posts behind the right net. */
-  private sign(text: string, s: number) {
-    const { t } = this, p = t.pointAt(s, t.netOffset(s) + 2), tg = t.tangent(s);
-    const tex = bannerTexture(text, '#6b4526'), board = new THREE.PlaneGeometry(6, 6 / 5.3);
-    const g = new THREE.Group();
-    const face = new THREE.Mesh(board, this.mat({ map: tex, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.3 }));
-    face.position.y = 3;
-    g.add(face);
-    this.add([-2.6, 2.6].map((x) => new THREE.BoxGeometry(0.16, 5, 0.16).translate(x, 1.2, -0.12)), this.mat({ color: 0x5d3a20 }), g);
-    g.position.set(p.x, p.y, p.z);
-    g.rotation.y = Math.atan2(-tg.x, -tg.z);
-    this.group.add(g);
-    this.items.push(tex, board);
   }
 
   private underpass(m: Place) {

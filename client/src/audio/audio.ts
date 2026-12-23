@@ -1,4 +1,5 @@
 import { Music } from './music';
+import { loadBells, type Bells } from './bells';
 
 /** master gain at full volume (0.6, the default, gives the mix of the versions up to 0.5.0) */
 const MASTER = 0.58;
@@ -20,17 +21,23 @@ function softLimit(c: AudioContext) {
 /** crowd and bells behind their limiter: well above the wind */
 const STADIUM_GAIN = 1.4;
 
-/** pitches of the cowbells at the finish (Hz) */
-const BELLS = [410, 470, 540, 620, 740];
+/** how much deeper or higher the recorded bell sounds: big and small bells */
+const BELL_RATES = [0.62, 0.74, 0.86, 1, 1.16, 1.34];
+/** a swung bell strikes this long after the last time (s), and rings on so long */
+const SWING = 0.19, RING = 1.4;
+/** loudness of the swung bells and of the many bells in the background, against the voices */
+const BELL_GAIN = 1.5, BED_GAIN = 1.6;
 
 /**
- * Sound effects synthesized live with WebAudio (like Spidi Race): no files, works offline.
+ * Sound effects synthesized live with WebAudio (like Spidi Race), works offline. Only the cowbells are
+ * recordings (samples/, CC0).
  * The context starts on the first user gesture (browser autoplay rules).
  */
 class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private out: ReturnType<typeof softLimit> | null = null;
+  private bells: Bells | null = null;
   /** crowd, bells and shouts together, limited so that they may be loud without distortion */
   private stadium: DynamicsCompressorNode | null = null;
   private volume = 0.6;
@@ -64,6 +71,8 @@ class Audio {
         out.gain.value = STADIUM_GAIN;
         this.stadium.connect(out).connect(this.master);
         this.music.connect(this.ctx, this.master);
+        // without the recordings the crowd cheers alone
+        loadBells(this.ctx).then((b) => (this.bells = b)).catch(() => {});
       } catch {
         return;
       }
@@ -119,7 +128,7 @@ class Audio {
 
   private loops: {
     wind: GainNode; windF: BiquadFilterNode; edge: GainNode; edgeF: BiquadFilterNode;
-    crowd: GainNode; lfos: OscillatorNode[]; srcs: AudioBufferSourceNode[];
+    crowd: GainNode; bed: GainNode; belled: boolean; lfos: OscillatorNode[]; srcs: AudioBufferSourceNode[];
   } | null = null;
   /** cheering after an arrival, decays */
   private cheer = 0;
@@ -149,6 +158,9 @@ class Audio {
     const crowd = c.createGain();
     crowd.gain.value = 0;
     crowd.connect(this.stadium ?? this.master);
+    const bed = c.createGain();
+    bed.gain.value = 0;
+    bed.connect(this.stadium ?? this.master);
     const lfos: OscillatorNode[] = [], voices = [[520, 2.2, 1, 0.31], [1080, 3, 1, 0.47], [2500, 3.5, 0.45, 0.73]].map(([freq, q, vol, pace]) => {
       const v = mk('bandpass', freq, q), lfo = c.createOscillator(), depth = c.createGain();
       v.g.gain.value = vol;
@@ -161,7 +173,7 @@ class Audio {
       lfos.push(lfo);
       return v.src;
     });
-    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, crowd, lfos, srcs: [w.src, e.src, ...voices] };
+    this.loops = { wind: w.g, windF: w.f, edge: e.g, edgeF: e.f, crowd, bed, belled: false, lfos, srcs: [w.src, e.src, ...voices] };
   }
 
   /**
@@ -176,20 +188,46 @@ class Audio {
     const loud = Math.max(Math.min(1, this.cheer), near * near * 0.75);
     const level = this.muted ? 0 : near * (0.9 + loud * 4.5);
     l.crowd.gain.setTargetAtTime(level, c.currentTime, 0.3);
+    this.ringBed(l);
+    l.bed.gain.setTargetAtTime(this.muted ? 0 : Math.min(1, near * (0.35 + loud)) * BED_GAIN, c.currentTime, 0.3);
     if (level > 0.03 && c.currentTime > this.bellsAt) {
       // several people swing their bells, each at his own pace; the louder the more of them
-      this.bellsAt = c.currentTime + 0.12 + Math.random() * (0.9 - loud * 0.65);
-      const f = BELLS[Math.floor(Math.random() * BELLS.length)], pace = 0.13 + Math.random() * 0.06, swings = 2 + Math.floor(Math.random() * 4);
-      for (let k = 0; k < swings; k++) this.cowbell(f * (k % 2 ? 1 : 0.985), Math.min(2.8, 0.6 + level * 0.6) * (0.7 + Math.random() * 0.3), k * pace);
+      this.bellsAt = c.currentTime + 0.2 + Math.random() * (1.1 - loud * 0.75);
+      const rate = BELL_RATES[Math.floor(Math.random() * BELL_RATES.length)] * (0.97 + Math.random() * 0.06), swings = 3 + Math.floor(Math.random() * 5);
+      // big bells swing slower; no two strokes are alike
+      let at = 0;
+      for (let k = 0; k < swings; k++) {
+        this.cowbell(rate * (k % 2 ? 1 : 0.992), Math.min(1, 0.25 + level * 0.2) * BELL_GAIN * (0.55 + Math.random() * 0.45), at);
+        at += (SWING / Math.sqrt(rate)) * (0.88 + Math.random() * 0.24);
+      }
       if (Math.random() < loud * 0.35) this.shout(level);
     }
   }
 
-  /** Swiss cowbell: two tones out of tune with a hard clang, damped quickly. */
-  private cowbell(f: number, vol: number, delay: number) {
-    this.tone(f, f * 0.995, 0.3, 'square', vol * 0.4, delay, this.stadium);
-    this.tone(f * 1.504, f * 1.497, 0.22, 'square', vol * 0.3, delay, this.stadium);
-    this.tone(f * 2.74, f * 2.7, 0.09, 'triangle', vol * 0.6, delay, this.stadium);
+  /** Many bells at once, as soon as the recording is there. */
+  private ringBed(l: NonNullable<typeof this.loops>) {
+    if (l.belled || !this.ctx || !this.bells) return;
+    l.belled = true;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.bells.many;
+    src.loop = true;
+    src.connect(l.bed);
+    src.start();
+    l.srcs.push(src);
+  }
+
+  /** One stroke of a real Swiss cowbell, `rate` = deeper or higher. */
+  private cowbell(rate: number, vol: number, delay: number) {
+    const c = this.ctx;
+    if (!c || !this.stadium || !this.bells || this.muted) return;
+    const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime + delay;
+    src.buffer = this.bells.stroke;
+    src.playbackRate.value = rate;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.setTargetAtTime(0, t + RING * 0.4, RING * 0.25);
+    src.connect(g).connect(this.stadium);
+    src.start(t);
+    src.stop(t + RING);
   }
 
   /** "Hopp!" or a whistle out of the crowd. */

@@ -2,6 +2,19 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.0] – 2026-12-23 · M11 Streif wie in echt
+
+### Neu
+- **Namen der Stellen an der Streif**: Startschuss, Mausefalle, Karussell, Steilhang, Brückenschuss, Gschöss, Alte Schneise, Seidlalmsprung, Seidlalmkurve, Lärchenschuss, Oberhausberg, Hausbergkante, Querfahrt, Zielschuss und Zielsprung. Sie stehen beim Fortschrittsbalken, wenn man allein fährt, und auf roten Tafeln am Pistenrand.
+- **Echte Umgebung an der Streif**: Wald und Häuser stehen dort, wo sie auf der Karte sind, auch die Seidlalm neben ihrem Sprung. Dazu kommen die Schneise durch den Wald, Lärchen und die Schutzwand an der Mausefalle.
+- **Echte Kuhglocken** im Ziel: Aufnahmen statt künstlicher Töne.
+
+### Geändert
+- Streif: Die Sprünge liegen jetzt an den echten Geländekanten, neu sind Seidlalmsprung, Hausbergkante und Zielsprung. Die Piste ist an der Ausfahrt aus dem Steilhang und im Brückenschuss schmaler, in der Alten Schneise und im Zielschuss breiter.
+
+### Hinweise
+- Die Piste ist neu (`PHYSICS` 5): Ältere Einträge der Rangliste verlieren ihren Ghost.
+
 ## [1.4.1] – 2026-12-23
 
 ### Geändert

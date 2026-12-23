@@ -123,6 +123,7 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Originalpisten (Abnahme M9): Fahrgefühl der vier Strecken, Bildrate und Ladezeit, vor allem am Lauberhorn.
 - [ ] Klang im Zielstadion und des Helikopters anhören (Abnahme M10). Der Jubel war in 1.4.0 zu leise und liegt seit 1.4.1 bei der Einfahrt rund 16 dB statt 8 dB über dem Fahrtwind (gemessen).
 - [ ] Lauberhorn: Fahrgefühl über die Brücke und durch die Unterführung, Bildrate auf „Mittel“ (Abnahme M10).
+- [ ] Streif: Fahrgefühl der neuen Sprünge, Bildrate auf „Mittel“, Klang der echten Kuhglocken (Abnahme M11).
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

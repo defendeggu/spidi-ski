@@ -18,7 +18,7 @@ const TIMEOUT_MS = 45_000;
 
 /** OSM ways in riding order; `top`/`bottom`: heights of the start and the finish of the race, the line is cut there (m a.s.l.). */
 const PISTES = {
-  streif: { ways: [1037424943, 229220048, 956695993, 229220044, 229220049, 183009202, 1472105874, 956695997, 320430167, 547439924], bottom: 805, heights: 'tirol' },
+  streif: { ways: [1037424943, 229220048, 956695993, 229220044, 229220049, 183009202, 1472105874, 956695997, 320430167, 547439924], bottom: 805, heights: 'tirol', surroundings: true },
   lauberhorn: { ways: [52331677, 670568315, 670568314], bottom: 1287, heights: 'swisstopo' },
   chuenisbaergli: { ways: [1485484361, 475945568], bottom: 1310, heights: 'swisstopo' },
   'beaver-creek': { ways: [779439402, 328691359, 1560057116, 1560057120], top: 3483, bottom: 2730, heights: 'usgs' },
@@ -39,6 +39,8 @@ const KNOTS = 15;
 const RUNOUT = 35, RUNOUT_GRADE = 0.03;
 /** height field: cell size and how far it reaches beyond the line (m) */
 const CELL = 30, MARGIN = 240;
+/** `surroundings`: forest as a grid of this cell size, houses; both up to this far from the line (m) */
+const WOOD_CELL = 10, WOOD_REACH = 150;
 /** two ways may lie this far apart (m) */
 const MAX_GAP = 90;
 
@@ -62,6 +64,57 @@ async function osmWays(ids) {
   const res = await get('https://overpass-api.de/api/interpreter', new URLSearchParams({ data: `[out:json][timeout:40];way(id:${ids.join(',')});out geom;` }));
   const { elements } = await res.json();
   return new Map(elements.map((e) => [e.id, e.geometry.map((p) => [p.lat, p.lon])]));
+}
+
+/** Forests and buildings of a map section, as lists of rings (or pieces of rings). */
+async function osmSurroundings([s, w, n, e]) {
+  const box = `(${[s, w, n, e].map((v) => v.toFixed(5)).join(',')})`;
+  const res = await get('https://overpass-api.de/api/interpreter', new URLSearchParams({ data: `[out:json][timeout:40];(way${box}[landuse=forest];rel${box}[landuse=forest];way${box}[natural=wood];rel${box}[natural=wood];way${box}[building];);out geom;` }));
+  const { elements } = await res.json(), rings = (x) => (x.members ?? [x]).filter((m) => m.geometry).map((m) => m.geometry.map((p) => [p.lat, p.lon]));
+  return { woods: elements.filter((x) => !x.tags.building).map(rings), houses: elements.filter((x) => x.tags.building).map((x) => rings(x)[0]) };
+}
+
+/** Even-odd rule over all pieces of the border: works for holes and for rings cut into several ways. */
+function inside(rings, x, z) {
+  let odd = false;
+  for (const r of rings) for (let i = 1; i < r.length; i++) {
+    const [ax, az] = r[i - 1], [bx, bz] = r[i];
+    if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd;
+  }
+  return odd;
+}
+
+/** Forest and houses beside the line in local coordinates, as text for the data file. */
+async function surroundings(line, at0) {
+  const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
+  const x0 = Math.floor(Math.min(...xs) - WOOD_REACH), z0 = Math.floor(Math.min(...zs) - WOOD_REACH), x1 = Math.max(...xs) + WOOD_REACH, z1 = Math.max(...zs) + WOOD_REACH;
+  const [n, w] = at0.from([x0, z0]), [s, e] = at0.from([x1, z1]);
+  const map = await osmSurroundings([s, w, n, e]);
+  const woods = map.woods.map((rings) => rings.map((r) => r.map(at0.to)));
+  const nx = Math.ceil((x1 - x0) / WOOD_CELL / 4) * 4, nz = Math.ceil((z1 - z0) / WOOD_CELL);
+  const near = (x, z, room) => line.some((p) => dist(p, [x, z]) < room);
+  const rows = Array.from({ length: nz }, (_, j) => {
+    const bits = Array.from({ length: nx }, (_, i) => {
+      const x = x0 + (i + 0.5) * WOOD_CELL, z = z0 + (j + 0.5) * WOOD_CELL;
+      return near(x, z, WOOD_REACH) && woods.some((r) => inside(r, x, z)) ? 1 : 0;
+    });
+    return chunks(bits, 4).map((b) => parseInt(b.join(''), 2).toString(16)).join('');
+  });
+  // a house as a rectangle along its longest wall
+  const houses = map.houses.map((ring) => {
+    const p = ring.map(at0.to), walls = p.slice(1).map((b, i) => [b[0] - p[i][0], b[1] - p[i][1]]);
+    const long = walls.reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a)), a = Math.atan2(long[1], long[0]), c = Math.cos(a), d = Math.sin(a);
+    const u = p.map(([x, z]) => x * c + z * d), v = p.map(([x, z]) => -x * d + z * c);
+    const mu = (Math.min(...u) + Math.max(...u)) / 2, mv = (Math.min(...v) + Math.max(...v)) / 2;
+    return [mu * c - mv * d, mu * d + mv * c, Math.max(...u) - Math.min(...u), Math.max(...v) - Math.min(...v), a];
+  }).filter(([x, z, l, b]) => near(x, z, WOOD_REACH) && l * b > 25);
+  return `
+  woods: { x0: ${x0}, z0: ${z0}, cell: ${WOOD_CELL}, rows: [
+${chunks(rows.map((r) => `'${r}'`), 4).map((r) => `    ${r.join(', ')},`).join('\n')}
+  ] },
+  houses: [
+${houses.map((h) => `    [${h.slice(0, 4).map(r1).join(', ')}, ${h[4].toFixed(2)}],`).join('\n')}
+  ],`;
 }
 
 /** WGS84 → LV95 (approximate formula of swisstopo, better than 1 m) */
@@ -237,7 +290,7 @@ function relax(line) {
 const r1 = (v) => Math.round(v * 10) / 10;
 
 async function importPiste(id, geo) {
-  const { ways, heights, top = Infinity, bottom = 0 } = PISTES[id];
+  const { ways, heights, top = Infinity, bottom = 0, surroundings: around } = PISTES[id];
   const missing = ways.filter((w) => !geo.has(w));
   if (missing.length) throw new Error(`Wege fehlen in OSM: ${missing.join(', ')}`);
   const at = projection(geo.get(ways[0])[0]);
@@ -267,6 +320,7 @@ async function importPiste(id, geo) {
   const h = (await HEIGHTS[heights](cells)).map((v) => Math.round(v));
   if ([...h, ...height].some((v) => !Number.isFinite(v))) throw new Error('Höhenwerte fehlen');
 
+  const beside = around ? await surroundings(line, at0) : '';
   const len = mid.reduce((sum, p, i) => sum + (i ? dist(p, mid[i - 1]) : 0), 0);
   const rows = chunks(h, nx).map((row) => `    ${row.join(',')},`).join('\n');
   writeFileSync(fileURLToPath(new URL(`../shared/src/tracks/geo/${id}.ts`, import.meta.url)), `// Erzeugt von scripts/import-track.mjs, nicht von Hand ändern.
@@ -286,7 +340,7 @@ ${chunks(line.filter((_, i) => i % 2 === 0 || i === line.length - 1).map((p) => 
   // prettier-ignore
   terrain: { x0: ${x0}, z0: ${z0}, cell: ${CELL}, nx: ${nx}, nz: ${nz}, h: [
 ${rows}
-  ] },
+  ] },${beside}
 };
 `);
   console.log(`${id}: ${len.toFixed(0)} m, ${height[0].toFixed(0)} → ${height.at(-1).toFixed(0)} m ü. M., ${spline.length} Punkte, Gelände ${nx} × ${nz}`);

@@ -88,7 +88,8 @@ export function bannerTexture(text: string, bg: string) {
     g.font = 'italic 900 62px Arial Black, Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(text, 256, 50);
+    // long names are set narrower
+    g.fillText(text, 256, 50, 480);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
