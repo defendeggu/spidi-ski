@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { pipeline } from 'node:stream';
-import { extname, isAbsolute, join, normalize, relative } from 'node:path';
+import { extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer } from 'ws';
@@ -78,7 +78,7 @@ export function createApp({ staticDir, dataDir, profiles = true, trustProxy = []
     const headers: Record<string, string> = {
       ...SECURITY_HEADERS,
       'content-type': TYPES[ext] ?? 'application/octet-stream',
-      'cache-control': file.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'cache-control': relative(staticDir, file).startsWith(`assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
       etag,
       'last-modified': st.mtime.toUTCString(),
       vary: 'Accept-Encoding',
