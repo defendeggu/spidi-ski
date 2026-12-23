@@ -430,14 +430,20 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 **Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
 
 ### M9 – Rennstimmung und Einzelspieler (1.3.0)
-Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, und allein schnell in ein Rennen kommen.
+Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, allein schnell in ein Rennen kommen, mehr Risiko beim Fahren und ein Rekord für Sprünge.
 - **Zielhang**: Tribüne mit Publikum, das jubelt und Fahnen schwenkt. Fantasie-Fahnen in den Anzugfarben, keine Vereine oder Sponsoren. Der Jubel wächst beim Heranfahren und bei einer Bestzeit
 - **Musik**: im Menü, vor dem Start und im Ziel, eigener Lautstärke-Regler. Selbst erzeugt (Web Audio) oder CC0
 - **Einzelrennen direkt**: ein Knopf im Hauptmenü startet ohne Lobby, mit dem zuletzt gewählten Profil, Gerät und der letzten Piste
 - **Computergegner**: bis zu 3 im Rennen, drei Stärken (leicht, mittel, stark). Sie fahren mit der gleichen Simulation und Physik wie die Spieler und machen Fehler. Grundlage ist der Bot aus den Pistentests. Rennen gegen sie zählen für die Rangliste nur, wenn der Server sie nachrechnen kann
 - **Start aus dem Starthäuschen**: steile Startrampe, Starthaus mit Startbalken und Uhr, Abstossen im richtigen Moment gibt Tempo. Im Wettrennen starten alle gleichzeitig aus eigenen Startboxen nebeneinander
+- **Stürze** in Rennen und Weltcup:
+  - Einfädeln: Wer mit einem Ski oder dem Körper eine Torstange trifft, stürzt. Streifen mit der Schulter kostet nur Tempo. Bisher sind Tore ohne Kollision
+  - Netze: Berührung führt schon bei weniger Tempo zum Sturz. Bisher erst ab 11 m/s quer zum Netz (`netCrashSpeed`), darunter federt das Netz zurück. Langsames Anlehnen bleibt ohne Sturz
+  - Mit eingeschalteter Hilfe weiterhin keine Stürze. Im Netzwerk entscheidet der Server, weil er die gleiche Simulation rechnet
+- **Sprungweiten**: von der Absprungkante bis zur Landung in Metern messen, nach der Landung gross anzeigen, die weiteste im Ergebnis. Eigene Rekordliste pro Piste, neben der Zeiten-Rangliste. Es zählen nur gestandene Sprünge, und der Server ermittelt die Weite aus dem Replay
+- **Tastatur getauscht**: Spieler 1 fährt mit den Pfeiltasten (Enter abstossen, Shift rechts Kamera), Spieler 2 mit WASD (Leertaste, C). Hinweise in Lobby, Steuerung, HUD und README sowie Kap. 5.1 anpassen
 - Ändert Pisten und Physik: Referenz-Hash erneuern, `PHYSICS` erhöhen, alte Ghosts werden ungültig
-**Abnahme**: vom Hauptmenü mit einem Knopf ins Rennen; ein Rennen gegen 3 Computergegner läuft in jeder Stärke bis ins Ziel, „stark“ ist schneller als „leicht“ (Test); die Bots fahren alle Pisten mit dem neuen Start fehlerfrei; Tribüne und Fahnen kosten auf „Mittel“ höchstens 10 % der Bildzeit; Stimmung und Musik von Adrian freigegeben.
+**Abnahme**: vom Hauptmenü mit einem Knopf ins Rennen; ein Rennen gegen 3 Computergegner läuft in jeder Stärke bis ins Ziel, „stark“ ist schneller als „leicht“ (Test); die Bots fahren alle Pisten mit dem neuen Start und den neuen Sturzregeln fehlerfrei; Tests für Einfädeln, Netzsturz und Hilfe ohne Sturz; angezeigte Sprungweite und Rekord auf dem Server stimmen überein (Test); Tribüne und Fahnen kosten auf „Mittel“ höchstens 10 % der Bildzeit; Stimmung und Musik von Adrian freigegeben.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
