@@ -442,6 +442,8 @@ Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, allein schne
   - Mit eingeschalteter Hilfe weiterhin keine Stürze. Im Netzwerk entscheidet der Server, weil er die gleiche Simulation rechnet
 - **Sprungweiten**: von der Absprungkante bis zur Landung in Metern messen, nach der Landung gross anzeigen, die weiteste im Ergebnis. Eigene Rekordliste pro Piste, neben der Zeiten-Rangliste. Es zählen nur gestandene Sprünge, und der Server ermittelt die Weite aus dem Replay
 - **Tastatur getauscht**: Spieler 1 fährt mit den Pfeiltasten (Enter abstossen, Shift rechts Kamera), Spieler 2 mit WASD (Leertaste, C). Hinweise in Lobby, Steuerung, HUD und README sowie Kap. 5.1 anpassen
+- **Weibliche Figuren**: im Profil wählbar, für grosse und kleine Figur, mit eigener Körperform und Haaren unter dem Helm (Zopf). Gleiche Fahrwerte wie die anderen Figuren. Auch Computergegner fahren gemischt
+- **Käse-Dress im Stil der 90er-Jahre**: gelber Rennanzug mit Käselöchern, im Profil wählbar. Eigenes Muster, ohne Logos, Verbandsnamen und Sponsoren
 - Ändert Pisten und Physik: Referenz-Hash erneuern, `PHYSICS` erhöhen, alte Ghosts werden ungültig
 **Abnahme**: vom Hauptmenü mit einem Knopf ins Rennen; ein Rennen gegen 3 Computergegner läuft in jeder Stärke bis ins Ziel, „stark“ ist schneller als „leicht“ (Test); die Bots fahren alle Pisten mit dem neuen Start und den neuen Sturzregeln fehlerfrei; Tests für Einfädeln, Netzsturz und Hilfe ohne Sturz; angezeigte Sprungweite und Rekord auf dem Server stimmen überein (Test); Tribüne und Fahnen kosten auf „Mittel“ höchstens 10 % der Bildzeit; Stimmung und Musik von Adrian freigegeben.
 
