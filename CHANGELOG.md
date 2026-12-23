@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.4.1] – 2026-12-23
+
+### Geändert
+- Jubel und Kuhglocken im Ziel sind deutlich lauter, die Glocken heben sich besser vom Publikum ab.
+- Sehr laute Stellen übersteuern auch bei voller Lautstärke nicht mehr.
+
 ## [1.4.0] – 2026-12-23 · M10 Lauberhorn und Rettung
 
 ### Neu
