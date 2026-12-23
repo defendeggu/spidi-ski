@@ -318,7 +318,7 @@ Validierung (`trackSchema.ts`) prüft: Spline monoton abwärts (ausser Ziehwege)
 - **Post-FX**: Tonemapping (ACES), leichter Bloom, Bewegungsunschärfe/Speedlines ab hohem Tempo
 - **Figuren**: eigene, im Code modellierte Skifahrer: eine glatte Körperoberfläche mit Knochengerüst, Arme und Beine per IK, Haltungs-Blending (aufrecht ↔ Hocke, Kurve, Stoss, Luft, Sturz). Seit 0.5.2, vorher Low-Poly.
 - **Assets**: nur CC0 (Kenney Winter-/Nature-Kits, Quaternius, ambientCG-Texturen), über `scripts/fetch-assets.mjs` zur Build-Zeit, Fallback auf prozedurale Formen
-- Keine Marken, keine echten Weltcup-Logos oder Personen
+- Keine Marken, keine echten Weltcup-Logos oder Personen (Spitznamen sind erlaubt, entschieden 2026-12-23)
 
 ---
 
@@ -480,7 +480,7 @@ Konzept: docs/KONZEPT.md.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
 - UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.
-- Nur CC0-Assets. Keine Marken, Logos oder echten Personen.
+- Nur CC0-Assets. Keine Marken, Logos oder echten Personen. Spitznamen sind erlaubt.
 - Netzwerknachrichten immer validieren (protocol.ts). Server entscheidet über Tore und Zeiten.
 - Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
 ```

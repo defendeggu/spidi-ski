@@ -22,7 +22,7 @@ Konzept: docs/KONZEPT.md.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
 - UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.
-- Nur CC0-Assets. Keine Marken, Logos oder echten Personen.
+- Nur CC0-Assets. Keine Marken, Logos oder echten Personen. Spitznamen sind erlaubt.
 - Netzwerknachrichten immer validieren (protocol.ts). Server entscheidet über Tore und Zeiten.
 - Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
 - Versionen in allen package.json gleich halten, auch desktop/ (der Release-Workflow bricht sonst ab).
