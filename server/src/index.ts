@@ -6,6 +6,7 @@ import { createApp } from './app';
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
 const { server } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
+  trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
 });
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => process.exit(0));

@@ -110,6 +110,8 @@ export interface RacerState {
   splits: number[];
   /** race time at the finish (ms, penalties included), 0 = still racing */
   finishMs: number;
+  /** ticks from the start signal to the finish line (length of the replay), 0 = still racing */
+  endTicks: number;
   /** did not finish (time limit of the race) */
   dnf: boolean;
   crashes: number;
@@ -118,7 +120,7 @@ export interface RacerState {
 }
 
 export function createRacer(startTick: number): RacerState {
-  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, dnf: false, crashes: 0, events: 0 };
+  return { startTick, nextGate: 0, missed: 0, nextSplit: 0, splits: [], finishMs: 0, endTicks: 0, dnf: false, crashes: 0, events: 0 };
 }
 
 /** Race time (ms) at a tick, penalties included. */
@@ -154,6 +156,7 @@ export function progressRacer(r: RacerState, course: Course, from: { s: number; 
     // sub-tick timing: interpolate where between the two ticks the line was crossed
     const u = from.s < course.finishS ? clamp((course.finishS - from.s) / Math.max(1e-6, to.s - from.s), 0, 1) : 1;
     r.finishMs = Math.max(1, time - (1 - u) * dt * 1000);
+    r.endTicks = tick - r.startTick;
     r.events |= RACE_EV.finish;
   }
 }

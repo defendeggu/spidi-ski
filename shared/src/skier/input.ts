@@ -13,6 +13,8 @@ export interface SkierInput {
 export const BTN = {
   /** push off with the poles; jump (M2) */
   push: 1,
+  /** rides in somebody's slipstream: set by the simulation (or claimed by a network client and checked by the server) */
+  draft: 2,
 } as const;
 
 export const NO_INPUT: Readonly<SkierInput> = Object.freeze({ steer: 0, tuck: 0, brake: 0, buttons: 0 });
@@ -23,3 +25,14 @@ const q = (v: number, lo: number) => Math.max(lo, Math.min(127, Math.round(v * 1
 export function makeInput(steer: number, tuck = 0, brake = 0, buttons = 0): SkierInput {
   return { steer: q(steer, -127), tuck: q(tuck, 0), brake: q(brake, 0), buttons: buttons & 255 };
 }
+
+/** One input as a 32 bit number (replay log): steering + 128, tuck, brake, buttons, one byte each. */
+export const packInput = (i: SkierInput) => (((i.steer + 128) & 255) | (i.tuck << 8) | (i.brake << 16) | (i.buttons << 24)) >>> 0;
+
+/** Back from a packed number; every value ends up in its allowed range, whatever the number is. */
+export const unpackInput = (p: number): SkierInput => ({
+  steer: Math.max(-127, (p & 255) - 128),
+  tuck: Math.min(127, (p >>> 8) & 255),
+  brake: Math.min(127, (p >>> 16) & 255),
+  buttons: p >>> 24,
+});

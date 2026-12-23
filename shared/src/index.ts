@@ -11,4 +11,7 @@ export * from './skier/tuning';
 export * from './skier/input';
 export * from './skier/skier';
 export * from './race/race';
+export * from './replay';
+export * from './net/clock';
+export * from './net/remote';
 export * from './sim/sim';
