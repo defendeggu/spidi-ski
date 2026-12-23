@@ -90,7 +90,7 @@ export class Backdrop {
     const shift = aspect > 1.2 ? 0.36 : 0;
     const dx = c.focus.x - cx, dz = c.focus.z - cz;
     this.camera.lookAt(c.focus.x + dz * shift, c.focus.y + 1.1, c.focus.z - dx * shift);
-    view.animate(dt, 0, Math.max(0, 1 - Math.abs(sim.course.finishS - sk.s) / 120));
+    view.animate(dt, 0, Math.max(0, 1 - Math.abs(sim.course.finishS - sk.s) / 120), 0, [sk.pos]);
     view.update(pos);
     renderViewports(view.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }

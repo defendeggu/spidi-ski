@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.0] – 2026-12-23 · M12 Wildtiere und Jubel
+
+### Neu
+- **Gämsen und Steinböcke** neben jeder Piste: Kleine Rudel stehen hinter dem Netz, äsen und springen davon, wenn jemand vorbeifährt. Auf die Piste kommen sie nie.
+- **Echter Jubel** im Ziel: Aufnahmen von Publikum mit Pfiffen und Applaus statt künstlichem Rauschen.
+
+### Geändert
+- Der Jubel ist nochmals lauter, vor allem bei der Einfahrt ins Stadion und bei einer Bestzeit. Die Kuhglocken bleiben, wie sie sind.
+
 ## [1.5.0] – 2026-12-23 · M11 Streif wie in echt
 
 ### Neu

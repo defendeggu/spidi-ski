@@ -332,10 +332,10 @@ export function showCredits(app: App) {
         <li>3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
         <li>Himmel: Sky-Shader aus den Three.js-Beispielen (Preetham-Modell, MIT).</li>
         <li>Originalpisten – Linien: © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap-Mitwirkende')} (ODbL), an der Streif auch Wald und Häuser. Höhen: ${link('https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d', 'swisstopo, swissALTI3D')} (Adelboden, Wengen), ${link('https://www.data.gv.at', 'Land Tirol')} (Kitzbühel, ${link('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}, vereinfacht), ${link('https://www.usgs.gov/3d-elevation-program', 'USGS 3DEP')} (Beaver Creek).</li>
-        <li>Kuhglocken: Aufnahmen von ${link('https://freesound.org/s/801799/', 'Sadiquecat')} und ${link('https://freesound.org/s/494073/', 'Kinoton')} auf Freesound (CC0).</li>
+        <li>Kuhglocken: Aufnahmen von ${link('https://freesound.org/s/801799/', 'Sadiquecat')} und ${link('https://freesound.org/s/494073/', 'Kinoton')} auf Freesound (CC0). Jubel: Aufnahmen von ${link('https://freesound.org/s/397434/', 'FoolBoyMedia')} und ${link('https://freesound.org/s/455659/', 'kyles')} auf Freesound (CC0).</li>
         <li>Piste, Gelände, Bäume und Fahrer: prozedural erzeugt. Später nur CC0-Assets (Kenney, Quaternius, ambientCG).</li>
       </ul>
-      <p class="hint">Musik und Geräusche werden live im Browser synthetisiert, ausser den Kuhglocken. Die Originalpisten sind nachempfunden: Breiten, Sprünge und Tore sind eigene Annahmen. Keine echten Rennen, Marken oder Personen, keine Verbindung zu Veranstaltern.</p>
+      <p class="hint">Musik und Geräusche werden live im Browser synthetisiert, ausser Kuhglocken und Jubel. Die Originalpisten sind nachempfunden: Breiten, Sprünge und Tore sind eigene Annahmen. Keine echten Rennen, Marken oder Personen, keine Verbindung zu Veranstaltern.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });

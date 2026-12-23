@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.5.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.6.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -381,7 +381,8 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
 | M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
 | M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang, Fahrgefühl und Bildrate auf echten Geräten offen |
-| M11 Streif wie in echt | 1.5.0 | 🟡 umgesetzt, Fahrgefühl, Klang der Glocken und Bildrate auf echten Geräten offen |
+| M11 Streif wie in echt | 1.5.0 | 🟡 umgesetzt, Strecke und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
+| M12 Wildtiere und Jubel | 1.6.0 | 🟡 umgesetzt, Klang des Jubels und Bildrate auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -470,7 +471,14 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Kuhglocken als CC0-Aufnahmen im Build
 **Abnahme**: Bot fährt die Abfahrt in jeder Stärke ohne Sturz; Tests für Namen, Sprungkanten, Wald und Häuser; Klang von Adrian freigegeben.
 
+### M12 – Wildtiere und Jubel (1.6.0)
+- Gämsen und Steinböcke in Rudeln hinter dem Netz, etwa alle 180 m; Plätze mit freier Sicht von der Piste (`client/src/render/wildlifePlan.ts`)
+- Reine Zierde im Client: kein Einfluss auf Physik, Replays oder Netzwerk
+- Jubel und Pfiffe als CC0-Aufnahmen mit eigenem Kanal, die Glocken bleiben unverändert
+**Abnahme**: Tests, dass beide Arten auf jeder Piste vorkommen, hinter dem Netz bleiben und meist sichtbar sind; Klang von Adrian freigegeben.
+
 ### Ausbau (später)
+- Siegerehrung nach dem Rennen: kurzer Film mit Medaille und Blumenstrauss
 - Prozedurale Pisten + „Piste der Woche“
 - Funpark mit Tricks
 - Wetter (Schneefall, Nebel), Nachtrennen

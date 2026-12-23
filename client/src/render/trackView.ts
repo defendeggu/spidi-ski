@@ -9,6 +9,7 @@ import { Helicopter } from './helicopter';
 import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
 import { Landmarks } from './landmarks';
 import { Sights } from './sights';
+import { Wildlife } from './wildlife';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
@@ -48,6 +49,7 @@ export class TrackView {
   private racingLine: THREE.Line | null = null;
   private trees: THREE.InstancedMesh[] = [];
   private finish: FinishArea | null = null;
+  wildlife: Wildlife | null = null;
   private house: StartHouse | null = null;
   private crowdTime = 0;
   /** the rescue helicopter waits here */
@@ -303,6 +305,9 @@ export class TrackView {
       return !inFinishArea(this.course, loc.s) || Math.abs(loc.d) > t.netOffset(loc.s) + STAND_DEPTH;
     });
     const trees = items.filter((d) => d.kind === 'tree');
+    this.wildlife = new Wildlife(t, this.course, this.pad, items);
+    this.scene.add(this.wildlife.group);
+    this.own(this.wildlife);
     const rocks = items.filter((d) => d.kind === 'rock');
     const tint = (g: THREE.BufferGeometry, hex: number) => {
       const c = new THREE.Color(hex);
@@ -579,8 +584,9 @@ export class TrackView {
     this.own(tex, tex2, bm, bm2, bg);
   }
 
-  /** Once per frame: spectators and flags; see FinishArea.animate. */
-  animate(dt: number, cheer = 0, near = 0, away = 0) {
+  /** Once per frame: spectators and flags (see FinishArea.animate), animals that shy at the skiers. */
+  animate(dt: number, cheer = 0, near = 0, away = 0, skiers: readonly Vec3[] = []) {
+    this.wildlife?.animate(dt, skiers);
     this.crowdTime += dt;
     this.finish?.animate(dt, cheer, near, away);
   }

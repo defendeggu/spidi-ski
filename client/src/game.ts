@@ -379,7 +379,8 @@ export class Game {
     const best = this.opts.best;
     const record = raceEvents.slice(0, n).some((e, i) => e & RACE_EV.finish && best && sim.racers[i].finishMs < best.ms && !this.players[i].setup.help);
     const lead = Math.min(...[...sim.skiers, ...this.others].map((s) => Math.abs(sim.course.finishS - s.s)));
-    this.view.animate(dt, record ? 2 : raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0, Math.max(0, 1 - lead / CROWD_HEARD), lead);
+    this.view.animate(dt, record ? 2 : raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0, Math.max(0, 1 - lead / CROWD_HEARD), lead,
+      [...sim.skiers.map((s) => s.pos), ...this.others.filter((o) => o.shown).map((o) => o.rider.model.group.position)]);
     this.view.showStart(sim.waiting ? Math.ceil((sim.startTick - sim.tick) / HZ) : 0, dt);
     const dots = [
       ...this.others.filter((o) => o.shown).map((o) => ({ at: o.rider.model.group.position, color: cssColor(o.color), i: -1 })),
@@ -424,6 +425,7 @@ export class Game {
 
   private playRescue(film: Rescue, dt: number) {
     audio.helicopter(true);
+    this.view.animate(dt);
     if (film.update(dt, input.anyPressed())) {
       this.endRescue();
       this.onFinish(this.results());
