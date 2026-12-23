@@ -157,6 +157,10 @@ kbd { background: #eef4ff; color: #111; border-radius: 3px; padding: 1px 6px; fo
 small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1px 6px; border-radius: 3px; margin-left: 8px; font-style: normal; vertical-align: 3px; }
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 6px 0 10px; }
 .track-pick { text-align: left; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 96px; background: linear-gradient(135deg, #2c6aa8, #173c6e); border-left: 6px solid var(--accent); }
+.track-pick.sel { border-color: var(--gold); background: linear-gradient(135deg, #3a86d0, #1f4b8f); }
+.track-pick.sel b::after { content: ' ✔'; color: var(--gold); }
+.start-row .go { font-size: 19px; font-weight: 700; padding: 12px 26px; border-color: #ff9a9a; background: linear-gradient(#f0454b, #b5121b); }
+.start-row { position: sticky; bottom: 0; z-index: 1; align-items: center; padding: 10px 0; background: linear-gradient(transparent, rgba(10, 24, 56, 0.95) 30%); }
 .track-pick b { font-family: var(--race); font-style: italic; font-size: 19px; text-transform: uppercase; }
 .track-pick span { font-size: 13px; color: #e4eeff; }
 .track-pick small { font-size: 12px; color: var(--ice); }
@@ -209,9 +213,14 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .hud.compact .hud-count { font-size: 72px; }
 .hud-player { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; color: #fff; }
 .hud-player i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 2px #fff; }
-.hud-place { position: absolute; right: 22px; top: 14px; font-size: 52px; color: #fff; line-height: 1; }
+.hud-map { position: absolute; right: 14px; top: 18px; background: rgba(8, 24, 58, 0.4); border-radius: 6px; }
+.hud.compact .hud-map { right: 8px; top: 14px; }
+.hud:has(~ .debug) .hud-map { right: 340px; }
+.touch-on .hud-map { transform: scale(0.72); transform-origin: top right; }
+.hud-place { position: absolute; right: 22px; top: 178px; font-size: 52px; color: #fff; line-height: 1; }
 .hud-place small { font-size: 20px; margin-left: 4px; color: var(--ice); }
-.hud.compact .hud-place { font-size: 36px; }
+.hud.compact .hud-place { font-size: 32px; top: 20px; right: 118px; }
+.hud:has(~ .debug) .hud-place { right: 348px; }
 .hud.compact .hud-track { display: none; }
 /* splitscreen: a thin frame separates the fields */
 .hud.compact { box-shadow: inset 0 0 0 1px rgba(0, 10, 30, 0.6); }
@@ -253,6 +262,9 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .seat-suit { width: 34px; height: 46px; border-radius: 14px 14px 6px 6px; background: var(--c); box-shadow: 0 0 0 3px #fff; }
 .seat input.name { width: 100%; max-width: 150px; text-align: center; }
 .seat small { font-size: 12px; color: #e4eeff; }
+.seat-controls { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+.seat-device { width: 100%; max-width: 190px; font: inherit; font-size: 13px; padding: 5px 6px; color: #fff; background: #12305f; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 4px; }
+.seat-device.gone { border-color: #ff9a5c; }
 .seat-leave { font-size: 12px; padding: 3px 8px; }
 .toggle.split { align-items: center; justify-content: center; }
 @media (max-width: 760px) { .seats { grid-template-columns: repeat(2, 1fr); } }

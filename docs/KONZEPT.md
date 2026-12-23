@@ -169,6 +169,7 @@ Vibration bei Landung, Drift und Sturz (`vibrationActuator`, falls vorhanden).
 - Bildschirm „Drücke ✕ / A / Enter / Leertaste / tippe zum Beitreten“
 - Jedes Eingabegerät, das drückt, bekommt den nächsten freien Slot (Farbe + Name + Figur)
 - Spieler können mit Kreis/B wieder austreten
+- Seit 1.3.0 wählt jeder Spieler seine Steuerung in der Lobby (Pfeiltasten, WASD, Gamepad, Touch). Ein vergebenes Gerät wird getauscht
 - Splitscreen-Layout passt sich automatisch an: 1 = Vollbild, 2 = horizontal oder vertikal (Einstellung), 3–4 = 2×2 (bei 3 Spielern zeigt das vierte Feld Karte und Rangliste)
 
 ### 5.5 Kamera
@@ -191,7 +192,7 @@ Vibration bei Landung, Drift und Sturz (`vibrationActuator`, falls vorhanden).
 | **Weltcup** | mehrere Pisten nacheinander, Punkte wie im Weltcup (100, 80, 60 …) |
 | **Training** | freie Fahrt, Rücksetzpunkte, Ideallinie einblendbar |
 
-Fahrer kollidieren **nicht** miteinander (Geister-Fahrer, halbtransparent bei Nähe). Das hält Netz-Code und Fairness einfach. Windschatten funktioniert trotzdem.
+Seit 1.3.0 **kollidieren** Fahrer miteinander: leichtes Berühren = leichtes Abprallen, harter Aufprall = beide stürzen, danach kurzer Schutz. Fahrer mit Hilfe stürzen nicht, Ghosts sind durchlässig. Im Netzwerk entscheidet der Server. Fahrer nahe an der Kamera werden halbtransparent.
 
 ### 6.2 Netzwerk (wie Spidi Race)
 
@@ -303,6 +304,7 @@ export const uebungshang: TrackDef = {
     riesenslalom: 'auto',                              // aus Ideallinie generieren
   },
   splits: [0.25, 0.5, 0.75],                           // Zwischenzeiten
+  // Originalpisten: geo (Linie und Gelände aus scripts/import-track.mjs), gateSwing (wie weit 'auto'-Tore ausschwingen)
   decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', time: 'tag' },
 };
 ```
@@ -377,7 +379,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | 🟡 umgesetzt, gleiche Zeit in Safari noch prüfen |
 | M7 Releases, Windows-App | 1.1.0 | 🟡 umgesetzt, Test auf eigenem Windows 11 mit Gamepad offen |
 | M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
-| M9 Originalpisten | 1.3.0 | geplant |
+| M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -444,9 +446,10 @@ Wunsch von Adrian (2026-12-23): mehr Stimmung im Ziel und am Start, allein schne
 
 ### M9 – Originalpisten (1.3.0)
 Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (Chuenisbärgli), Wengen (Lauberhorn).
-- Linienführung aus OpenStreetMap (`piste:type=downhill`, ODbL → Quellenangabe in Credits), Höhen aus offenen Höhenmodellen (swisstopo swissALTI3D für CH, Copernicus DEM für AT/US)
-- `scripts/import-track.mjs`: GPX/OSM-Linie + Höhenmodell → `TrackDef` (Kontrollpunkte, Breite, Querneigung, Sprünge an markanten Kanten); Gelände optional als echtes Höhenfeld statt aus dem Spline abgeleitet
+- Linienführung aus OpenStreetMap (`piste:type=downhill`, ODbL → Quellenangabe in Credits), Höhen aus offenen Höhenmodellen (swisstopo swissALTI3D für CH, Land Tirol für AT, USGS 3DEP für US; statt Copernicus DEM, weil dieses Bäume und Häuser enthält)
+- `scripts/import-track.mjs`: GPX/OSM-Linie + Höhenmodell → `TrackDef` (Kontrollpunkte, Breite, Querneigung, Sprünge an markanten Kanten); Gelände als echtes Höhenfeld (`TrackDef.geo`), die gewalzte Piste geht weich darin über
 - Markante Passagen als Features (z. B. Mausefalle, Hundschopf, Ziel-S), Torsetzung nach Rennprofil
+- Zusätzlich: runde Tribüne um den Zielraum, Zusammenstösse zwischen Fahrern, Karte oben rechts, Wahl der Steuerung in der Lobby, eigener Start-Knopf in der Pistenwahl
 - Namen: Ort + Pistenname; keine Veranstaltungsnamen, Marken, Logos, Sponsoren oder echten Fahrer
 **Abnahme**: Strecke im Overlay deckungsgleich mit der OSM-Linie (±5 m), Höhendifferenz Start–Ziel ±2 %, Bot fährt alle vier Pisten fehlerfrei ins Ziel.
 

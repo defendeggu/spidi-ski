@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, Sim, speedOf, standings, startLane,
+  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane,
   type BotLevel, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
@@ -20,6 +20,7 @@ import { TrackView } from './render/trackView';
 import type { BestTime } from './ui/bestTimes';
 import { DebugOverlay } from './ui/debug';
 import { formatTime, Hud } from './ui/hud';
+import { Minimap, type MapDot } from './ui/minimap';
 import type { Prefs } from './ui/prefs';
 
 export interface PlayerSetup {
@@ -84,10 +85,13 @@ export interface RunResult {
   ace?: boolean;
 }
 
+/** side of the map at the top right: alone, and in the fields of the splitscreen (px) */
+const MAP_SIZE = 150;
+const MAP_SIZE_SPLIT = 100;
 /** time between crossing the finish line and the result screen (ms) */
 export const RESULT_DELAY = 2500;
 /** other skiers closer than this to a camera fade out (m), down to GHOST_MIN opacity */
-const GHOST_NEAR = 9;
+const GHOST_NEAR = 4;
 const GHOST_MIN = 0.3;
 /** a ghost stays see-through at any distance, but must stand out against the snow */
 const GHOST_MAX = 0.65;
@@ -184,6 +188,7 @@ export class Game {
       const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
+      hud.setMap(new Minimap(this.sim.track, this.sim.course.finishS, solo ? MAP_SIZE : MAP_SIZE_SPLIT));
       return {
         setup, cam, hud, color, rider: new Rider(scene, this.snow, i, look, setup.seat + 1),
         camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), prev: snap(sk), pad: setup.slot.pad, first: i === 0,
@@ -344,7 +349,7 @@ export class Game {
       raceEvents = raceEvents.map((e, i) => e | sim.racers[i].events);
     }
     if (net) {
-      net.correct(sim);
+      net.correct(sim, (k, hit) => (events[k] |= EV.bump | (hit === 'fall' ? EV.crash : 0)));
       net.sendInputs(sim);
     }
 
@@ -359,8 +364,13 @@ export class Game {
     const best = this.opts.best;
     const record = raceEvents.slice(0, n).some((e, i) => e & RACE_EV.finish && best && sim.racers[i].finishMs < best.ms && !this.players[i].setup.help);
     const lead = Math.min(...[...sim.skiers, ...this.others].map((s) => Math.abs(sim.course.finishS - s.s)));
-    this.view.animate(dt, record ? 2 : raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0, Math.max(0, 1 - lead / CROWD_HEARD));
+    this.view.animate(dt, record ? 2 : raceEvents.some((e) => e & RACE_EV.finish) ? 1 : 0, Math.max(0, 1 - lead / CROWD_HEARD), lead);
     this.view.showStart(sim.waiting ? Math.ceil((sim.startTick - sim.tick) / HZ) : 0, dt);
+    const dots = [
+      ...this.others.filter((o) => o.shown).map((o) => ({ at: o.rider.model.group.position, color: cssColor(o.color), i: -1 })),
+      ...this.players.map((p, i) => ({ at: sim.skiers[i].pos, color: cssColor(p.color), i })),
+    ];
+    this.players.forEach((p, i) => p.hud.drawMap(dots.map((d): MapDot => ({ x: d.at.x, z: d.at.z, color: d.color, me: d.i === i }))));
     this.players.forEach((p, i) => this.showPlayer(p, i, alpha, dt, now, events[i], raceEvents[i], order));
     // music while they wait in the start house, then only wind and skis
     audio.music.play(sim.waiting ? 'start' : null);
@@ -401,7 +411,7 @@ export class Game {
     return [...own, ...bots];
   }
 
-  /** The race for the leaderboard: everybody's inputs, because their slipstreams depend on each other. */
+  /** The race for the leaderboard: everybody's inputs, because they depend on each other (slipstream, contacts). */
   submission(): Submission {
     const { sim, opts } = this;
     const end = Math.max(0, ...sim.racers.map((r) => r.endTicks));
@@ -417,7 +427,7 @@ export class Game {
   /** The ride of one player as a ghost. */
   ghostOf(i: number): GhostRun {
     const r = this.sim.racers[i];
-    return { name: this.players[i].setup.name, ms: r.finishMs, lane: startLane(i, this.sim.skiers.length), inputs: encodeInputs(this.sim.logs[i].slice(0, r.endTicks)) };
+    return { name: this.players[i].setup.name, ms: r.finishMs, ...replayOf(this.sim, i, startLane(i, this.sim.skiers.length)) };
   }
 
   private switchCamera(i: number) {

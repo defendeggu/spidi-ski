@@ -2,7 +2,8 @@ import { startLane, Sim, type SimOptions } from './sim/sim';
 import { NET } from './protocol';
 import { MAX_BOTS } from './sim/bot';
 import { publicName } from './names';
-import { decodeInputs } from './replay';
+import { decodeInputs, encodeInputs } from './replay';
+import { MAX_HITS, type Hit } from './skier/contact';
 import { NO_INPUT, unpackInput } from './skier/input';
 import type { Discipline } from './trackSchema';
 import { trackById } from './tracks/index';
@@ -11,7 +12,7 @@ import { trackById } from './tracks/index';
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
  * or replays from before no longer fit; older entries then lose their ghost.
  */
-export const PHYSICS = 2;
+export const PHYSICS = 3;
 
 /** Entries shown per piste and discipline (concept 6.3). */
 export const BOARD_SIZE = 50;
@@ -57,14 +58,16 @@ export interface Replay {
   lane: number;
   /** inputs since the start signal, as in replay.ts, slipstream included */
   inputs: string;
+  /** bumps by other skiers; none if missing */
+  hits?: Hit[];
 }
 
-/** A finished race of one device: all skiers, because their slipstreams depend on each other. */
+/** A finished race of one device: all skiers, because they ride in each other's slipstream and bump into each other. */
 export interface Submission {
   trackId: string;
   discipline: Discipline;
   physics: number;
-  /** the players first, then the computer opponents (`bot`), who only matter for the slipstream */
+  /** the players first, then the computer opponents (`bot`), who only matter for slipstream and contacts */
   runs: { name: string; help: boolean; ms: number; inputs: string; bot?: boolean }[];
 }
 
@@ -119,9 +122,15 @@ export function* verifyRace(sub: CleanSubmission, slice = 400): Generator<void, 
 }
 
 /** Simulation that plays a replay: step it with ghostInput. */
-export function replaySim(trackId: string, discipline: Discipline, lane: number) {
-  const opts: SimOptions = { discipline, lanes: [lane], draftFromInput: true };
+export function replaySim(trackId: string, discipline: Discipline, lane: number, hits: readonly Hit[] = []) {
+  const opts: SimOptions = { discipline, lanes: [lane], draftFromInput: true, hits: [hits] };
   return new Sim(trackById(trackId)!, 1, undefined, opts);
+}
+
+/** What is left of a simulated ride up to its finish: enough to ride it again alone. */
+export function replayOf(sim: Sim, i: number, lane: number): Replay {
+  const end = sim.racers[i].endTicks;
+  return { lane, inputs: encodeInputs(sim.logs[i].slice(0, end)), hits: sim.hits[i].filter((h) => h[0] <= end).slice(0, MAX_HITS) };
 }
 
 export const isLane = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) <= startLane(NET.maxSkiers - 1, NET.maxSkiers);

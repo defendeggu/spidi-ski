@@ -5,6 +5,8 @@ import type { NetSkier } from '../protocol';
 export const INTERP_TICKS = 6;
 /** without news a skier glides on for at most this many ticks */
 const MAX_EXTRAPOLATE = 12;
+/** … and is moved ahead by at most this many ticks to where he is by now */
+const MAX_AHEAD = 30;
 /** the measured delay shrinks this slowly (ticks per state), it grows at once */
 const LAG_DECAY = 0.05;
 
@@ -33,6 +35,19 @@ export class RemoteSkier {
   /** delay behind the own skiers in ticks (debug overlay) */
   get delay() {
     return this.lag + INTERP_TICKS;
+  }
+
+  /**
+   * Where the skier is at a local race tick: the smooth state of a moment ago, moved on with its speed. A
+   * tenth of a second in a straight line is some centimetres off, without it he would be metres behind.
+   */
+  present(localTick: number): NetSkier | null {
+    const n = this.sample(localTick), newest = this.latest;
+    if (!n || !newest) return null;
+    const to = newest.out ? Math.min(localTick, newest.tick) : localTick;
+    const dt = clamp(to - this.shown, 0, MAX_AHEAD) / 60;
+    const along = Math.hypot(n.vx, n.vz) * dt;
+    return { ...n, x: n.x + n.vx * dt, y: n.y + n.vy * dt, z: n.z + n.vz * dt, s: n.s + along };
   }
 
   /** The state to show at a (fractional) local race tick; never runs backwards. */

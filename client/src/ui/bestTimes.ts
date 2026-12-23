@@ -1,4 +1,4 @@
-import { PHYSICS, type Discipline, type Replay } from '@spidi-ski/shared';
+import { parseHits, PHYSICS, type Discipline, type Replay } from '@spidi-ski/shared';
 import type { GhostRun } from '../game/others';
 
 /** Local best time of one piste and discipline (concept 6.3; the leaderboard of the server is in api.ts). */
@@ -81,7 +81,7 @@ export function saveGhost(track: string, disc: Discipline, run: GhostRun, store 
 export function ownGhost(track: string, disc: Discipline, store = storage()): GhostRun | null {
   try {
     const g = JSON.parse(store?.getItem(ghostKey(track, disc)) ?? 'null') as (Replay & GhostRun & { physics: number }) | null;
-    return g && g.physics === PHYSICS && typeof g.inputs === 'string' && typeof g.lane === 'number' ? { name: String(g.name), ms: Number(g.ms), lane: g.lane, inputs: g.inputs } : null;
+    return g && g.physics === PHYSICS && typeof g.inputs === 'string' && typeof g.lane === 'number' ? { name: String(g.name), ms: Number(g.ms), lane: g.lane, inputs: g.inputs, hits: parseHits(g.hits) } : null;
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@ import { NET } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { gamepads, input } from '../input/input';
 import { isPlayStation } from '../input/padMapping';
-import { deviceLabel, MAX_SEATS, type Device } from '../input/seats';
+import { availableDevices, deviceKey, deviceLabel, deviceOf, MAX_SEATS, type Device } from '../input/seats';
 import { isTouchDevice, requestTilt } from '../input/touch';
 import { cssColor, suitColor } from '../render/skierModel';
 import { cheats } from '../cheats';
@@ -33,20 +33,39 @@ export function showLobby(app: App, mode: LobbyMode) {
   input.syncPads();
   const touch = isTouchDevice();
 
+  const devices = () => availableDevices(gamepads().length, touch);
+  const labelOf = (d: Device) => {
+    const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
+    return deviceLabel(d, pad && isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad');
+  };
+  /** the choice of the controls of a seat; a gamepad that was unplugged stays visible until something else is chosen */
+  const deviceChoice = (seat: number, d: Device) => {
+    const all = devices(), gone = !deviceOf(deviceKey(d), all);
+    return html`<select class="seat-device ${gone ? 'gone' : ''}" data-a="device" data-seat="${seat}" aria-label="Steuerung Spieler ${seat + 1}">
+      ${gone ? html`<option value="" selected>${labelOf(d)} (nicht verbunden)</option>` : ''}
+      ${all.map((x) => {
+        const other = seats.indexOf(x);
+        return html`<option value="${deviceKey(x)}" ${other === seat ? html`selected` : ''}>${labelOf(x)}${other >= 0 && other !== seat ? ` ⇄ Spieler ${other + 1}` : ''}</option>`;
+      })}
+    </select>`;
+  };
+
+  let shownPads = 0;
   const render = () => {
     const n = seats.count;
+    shownPads = gamepads().length;
+    const spare = seats.unused(devices());
     const cards = seats.seats.map((d, i) => {
       const who = seatPlayer(app.prefs, i);
       const color = cssColor(suitColor(who.look));
       if (!d && n >= max) return '';
-      if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Enter · Leertaste · ✕ / A${touch ? ' · Tippen' : ''}</small></div>`;
-      const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
-      const label = deviceLabel(d, pad ? (isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad') : 'Gamepad');
+      if (!d) return html`<div class="seat free" style="--c:${color}"><b>Frei</b><small>Enter · Leertaste · ✕ / A${touch ? ' · Tippen' : ''}</small>
+        ${spare ? html`<button class="seat-help" data-a="add" data-seat="${i}">+ Spieler</button>` : html`<small>Für mehr Spieler ein Gamepad anschliessen</small>`}</div>`;
       return html`<div class="seat taken" style="--c:${color}">
         <i class="seat-suit"></i>
         ${who.profile || who.ace ? html`<b>${who.name}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
         ${app.prefs.profiles.length || cheats.odi ? html`<button class="seat-help" data-a="profile" data-seat="${i}" title="Nächstes Profil">${who.profile || who.ace ? 'Profil wechseln' : 'Gast · Profil wählen'}</button>` : ''}
-        <small>${label}</small>
+        <label class="seat-controls"><small>Steuerung</small>${deviceChoice(i, d)}</label>
         <button class="seat-help ${app.prefs.help[i] ? 'sel' : ''}" data-a="help" data-seat="${i}" aria-pressed="${app.prefs.help[i] ? 'true' : 'false'}"
           title="Für Kinder: lenkt sanft zur Ideallinie, keine Stürze. Zählt nicht als Bestzeit.">Hilfe ${app.prefs.help[i] ? 'an' : 'aus'}</button>
         <button class="seat-leave" data-a="leave" data-seat="${i}" title="Austreten">✕ Austreten</button>
@@ -57,11 +76,12 @@ export function showLobby(app: App, mode: LobbyMode) {
         <h2>${TITLES[mode]} · Spieler${mode === 'network' ? ' an diesem Gerät' : ''}</h2>
         <p class="hint">Jeder drückt seine Taste zum Beitreten: <kbd>Enter</kbd> (Pfeiltasten), <kbd>Leertaste</kbd> (WASD),
           ✕ / A am Gamepad${touch ? ', oder unten tippen' : ''}. Austreten mit ○ / B oder <kbd>Rücktaste</kbd>.
-          Nochmals drücken oder Start: weiter. <b>Hilfe</b> ist für Kinder: Lenkhilfe und keine Stürze.</p>
+          Nochmals drücken oder Start: weiter. Unter <b>Steuerung</b> wählt jeder sein Gerät. <b>Hilfe</b> ist für Kinder: Lenkhilfe und keine Stürze.</p>
         <div class="seats">${cards}</div>
         ${n === 2 ? html`<div class="toggle split"><span>2 Spieler:</span>
           <button class="${app.prefs.split2 === 'stacked' ? 'sel' : ''}" data-a="split" data-id="stacked">übereinander</button>
           <button class="${app.prefs.split2 === 'side' ? 'sel' : ''}" data-a="split" data-id="side">nebeneinander</button></div>` : ''}
+        ${n === 1 ? html`<p class="hint">Wer allein fährt, kann alle Geräte benutzen. Die Wahl der Steuerung zählt ab 2 Spielern.</p>` : ''}
         ${n === 3 ? html`<p class="hint">Bei 3 Spielern zeigt das vierte Feld den Führenden von oben und den Stand.</p>` : ''}
         <div class="row">
           <button data-a="back">Zurück</button>
@@ -69,6 +89,9 @@ export function showLobby(app: App, mode: LobbyMode) {
           <button class="go" data-a="go" ${n === 0 ? html`disabled` : ''}>Weiter ▶</button>
         </div>
       </div>`);
+    // a name or a list must not get the keys on its own: Enter and Space are for joining
+    const active = document.activeElement as HTMLElement | null;
+    if (active && ['INPUT', 'SELECT'].includes(active.tagName)) active.blur();
     app.bind({
       name: (el) => {
         const seat = Number(el.dataset.seat);
@@ -91,6 +114,14 @@ export function showLobby(app: App, mode: LobbyMode) {
         app.prefs.help[seat] = !app.prefs.help[seat];
         app.savePrefs();
         render();
+      },
+      device: (el) => {
+        const d = deviceOf((el as HTMLSelectElement).value, devices());
+        if (d) choose(Number(el.dataset.seat), d);
+      },
+      add: (el) => {
+        const d = seats.unused(devices());
+        if (d && seats.count < max) choose(Number(el.dataset.seat), d);
       },
       leave: (el) => {
         const d = seats.seats[Number(el.dataset.seat)];
@@ -118,6 +149,12 @@ export function showLobby(app: App, mode: LobbyMode) {
     audio.menuOk();
     render();
   };
+  const choose = (seat: number, d: Device) => {
+    if (d.kind === 'touch' && app.prefs.touchSteer === 'tilt') void requestTilt();
+    if (!seats.assign(seat, d)) return;
+    audio.menuOk();
+    render();
+  };
   const leave = (d: Device) => {
     if (seats.leave(d) < 0) return;
     audio.menuMove();
@@ -138,7 +175,7 @@ export function showLobby(app: App, mode: LobbyMode) {
   // Space and Enter join here: they must not click the focused button as well
   const keys = (e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT') return;
+    if (tag === 'INPUT' || tag === 'SELECT') return;
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault();
   };
   window.addEventListener('keydown', keys, true);
@@ -155,6 +192,8 @@ export function showLobby(app: App, mode: LobbyMode) {
       close(() => {});
       return;
     }
+    // a gamepad was plugged in or out: the choices change (not while someone is typing a name)
+    if (gamepads().length !== shownPads && document.activeElement?.tagName !== 'INPUT') render();
     if (input.consume(['Enter', 'NumpadEnter', 'ControlRight'])) press({ kind: 'keys', index: 0 });
     if (input.consume(['Space'])) press({ kind: 'keys', index: 1 });
     if (input.consume(['Backspace'])) {

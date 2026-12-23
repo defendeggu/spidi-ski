@@ -2,33 +2,31 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEAR, rng, type Course, type Track } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
+import { STAND_FROM, STAND_GAP, standModules } from './finishPlan';
 
 /**
- * Finish area (concept 4.1 and M8): grandstands on both sides, spectators on them and behind the nets,
+ * Finish area (concept 4.1 and M8): a round grandstand encloses the finish and its run-out like an arena,
+ * open only where the piste comes in; spectators on it and behind the nets,
  * fantasy flags in the colours of the race suits. Jumping, raised arms and waving flags are moved in the
- * vertex shader, so hundreds of people cost two draw calls and no work per person and frame.
+ * vertex shader, so a thousand people cost a few draw calls and no work per person and frame.
  */
 
-/** grandstand: modules per side and their length (m), rows, step height and depth */
-const MODULES = 3;
-const MODULE_LENGTH = 12;
+/** grandstand: rows, step height and depth */
 const STEP_UP = 0.55;
 const STEP_BACK = 0.95;
-/** the stand begins this far before the finish line, this far behind the net (m) */
-const STAND_FROM = 28;
-const STAND_GAP = 2.2;
 /** spectators standing at the net reach from … to … around the finish line (m) */
 const CROWD_FROM = -62;
-const CROWD_TO = 24;
+/** spectators and flags are drawn up to this distance from the next skier (m) */
+const CROWD_SEEN = 900;
 /** one of so many spectators waves a flag */
 const FLAG_EVERY = 13;
 
 const rows = { low: 4, medium: 5, high: 6 }[graphics as string] ?? 5;
 /** one spectator per this many metres of a row */
-const SEAT = graphics === 'high' ? 0.62 : 0.76;
+const SEAT = { low: 1.5, medium: 1.05, high: 0.72 }[graphics as string] ?? 1.05;
 /** Room the grandstands need behind the nets (m): no trees there. */
 export const STAND_DEPTH = STAND_GAP + rows * STEP_BACK + 2;
-export const inFinishArea = (course: Course, s: number) => s > course.finishS + CROWD_FROM - 4 && s < course.finishS + CROWD_TO + 4;
+export const inFinishArea = (course: Course, s: number) => s > course.finishS + CROWD_FROM - 4;
 
 interface Place {
   pos: THREE.Vector3;
@@ -52,6 +50,7 @@ export class FinishArea {
   readonly group = new THREE.Group();
   private readonly uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
   private readonly items: { dispose(): void }[] = [];
+  private readonly crowd: THREE.Object3D[] = [];
   private cheer = 0;
 
   constructor(t: Track, course: Course, seed: number) {
@@ -73,38 +72,49 @@ export class FinishArea {
 
   private stands(t: Track, course: Course, r: () => number, people: Place[], flags: Place[]) {
     const steps: THREE.BufferGeometry[] = [], frame: THREE.BufferGeometry[] = [], roof: THREE.BufferGeometry[] = [];
-    const L = MODULE_LENGTH, depth = rows * STEP_BACK;
-    for (const side of [-1, 1])
-      for (let k = 0; k < MODULES; k++) {
-        const s = course.finishS - STAND_FROM + (k + 0.5) * L;
-        const tg = t.tangent(s);
-        const front = t.pointAt(s, side * (t.netOffset(s) + STAND_GAP));
-        // local x along the piste (downhill), z away from it
-        const out = new THREE.Vector3(-tg.z * side, 0, tg.x * side), along = new THREE.Vector3(tg.x, 0, tg.z);
-        let y0 = -Infinity;
-        for (const a of [-L / 2, 0, L / 2]) for (const b of [0, depth]) y0 = Math.max(y0, t.heightAt(front.x + along.x * a + out.x * b, front.z + along.z * a + out.z * b).y - (b / STEP_BACK) * STEP_UP);
-        const at = (x: number, y: number, z: number) => new THREE.Vector3(front.x + along.x * x + out.x * z, y0 + y, front.z + along.z * x + out.z * z);
-        // a box in this frame; turned by the yaw of the piste
-        const yaw = Math.atan2(-tg.x, -tg.z);
-        const box = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) =>
-          new THREE.BoxGeometry(d, h, w).rotateZ(tilt * side).rotateY(yaw).translate(...at(x, y, z).toArray());
-        for (let row = 0; row < rows; row++) {
-          const h = 3 + (row + 1) * STEP_UP;
-          steps.push(box(L - 0.15, h, STEP_BACK, 0, (row + 1) * STEP_UP - h / 2, (row + 0.5) * STEP_BACK));
-          for (let x = -L / 2 + 0.5; x < L / 2 - 0.3; x += SEAT) {
-            if (r() < 0.12) continue;
-            people.push({ pos: at(x + (r() - 0.5) * 0.15, (row + 1) * STEP_UP, (row + 0.45) * STEP_BACK), yaw: Math.atan2(out.x, out.z) + (r() - 0.5) * 0.5 });
-          }
-        }
-        const top = rows * STEP_UP;
-        for (const x of [-L / 2 + 0.2, L / 2 - 0.2]) {
-          frame.push(box(0.16, top + 4.2, 0.16, x, (top + 4.2) / 2 - 1, depth - 0.1));
-          frame.push(box(0.16, 0.9, 0.16, x, 0.9, 0.05));
-          flags.push({ pos: at(x, top + 3.1, depth - 0.1), yaw });
-        }
-        frame.push(box(L, 0.1, 0.1, 0, 1.35, 0.05));
-        roof.push(box(L, 0.14, depth + 0.6, 0, top + 2.8, depth / 2, 0.1));
+    const depth = rows * STEP_BACK, top = rows * STEP_UP;
+    for (const { x: fx, z: fz, along, out, width: L, flare } of standModules(t, course)) {
+      const place = (x: number, z: number) => ({ x: fx + along.x * x + out.x * z, z: fz + along.z * x + out.z * z });
+      /** half the width at a depth */
+      const half = (z: number) => L / 2 + flare * z;
+      let y0 = -Infinity;
+      for (const b of [0, depth]) for (const a of [-half(b), 0, half(b)]) {
+        const p = place(a, b);
+        y0 = Math.max(y0, t.heightAt(p.x, p.z).y - (b / STEP_BACK) * STEP_UP);
       }
+      const at = (x: number, y: number, z: number) => {
+        const p = place(x, z);
+        return new THREE.Vector3(p.x, y0 + y, p.z);
+      };
+      // local x along the front, y up, z away from the snow
+      const frameMatrix = new THREE.Matrix4().makeBasis(new THREE.Vector3(along.x, 0, along.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(out.x, 0, out.z)).setPosition(fx, y0, fz);
+      const yaw = Math.atan2(out.x, out.z);
+      const box = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) => new THREE.BoxGeometry(w, h, d).rotateX(-tilt).translate(x, y, z);
+      /** as wide as the module at every depth */
+      const wide = (g: THREE.BufferGeometry) => {
+        const p = g.getAttribute('position');
+        for (let i = 0; i < p.count; i++) p.setX(i, Math.sign(p.getX(i)) * half(p.getZ(i)));
+        return g;
+      };
+      const add = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry) => list.push(g.applyMatrix4(frameMatrix));
+      for (let row = 0; row < rows; row++) {
+        // down into the ground: the module stands level on a slope
+        const h = 5 + (row + 1) * STEP_UP, z = (row + 0.45) * STEP_BACK;
+        add(steps, wide(box(1, h, STEP_BACK, 0, (row + 1) * STEP_UP - h / 2, (row + 0.5) * STEP_BACK)));
+        for (let x = -half(z) + 0.5; x < half(z) - 0.3; x += SEAT) {
+          if (r() < 0.12) continue;
+          people.push({ pos: at(x + (r() - 0.5) * 0.15, (row + 1) * STEP_UP, z), yaw: yaw + (r() - 0.5) * 0.5 });
+        }
+      }
+      for (const e of [-1, 1]) {
+        const x = e * (half(depth) - 0.2);
+        add(frame, box(0.16, top + 4.2, 0.16, x, (top + 4.2) / 2 - 1, depth - 0.1));
+        add(frame, box(0.16, 0.9, 0.16, e * (half(0) - 0.2), 0.9, 0.05));
+      }
+      flags.push({ pos: at(-half(depth) + 0.2, top + 3.1, depth - 0.1), yaw });
+      add(frame, wide(box(1, 0.1, 0.1, 0, 1.35, 0.05)));
+      add(roof, wide(box(1, 0.14, depth + 0.6, 0, top + 2.8, depth / 2, 0.1)));
+    }
     const mesh = (parts: THREE.BufferGeometry[], color: number) => {
       const g = mergeGeometries(parts)!;
       parts.forEach((p) => p.dispose());
@@ -124,9 +134,7 @@ export class FinishArea {
   /** in rows behind the nets, where there is no stand */
   private atTheNet(t: Track, course: Course, r: () => number, people: Place[]) {
     const deep = graphics === 'low' ? 1 : 2;
-    const from = -STAND_FROM - 1, to = -STAND_FROM + MODULES * MODULE_LENGTH + 1;
-    for (let x = CROWD_FROM; x <= CROWD_TO; x += 1.1) {
-      if (x > from && x < to) continue;
+    for (let x = CROWD_FROM; x < -STAND_FROM - 1; x += 1.1) {
       const s = course.finishS + x, tg = t.tangent(s);
       for (const side of [-1, 1])
         for (let row = 0; row < deep; row++) {
@@ -252,14 +260,16 @@ vec3 flagColor(vec3 a, vec3 b, vec3 f) {
     mesh.computeBoundingSphere();
     // the shadow pass does not know the movement: people cast none, their stand does
     this.add(mesh, false);
+    this.crowd.push(mesh);
     this.items.push(g, m);
   }
 
   /**
    * Once per frame. `cheer`: 1 when somebody comes in, 2 for a best time (lasts longer), else 0;
-   * `near` 0..1: how close the next skier is to the finish.
+   * `near` 0..1: how close the next skier is to the finish; `away`: his distance to it (m).
    */
-  animate(dt: number, cheer: number, near: number) {
+  animate(dt: number, cheer: number, near: number, away: number) {
+    for (const c of this.crowd) c.visible = away < CROWD_SEEN;
     this.uniforms.uTime.value += dt;
     this.cheer = Math.max(cheer, this.cheer - dt * 0.3);
     const target = Math.max(Math.min(1, this.cheer), near * 0.7);

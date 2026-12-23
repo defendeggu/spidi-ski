@@ -1,5 +1,6 @@
 import { roundJump } from '@spidi-ski/shared';
 import { html, setHtml } from './html';
+import type { MapDot, Minimap } from './minimap';
 
 const SPEEDLINES_FROM = 75;
 const SPEEDLINES_FULL = 125;
@@ -85,6 +86,18 @@ export class Hud {
   /** Label while riding in a slipstream. */
   setDraft(on: boolean) {
     this.draft.classList.toggle('show', on);
+  }
+
+  private map: Minimap | null = null;
+
+  /** Map at the top right; the placing moves below it. */
+  setMap(map: Minimap) {
+    this.map = map;
+    this.root.appendChild(map.canvas);
+  }
+
+  drawMap(dots: readonly MapDot[]) {
+    this.map?.draw(dots);
   }
 
   private lastLimit = '';

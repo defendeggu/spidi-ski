@@ -1,4 +1,4 @@
-import { startLane, TIME_TOLERANCE, encodeInputs, verifyRace, type CleanSubmission, type Sim, type SubmitResult } from '@spidi-ski/shared';
+import { replayOf, startLane, TIME_TOLERANCE, verifyRace, type CleanSubmission, type Sim, type SubmitResult } from '@spidi-ski/shared';
 import type { JumpBoard } from './jumpBoard';
 import type { Leaderboard } from './leaderboard';
 
@@ -53,8 +53,8 @@ export class ReplayVerifier {
     if (Math.abs(r.finishMs - run.ms) > TIME_TOLERANCE) return none('Die Zeit passt nicht zur Fahrt');
     const entry = this.board.add({
       name: run.name, trackId: sub.trackId, discipline: sub.discipline, ms: r.finishMs, splits: r.splits, missed: r.missed, online: false,
-      // the log of the simulation: with the slipstream it really had, cut at the finish
-      replay: { lane: startLane(i, sub.runs.length), inputs: encodeInputs(sim.logs[i].slice(0, r.endTicks)) },
+      // the log of the simulation: with the slipstream and the bumps it really had, cut at the finish
+      replay: replayOf(sim, i, startLane(i, sub.runs.length)),
     });
     // the length comes from the server's own ride, too
     return r.bestJump ? { ...entry, jump: this.jumps.add({ name: run.name, trackId: sub.trackId, m: r.bestJump, online: false }) } : entry;

@@ -135,8 +135,8 @@ export type ServerMsg =
   /** startAt: server time of the start signal */
   | { type: 'start'; settings: RoomSettings; startAt: number; slots: NetSlot[] }
   | { type: 'snap'; skiers: number[][] }
-  /** the server rode the skier differently: its state after race tick `tick` */
-  | { type: 'fix'; k: number; tick: number; skier: SkierState; racer: RacerState }
+  /** the server rode the skier differently: its state after race tick `tick`; `hit`: because of another skier */
+  | { type: 'fix'; k: number; tick: number; skier: SkierState; racer: RacerState; hit?: 'bump' | 'fall' }
   /** everybody still racing at this race tick is out */
   | { type: 'limit'; tick: number }
   | { type: 'end'; results: NetResult[] }

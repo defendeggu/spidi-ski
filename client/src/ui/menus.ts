@@ -129,7 +129,19 @@ const HINTS: Record<PickMode, string> = {
   cup: 'Alle Pisten nacheinander. Punkte wie im Weltcup: 100, 80, 60, 50 …',
 };
 
-/** Choice of discipline and piste (concept 4.2). With `autostart` (from `?track=` / `?race=`) the piste starts at once. */
+/** Length and height difference of a piste; building one takes a moment, and the menu is drawn again after every click. */
+const sizes = new Map<string, { length: number; drop: number }>();
+function sizeOf(t: TrackDef) {
+  let size = sizes.get(t.id);
+  if (!size) {
+    const tr = buildTrack(t);
+    size = { length: Math.round(tr.length), drop: Math.round(tr.cy[0] - tr.cy[tr.n - 1]) };
+    sizes.set(t.id, size);
+  }
+  return size;
+}
+
+/** Choice of discipline and piste (concept 4.2): a click chooses, only the start button starts. With `autostart` (from `?track=` / `?race=`) the piste starts at once. */
 export function showTracks(app: App, mode: PickMode, autostart?: string) {
   const pick = TRACKS.find((t) => t.id === autostart);
   if (pick && mode !== 'cup') {
@@ -139,6 +151,7 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
   const { discipline, ghost } = app.prefs;
   const race = mode === 'race';
   const { bots, botLevel } = app.prefs;
+  const chosen = trackById(app.prefs.track) ?? TRACKS[0];
   app.backdrop.show();
   app.setScreen('tracks', html`
     <div class="menu panel wide">
@@ -149,21 +162,21 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
         ${bots ? BOT_LEVELS.map((l) => html`<button class="${l === botLevel ? 'sel' : ''}" data-a="level" data-id="${l}">${LEVEL_NAMES[l]}</button>`) : ''}</div>`}
       ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}</div>` : ''}
       ${mode === 'cup' ? html`<p>${TRACKS.map((t, i) => `${i + 1}. ${t.name}`).join(' · ')}</p>` : html`<div class="tracks">
-        ${TRACKS.map((t, i) => {
-          const tr = buildTrack(t);
-          const drop = tr.cy[0] - tr.cy[tr.n - 1];
+        ${TRACKS.map((t) => {
+          const { length, drop } = sizeOf(t), sel = t === chosen;
           const best = race ? bestTime(t.id, discipline) : null;
           const gold = race ? medalTimes(t, discipline) : null;
-          return html`<button class="track-pick" data-a="play" data-id="${t.id}" ${t.id === app.prefs.track ? html`autofocus` : ''}>
+          return html`<button class="track-pick ${sel ? 'sel' : ''}" data-a="pick" data-id="${t.id}" aria-pressed="${sel ? 'true' : 'false'}">
             <b>${t.name}</b><span>${t.description ?? ''}</span>
-            <small>${Math.round(tr.length)} m · ${Math.round(drop)} m Höhendifferenz</small>
+            <small>${length} m · ${drop} m Höhendifferenz</small>
             ${gold ? html`<small>🥇 ${formatTime(gold[3] / 1000)} · 🥈 ${formatTime(gold[2] / 1000)} · 🥉 ${formatTime(gold[1] / 1000)}</small>` : ''}
             ${best ? html`<small class="best">Bestzeit ${formatTime(best.ms / 1000, true)} · ${best.name}</small>` : ''}
           </button>`;
         })}
       </div>`}
-      <div class="row"><button data-a="back">Zurück</button>
-        ${mode === 'cup' ? html`<button class="go" data-a="cup" autofocus>Weltcup starten ▶</button>` : html`<span class="hint">${app.seats.count > 1 ? `${app.seats.count} Spieler · Splitscreen` : '1 Spieler'}</span>`}</div>
+      <div class="row start-row"><button data-a="back">Zurück</button>
+        ${mode === 'cup' ? html`<button class="go" data-a="cup" autofocus>Weltcup starten ▶</button>` : html`<span class="hint">${app.seats.count > 1 ? `${app.seats.count} Spieler · Splitscreen` : '1 Spieler'} · <b>${chosen.name}</b></span>
+          <button class="go" data-a="play" autofocus>${race ? 'Rennen' : 'Training'} starten ▶</button>`}</div>
     </div>`);
   const choose = (fn: (id: string) => void) => (el: HTMLElement) => {
     fn(el.dataset.id!);
@@ -171,10 +184,10 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
     showTracks(app, mode);
   };
   app.bind({
-    play: (el) => {
-      const t = TRACKS.find((x) => x.id === el.dataset.id);
-      if (t && race) void app.startRace(t, discipline);
-      else if (t) app.startGame(t, 'training', discipline);
+    pick: choose((id) => (app.prefs.track = id)),
+    play: () => {
+      if (race) void app.startRace(chosen, discipline);
+      else app.startGame(chosen, 'training', discipline);
     },
     cup: () => app.startCup(discipline),
     disc: choose((id) => (app.prefs.discipline = id as Discipline)),
@@ -317,9 +330,10 @@ export function showCredits(app: App) {
       <ul class="credits">
         <li>3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
         <li>Himmel: Sky-Shader aus den Three.js-Beispielen (Preetham-Modell, MIT).</li>
+        <li>Originalpisten – Linien: © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap-Mitwirkende')} (ODbL). Höhen: ${link('https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d', 'swisstopo, swissALTI3D')} (Adelboden, Wengen), ${link('https://www.data.gv.at', 'Land Tirol')} (Kitzbühel, ${link('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}, vereinfacht), ${link('https://www.usgs.gov/3d-elevation-program', 'USGS 3DEP')} (Beaver Creek).</li>
         <li>Piste, Gelände, Bäume und Fahrer: prozedural erzeugt. Später nur CC0-Assets (Kenney, Quaternius, ambientCG).</li>
       </ul>
-      <p class="hint">Sounds und Musik sind eigene Stücke und werden live im Browser synthetisiert. Fantasie-Pisten – keine echten Rennen, Marken oder Personen.</p>
+      <p class="hint">Sounds und Musik sind eigene Stücke und werden live im Browser synthetisiert. Die Originalpisten sind nachempfunden: Breiten, Sprünge und Tore sind eigene Annahmen. Keine echten Rennen, Marken oder Personen, keine Verbindung zu Veranstaltern.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });

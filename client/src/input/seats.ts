@@ -11,6 +11,20 @@ export const MAX_SEATS = 4;
 export const sameDevice = (a: Device, b: Device) =>
   a.kind === b.kind && (a.kind === 'touch' || a.index === (b as { index: number }).index);
 
+/** What can be chosen here: both sides of the keyboard, the connected gamepads and touch. */
+export function availableDevices(pads: number, touch: boolean): Device[] {
+  return [
+    { kind: 'keys', index: 0 },
+    { kind: 'keys', index: 1 },
+    ...Array.from({ length: pads }, (_, index): Device => ({ kind: 'pad', index })),
+    ...(touch ? [{ kind: 'touch' } as const] : []),
+  ];
+}
+
+/** A device as the value of a choice list, e.g. `pad:1`, and back. */
+export const deviceKey = (d: Device) => (d.kind === 'touch' ? 'touch' : `${d.kind}:${d.index}`);
+export const deviceOf = (key: string, devices: readonly Device[]) => devices.find((d) => deviceKey(d) === key) ?? null;
+
 /** Label of a device for the lobby cards. */
 export function deviceLabel(d: Device, padName = 'Gamepad') {
   if (d.kind === 'touch') return 'Touch';
@@ -44,6 +58,23 @@ export class Seats {
     const i = this.indexOf(d);
     if (i >= 0) this.seats[i] = null;
     return i;
+  }
+
+  /**
+   * Gives a seat the chosen device. Whoever had it gets the old device of this seat in exchange, so
+   * nobody is left without controls. A free seat is taken; a device that is in use stays where it is then.
+   */
+  assign(seat: number, d: Device) {
+    const old = this.seats[seat], other = this.indexOf(d);
+    if (other === seat || (other >= 0 && !old)) return false;
+    if (other >= 0) this.seats[other] = old;
+    this.seats[seat] = d;
+    return true;
+  }
+
+  /** The first of these devices nobody has, or null. */
+  unused(devices: readonly Device[]): Device | null {
+    return devices.find((d) => this.indexOf(d) < 0) ?? null;
   }
 
   /** The keyboard player who joined last (Backspace lets him leave). */

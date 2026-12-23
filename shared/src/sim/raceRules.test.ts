@@ -7,8 +7,9 @@ import { BTN, makeInput } from '../skier/input';
 import { EV, speedOf } from '../skier/skier';
 import { ACE_TUNING, DEFAULT_TUNING } from '../skier/tuning';
 import { straightSlope } from '../testTracks';
+import { race } from '../testOpponents';
 import { TRACKS } from '../tracks/index';
-import { BOT_LEVELS, botInput, opponentInput, type BotLevel } from './bot';
+import { BOT_LEVELS } from './bot';
 import { DT, HZ, Sim, ticks } from './sim';
 
 /** straight slope with one gate in the middle of the piste at 300 m */
@@ -173,28 +174,7 @@ describe('jump length', () => {
   });
 });
 
-/** race of one player against computer opponents, as the game runs it */
-function race(def: TrackDef, discipline: TrackDef['disciplines'][number], levels: readonly BotLevel[]) {
-  const sim = new Sim(def, levels.length + 1, undefined, { discipline, countdownMs: RACE.countdownMs, timeLimit: true });
-  while (!sim.done) sim.step([botInput(sim, 0), ...levels.map((l, k) => opponentInput(sim, k + 1, l, 3))]);
-  return sim;
-}
-
 describe('computer opponents', () => {
-  it.each(TRACKS.flatMap((t) => t.disciplines.map((d) => [t.id, d, t] as const)))('%s %s: every level reaches the finish, stronger ones are faster', (_, discipline, def) => {
-    const falls: number[] = [];
-    const mean = BOT_LEVELS.map((level) => {
-      const sim = race(def, discipline, [level, level, level]);
-      const own = sim.racers.slice(1);
-      expect(own.every((r) => r.finishMs > 0)).toBe(true);
-      falls.push(own.reduce((n, r) => n + r.crashes, 0));
-      return own.reduce((sum, r) => sum + r.finishMs, 0) / own.length;
-    });
-    expect(falls).toEqual([0, 0, 0]);
-    expect(mean[0]).toBeGreaterThan(mean[1]);
-    expect(mean[1]).toBeGreaterThan(mean[2]);
-  });
-
   it('the server rides a race against them again: same time, same jump', () => {
     const sim = race(TRACKS[0], 'abfahrt', BOT_LEVELS);
     const sub: Submission = {

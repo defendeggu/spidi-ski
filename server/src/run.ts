@@ -1,6 +1,6 @@
 import {
-  BTN, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, trackById, unpackInput,
-  type DraftPos, type NetResult, type NetSlot, type RoomSettings,
+  bodyOf, BTN, contact, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, trackById, unpackInput,
+  type Body, type DraftPos, type Hit, type NetResult, type NetSlot, type RoomSettings,
 } from '@spidi-ski/shared';
 
 /** a skier whose inputs are missing longer than this rides on without them (ms) … */
@@ -11,6 +11,8 @@ const CATCH_UP_MS = 1000;
 const MAX_AHEAD_MS = 400;
 /** the client saw the others up to this many ticks earlier than they really were there */
 const DRAFT_LOOKBACK = 90;
+/** two skiers bump into each other only if the server knows both up to about the same moment (ms) */
+const MAX_HIT_LAG_MS = 700;
 /** tolerance of the slipstream check (m) */
 const DRAFT_SLACK = 2.5;
 
@@ -20,8 +22,12 @@ const DRAFT_SLACK = 2.5;
  */
 export class Run {
   readonly sim: Sim;
-  /** position after every race tick (slipstream check of the others) */
-  private trail: DraftPos[] = [];
+  /** state after every race tick (slipstream and contacts with the others) */
+  private trail: (DraftPos & Body)[] = [];
+  /** contacts up to this tick are settled */
+  private hitTick = 0;
+  /** what the last contact did, for the message to the client */
+  bumped: 'bump' | 'fall' | null = null;
   /** the client has to correct itself after this message */
   fixed = false;
 
@@ -69,7 +75,32 @@ export class Run {
     }
     this.sim.step([inp]);
     const sk = this.sim.skiers[0];
-    this.trail.push({ s: sk.s, d: sk.d, speed: speedOf(sk) });
+    this.trail.push({ ...bodyOf(sk, !this.out), speed: speedOf(sk) });
+    for (const o of others) if (o !== this) this.meet(o);
+  }
+
+  /**
+   * Contact with another skier at the tick just ridden, if he has been there already; otherwise he looks
+   * himself when he gets there. Whoever is ahead feels it a little late, at his newest tick.
+   */
+  private meet(o: Run) {
+    const t = this.tick, there = o.trail[t - 1];
+    if (!there || t <= this.hitTick || t <= o.hitTick || this.out || o.out || o.tick - t > ticks(MAX_HIT_LAG_MS)) return;
+    const c = contact(this.trail[t - 1], there, t, this.sim.track, this.sim.tuning);
+    if (!c) return;
+    this.take(c[0]);
+    o.take(c[1]);
+  }
+
+  private take(h: Hit) {
+    const sk = this.sim.skiers[0], before = sk.crashTicks;
+    // already on the ground: nothing more happens
+    if (before) return;
+    this.sim.hit(0, h);
+    this.trail[this.tick - 1] = { ...bodyOf(sk, !this.out), speed: speedOf(sk) };
+    this.hitTick = this.tick;
+    this.fixed = true;
+    this.bumped = sk.crashTicks ? 'fall' : 'bump';
   }
 
   /**

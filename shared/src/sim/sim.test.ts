@@ -24,7 +24,7 @@ describe('simulation (concept 7.3)', () => {
     expect(sim.hash()).toMatchSnapshot();
   });
 
-  it('several skiers start side by side and never collide', () => {
+  it('several skiers start side by side', () => {
     const sim = new Sim(TRACKS[0], 4);
     const ds = sim.skiers.map((s) => s.d);
     expect(new Set(ds.map((d) => d.toFixed(1))).size).toBe(4);

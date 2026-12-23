@@ -159,14 +159,17 @@ export class Room {
     const run = race?.runs.find((r) => r.slot.owner === m.peer.id && r.slot.k === k);
     if (!race || !run || run.out) return;
     run.feed(from, data, Math.min(this.clockTick(race), race.limit), race.runs);
-    this.afterRide(race, run);
+    // others he bumped into get their new state, too
+    for (const r of race.runs) if (r === run || r.fixed) this.afterRide(race, r);
   }
 
   /** Correction for the client, time limit after the first finish, end of the race. */
   private afterRide(race: Race, run: Run) {
     if (run.fixed) {
+      const hit = run.bumped;
       run.fixed = false;
-      this.members.get(run.slot.owner)?.peer.send({ type: 'fix', k: run.slot.k, tick: run.tick, skier: run.sim.skiers[0], racer: run.racer });
+      run.bumped = null;
+      this.members.get(run.slot.owner)?.peer.send({ type: 'fix', k: run.slot.k, tick: run.tick, skier: run.sim.skiers[0], racer: run.racer, ...(hit ? { hit } : {}) });
     }
     if (run.racer.finishMs) {
       const limit = run.racer.endTicks + ticks(RACE.dnfAfterFirstMs);

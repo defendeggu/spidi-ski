@@ -4,6 +4,7 @@ import { buildCourse, buildTrack, GATE_PANEL, lineOffset, placeDecor, rng, TERRA
 import { graphics } from '../renderer';
 import { buildMountains, buildSky, HAZE, HORIZON, sunDirection } from './landscape';
 import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
+import { finishLoop } from './finishPlan';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
@@ -13,6 +14,8 @@ import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } fr
 const DECOR_BLOCK = 120;
 /** How far the terrain mesh reaches beyond the centre line's bounding box (m). */
 const MARGIN = 170;
+/** the ground is drawn in squares of this many cells */
+const TILE = 48;
 /** dye lines beside the racing line (m): distance from it, width, length of a dash and of the gap */
 const DYE_SIDE = 6;
 const DYE_WIDTH = 0.24;
@@ -35,6 +38,7 @@ export class TrackView {
   /** direction towards the sun (for the sky, the light and the shadows) */
   private sunDir: THREE.Vector3;
   private disposables: { dispose(): void }[] = [];
+  private mapLine: THREE.Line | null = null;
   private racingLine: THREE.Line | null = null;
   private trees: THREE.InstancedMesh[] = [];
   private finish: FinishArea | null = null;
@@ -100,16 +104,15 @@ export class TrackView {
     const pos = new Float32Array(nx * nz * 3);
     const uv = new Float32Array(nx * nz * 2);
     const col = new Float32Array(nx * nz * 3);
-    let rowHint = -1;
+    // nearest sample of the centre line per coarse square: a real piste may bend back towards itself
+    const coarse = 24, bx = Math.ceil(((nx - 1) * cell) / coarse) + 1;
+    const near = Array.from({ length: bx * (Math.ceil(((nz - 1) * cell) / coarse) + 1) }, (_, k) => t.locate(x0 + ((k % bx) + 0.5) * coarse, z0 + (Math.floor(k / bx) + 0.5) * coarse).i);
     const snow = new THREE.Color(0xffffff), shade = new THREE.Color(0xc9d8ef);
     const c = new THREE.Color();
     for (let j = 0; j < nz; j++) {
-      let hint = rowHint;
       for (let i = 0; i < nx; i++) {
         const x = x0 + i * cell, z = z0 + j * cell;
-        const h = t.heightAt(x, z, hint);
-        hint = h.loc.i;
-        if (i === 0) rowHint = hint;
+        const h = t.heightAt(x, z, near[Math.floor((j * cell) / coarse) * bx + Math.floor((i * cell) / coarse)]);
         const k = j * nx + i;
         pos[k * 3] = x;
         // under the groomed piste the coarse ground stays out of the way
@@ -124,25 +127,45 @@ export class TrackView {
         col.set([c.r, c.g, c.b], k * 3);
       }
     }
-    const idx: number[] = [];
-    for (let j = 0; j < nz - 1; j++)
-      for (let i = 0; i < nx - 1; i++) {
-        const a = j * nx + i, b2 = a + 1, c2 = a + nx, d = c2 + 1;
-        idx.push(a, c2, b2, b2, c2, d);
+    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    // square after square, so each is a range of the index with its own bounding sphere
+    const tiles: { start: number; count: number }[] = [];
+    let n = 0;
+    for (let tj = 0; tj < nz - 1; tj += TILE)
+      for (let ti = 0; ti < nx - 1; ti += TILE) {
+        const start = n;
+        for (let j = tj; j < Math.min(nz - 1, tj + TILE); j++)
+          for (let i = ti; i < Math.min(nx - 1, ti + TILE); i++) {
+            const a = j * nx + i, b2 = a + 1, c2 = a + nx, d = c2 + 1;
+            idx.set([a, c2, b2, b2, c2, d], n);
+            n += 6;
+          }
+        tiles.push({ start, count: n - start });
       }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(idx);
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals();
     const tex = snowTexture();
     const m = snowMaterial('fresh', { color: 0xffffff, map: tex, vertexColors: true, roughness: 0.92 });
-    const mesh = new THREE.Mesh(g, m);
-    mesh.receiveShadow = graphics !== 'low';
-    // after the piste, which hides a good part of it
-    mesh.renderOrder = 1;
-    this.scene.add(mesh);
+    for (const { start, count } of tiles) {
+      // the squares share all buffers; only what a camera sees is drawn
+      const part = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+      part.setIndex(g.index);
+      part.setDrawRange(start, count);
+      const box = new THREE.Box3(), v = new THREE.Vector3();
+      for (let k = start; k < start + count; k++) box.expandByPoint(v.fromArray(pos, idx[k] * 3));
+      part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(part, m);
+      mesh.receiveShadow = graphics !== 'low';
+      // after the piste, which hides a good part of it
+      mesh.renderOrder = 1;
+      this.scene.add(mesh);
+      this.own(part);
+    }
     this.own(g, m, tex);
 
     const far = buildMountains(t, this.def.seed, { x0, x1: x0 + (nx - 1) * cell, z0, z1: z0 + (nz - 1) * cell });
@@ -222,9 +245,32 @@ export class TrackView {
       this.scene.add(new THREE.Mesh(g, m));
       this.own(g);
     }
+    this.buildEndNet(t, m, tex);
     posts.count = np;
     this.scene.add(posts);
     this.own(tex, m, postGeo, postMat);
+  }
+
+  /** The nets of both sides go on behind the finish and meet in a half circle (Track.runout). */
+  private buildEndNet(t: Track, m: THREE.Material, tex: THREE.Texture) {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const at = finishLoop(t, 0);
+    const n = Math.ceil(at.length / 3);
+    for (let i = 0; i <= n; i++) {
+      const p = at.point((i / n) * at.length);
+      const y = t.heightAt(p.x, p.z).y;
+      pos.push(p.x, y - 0.1, p.z, p.x, y + TERRAIN.netHeight, p.z);
+      const u = ((i / n) * at.length) / 1.5;
+      uv.push(u, 0, u, 1.1);
+      if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    this.scene.add(new THREE.Mesh(g, m));
+    this.own(g, tex);
   }
 
   // ---------------------------------------------------------------- forest and rocks
@@ -480,7 +526,15 @@ export class TrackView {
     const bm2 = cloth(tex2);
     const bg = new THREE.PlaneGeometry(5.3, 1).translate(0, 0.6, 0);
     let k = 0;
-    for (let s = course.finishS - 36; s <= course.finishS + 20; s += 6, k++)
+    const loop = finishLoop(t, -0.15), n = Math.floor(loop.length / 6);
+    for (let i = 0; i < n; i++, k++) {
+      const p = loop.point(((i + 0.5) / n) * loop.length);
+      const banner = new THREE.Mesh(bg, k % 3 === 1 ? bm2 : bm);
+      banner.position.set(p.x, t.heightAt(p.x, p.z).y, p.z);
+      banner.rotation.y = Math.atan2(-p.out.x, -p.out.z);
+      this.scene.add(banner);
+    }
+    for (let s = course.finishS - 36; s < t.length; s += 6, k++)
       for (const side of [-1, 1]) {
         const p = t.pointAt(s, side * (t.netOffset(s) - 0.15));
         const tg = t.tangent(s);
@@ -494,9 +548,9 @@ export class TrackView {
   }
 
   /** Once per frame: spectators and flags; see FinishArea.animate. */
-  animate(dt: number, cheer = 0, near = 0) {
+  animate(dt: number, cheer = 0, near = 0, away = 0) {
     this.crowdTime += dt;
-    this.finish?.animate(dt, cheer, near);
+    this.finish?.animate(dt, cheer, near, away);
   }
 
   // ---------------------------------------------------------------- kickers
@@ -531,6 +585,18 @@ export class TrackView {
   update(focus: Vec3) {
     this.sun.position.set(focus.x + this.sunDir.x * 150, focus.y + this.sunDir.y * 150, focus.z + this.sunDir.z * 150);
     this.sun.target.position.set(focus.x, focus.y, focus.z);
+  }
+
+  /** Debug: the line of a real piste in OpenStreetMap, to compare with the centre of the piste (concept M9). */
+  showMapLine(on: boolean) {
+    const line = this.def.geo?.line;
+    if (on && !this.mapLine && line) {
+      const g = new THREE.BufferGeometry().setFromPoints(line.map(([x, z]) => new THREE.Vector3(x, this.track.heightAt(x, z).y + 0.3, z)));
+      this.mapLine = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x18c060 }));
+      this.scene.add(this.mapLine);
+      this.own(g, this.mapLine.material as THREE.Material);
+    }
+    if (this.mapLine) this.mapLine.visible = on;
   }
 
   /** Debug: the racing line through the gates (the bot follows it). */

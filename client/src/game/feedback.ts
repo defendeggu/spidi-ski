@@ -55,6 +55,13 @@ export function skierFeedback(p: FeedbackTarget, sk: SkierState, ev: number, spe
   if (ev & EV.start) audio.jump();
   if (ev & EV.measured) p.hud.showJump(sk.jumpM, sk.jumpM >= best, now);
   if (ev & EV.jump) p.hud.message('Pre-Jump!', now, 1);
+  if (ev & EV.bump) {
+    p.hud.message(ev & EV.crash ? 'Zusammenstoss!' : 'Gerempelt!', now, 1.2);
+    if (!(ev & EV.crash)) {
+      audio.brush();
+      rumble(p.pad, 0.5, 0.4, 140);
+    }
+  }
   if (ev & EV.crash) {
     audio.crash();
     rumble(p.pad, 1, 0.8, 400);

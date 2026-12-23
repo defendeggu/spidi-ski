@@ -2,6 +2,26 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.3.0] – 2026-12-23 · M9 Originalpisten
+
+### Neu
+- **Vier Originalpisten**: Kitzbühel (Streif), Wengen (Lauberhorn), Adelboden (Chuenisbärgli) und Beaver Creek. Die Linie stammt aus OpenStreetMap, das Gelände aus offenen Höhenmodellen. Breiten, Sprünge und Tore sind eigene Annahmen.
+- **Zusammenstösse**: Wer einen anderen Fahrer leicht berührt, prallt leicht ab. Bei einem harten Aufprall stürzen beide. Nach einem Sturz ist man kurz geschützt. Gilt auch für Computergegner und im Netzwerk, dort entscheidet der Server. Mit Hilfe gibt es weiterhin keine Stürze.
+- **Runde Tribüne**: Sie umschliesst den Zielraum jetzt ganz. Auch das Netz schliesst sich hinter dem Ziel im Halbkreis.
+- **Karte** oben rechts mit der Piste und allen Fahrern, im Splitscreen in jedem Feld.
+- **Steuerung wählen**: In der Lobby wählt jeder Spieler sein Gerät: Pfeiltasten, WASD, ein Gamepad oder Touch. Ist es schon vergeben, tauschen die beiden. „+ Spieler“ fügt jemanden hinzu, ohne dass er seine Taste drücken muss.
+
+### Geändert
+- **Pistenwahl**: Ein Klick wählt die Piste nur noch aus. Gestartet wird mit dem Knopf „Rennen starten“ oder „Training starten“.
+- Der Weltcup führt über alle sieben Pisten.
+- Nach dem ersten Zieleinlauf bleiben den anderen 90 statt 60 Sekunden, weil die neuen Pisten länger sind.
+
+### Hinweise
+- Physik und Pisten sind neu (`PHYSICS` 3): Ältere Einträge der Rangliste verlieren ihren Ghost.
+
+### Intern
+- `scripts/import-track.mjs` erzeugt Linie und Gelände der Originalpisten neu. Das Spiel selbst lädt nichts aus dem Internet.
+
 ## [1.2.0] – 2026-12-23 · M8 Rennstimmung und Einzelspieler
 
 ### Neu

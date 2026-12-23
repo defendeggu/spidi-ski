@@ -66,6 +66,19 @@ export interface Tuning {
   poleSpeedKeep: number;
   /** higher than this above the snow the skier flies over the poles (m) */
   poleHeight: number;
+  /** two skiers touch closer than this along and across the piste (m, middle to middle), and in height */
+  bumpLength: number;
+  bumpWidth: number;
+  bumpHeight: number;
+  /** meeting faster than this (m/s towards each other) makes both fall, slower they bounce off … */
+  bumpCrashSpeed: number;
+  /** … with this part of the speed (0..1), and at least this fast (m/s) */
+  bumpBounce: number;
+  bumpPush: number;
+  /** the skis turn away from each other by up to this angle (radians) */
+  bumpTurn: number;
+  /** after a fall nobody can be hit for this long (ms) */
+  bumpGraceMs: number;
   /** a fall lasts this long, then the skier restarts on the piste with this speed (m/s) */
   crashMs: number;
   /** deceleration while sliding on the body (m/s²) */
@@ -124,6 +137,14 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   poleBrush: 0.6,
   poleSpeedKeep: 0.85,
   poleHeight: 1.7,
+  bumpLength: 1.5,
+  bumpWidth: 0.9,
+  bumpHeight: 1.5,
+  bumpCrashSpeed: 4.5,
+  bumpBounce: 0.4,
+  bumpPush: 0.8,
+  bumpTurn: 0.2,
+  bumpGraceMs: 3000,
   crashMs: 1500,
   crashDecel: 6,
   restartSpeed: 4,
@@ -175,6 +196,9 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'netCrashSpeed', label: 'Sturz: Netz m/s', min: 3, max: 30, step: 0.5 },
   { key: 'poleHit', label: 'Sturz: Torstange m', min: 0, max: 1, step: 0.05 },
   { key: 'poleBrush', label: 'Stange streifen m', min: 0, max: 1.5, step: 0.05 },
+  { key: 'bumpCrashSpeed', label: 'Sturz: Fahrer m/s', min: 0.5, max: 20, step: 0.5 },
+  { key: 'bumpBounce', label: 'Abprallen Fahrer', min: 0, max: 1, step: 0.05 },
+  { key: 'bumpTurn', label: 'Abdrehen Fahrer rad', min: 0, max: 0.5, step: 0.01 },
   { key: 'crashes', label: 'Stürze an (1) / aus (0)', min: 0, max: 1, step: 1 },
   { key: 'assist', label: 'Lenkhilfe (Kinder)', min: 0, max: 1, step: 0.05 },
   { key: 'draftDrag', label: 'Windschatten', min: 0, max: 0.8, step: 0.05 },

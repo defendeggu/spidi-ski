@@ -29,7 +29,7 @@ describe('replays for the leaderboard (concept 6.3)', () => {
   it('the server gets exactly the time of the player, the ghost rides it again alone', () => {
     const { sub, sim } = race();
     expect(verify(sub).racers.map((r) => r.finishMs)).toEqual(sim.racers.map((r) => r.finishMs));
-    const ghost = replaySim(def.id, 'abfahrt', sim.skiers.length === 2 ? -2 : 0);
+    const ghost = replaySim(def.id, 'abfahrt', sim.skiers.length === 2 ? -2 : 0, sim.hits[0]);
     for (const p of sim.logs[0]) ghost.step([unpackInput(p)]);
     expect(ghost.racers[0].finishMs).toBe(sim.racers[0].finishMs);
   });

@@ -1,6 +1,7 @@
 import { clamp } from '../math';
 import { buildCourse, createRacer, crossingAt, lineOffset, panelDistance, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
 import { EV, hitPole, createSkier, inSlipstream, speedOf, stepSkier, type SkierState } from '../skier/skier';
+import { applyHit, bodyOf, contact, type Hit } from '../skier/contact';
 import { BTN, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
 import { MAX_REPLAY_TICKS } from '../replay';
 import { ACE_TUNING, DEFAULT_TUNING, HELP_TUNING, type Tuning } from '../skier/tuning';
@@ -33,6 +34,8 @@ export interface SimOptions {
   ace?: readonly boolean[];
   /** take the slipstream from the inputs (replays, network) instead of the other skiers in this simulation */
   draftFromInput?: boolean;
+  /** contacts of each skier from outside (replays); together with draftFromInput nobody bumps into anybody by himself */
+  hits?: readonly (readonly Hit[])[];
   /** the last ones are computer opponents: they do not start the clock for the players */
   bots?: number;
   /** race: who is too slow is out (RACE.dnfAfterFirstMs, RACE.maxMs), so every race ends */
@@ -41,7 +44,7 @@ export interface SimOptions {
 
 /**
  * The simulation of one run: step(state, inputs, dt) at a fixed 60 Hz without DOM or Three.js
- * (concept 7.3). Several skiers on the same piste never collide with each other (concept 6.1).
+ * (concept 7.3). Skiers in the same simulation bump into each other (contact.ts, concept 6.1).
  */
 export class Sim {
   readonly track: Track;
@@ -55,6 +58,8 @@ export class Sim {
   tick = 0;
   /** packed inputs of each skier since the start signal, one per tick (replay, ghost, network) */
   readonly logs: number[][];
+  /** contacts of each skier since the start signal: what a replay needs besides the inputs */
+  readonly hits: Hit[][];
   /** pushed too early, just before the start signal */
   private readonly early: boolean[];
   private readonly line = (s: number) => lineOffset(this.course, s);
@@ -74,6 +79,7 @@ export class Sim {
     for (const sk of this.skiers) sk.startWindow = ticks(this.tuning.startPushMs);
     this.early = this.skiers.map(() => false);
     this.logs = this.skiers.map(() => []);
+    this.hits = this.skiers.map(() => []);
     this.racers = this.skiers.map(() => createRacer(this.startTick));
   }
 
@@ -125,15 +131,47 @@ export class Sim {
       if (this.raceTick <= MAX_REPLAY_TICKS) this.logs[i][this.raceTick - 1] = packInput(inp);
       this.stepOne(i, inp, this.tick);
     });
+    if (this.opts.draftFromInput) this.opts.hits?.forEach((list, i) => list.forEach((h) => h[0] === this.raceTick && this.hit(i, h)));
+    else this.contacts();
     if (this.tick >= this.dnfTick) for (let i = 0; i < this.racers.length; i++) this.retire(i);
+  }
+
+  /** Still racing, not through the finish and not out? Only these can be hit. */
+  racing(i: number) {
+    return !this.racers[i].finishMs && !this.racers[i].dnf;
+  }
+
+  private contacts() {
+    // all from the same moment, so the order of the skiers does not matter
+    const bodies = this.skiers.map((sk, i) => bodyOf(sk, this.racing(i)));
+    const all: [number, Hit][] = [];
+    for (let i = 1; i < bodies.length; i++)
+      for (let j = 0; j < i; j++) {
+        const c = contact(bodies[i], bodies[j], this.raceTick, this.track, this.tuning);
+        if (c) all.push([i, c[0]], [j, c[1]]);
+      }
+    for (const [i, h] of all) this.hit(i, h);
+  }
+
+  /** A contact of skier i, after the tick just ridden. */
+  hit(i: number, h: Hit) {
+    const sk = this.skiers[i], before = sk.crashTicks;
+    this.hits[i].push([this.raceTick, h[1], h[2], h[3], h[4], h[5], h[6]]);
+    applyHit(sk, h, this.track, this.tuningOf(i), DT);
+    if (!before && sk.crashTicks && this.racing(i)) this.racers[i].crashes++;
+  }
+
+  /** the values that hold for skier i */
+  private tuningOf(i: number): Tuning {
+    const help = this.opts.help?.[i], ace = this.opts.ace?.[i];
+    return help || ace ? { ...this.tuning, ...(ace ? ACE_TUNING : {}), ...(help ? HELP_TUNING : {}) } : this.tuning;
   }
 
   private stepOne(i: number, inp: SkierInput, tick: number) {
     const sk = this.skiers[i], r = this.racers[i];
     const from = { s: sk.s, d: sk.d };
     const racing = !r.finishMs && !r.dnf;
-    const help = this.opts.help?.[i], ace = this.opts.ace?.[i];
-    const t = help || ace ? { ...this.tuning, ...(ace ? ACE_TUNING : {}), ...(help ? HELP_TUNING : {}) } : this.tuning;
+    const t = this.tuningOf(i);
     stepSkier(sk, inp, this.track, t, DT, this.line);
     const gate = r.nextGate;
     progressRacer(r, this.course, from, sk, tick, DT);
