@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.2.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.3.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
