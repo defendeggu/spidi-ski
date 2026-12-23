@@ -136,8 +136,8 @@ describe('time limit (DNF)', () => {
 });
 
 describe('piste test with gates (concept 10)', () => {
-  it.each(TRACKS.map((t) => [t.id, t] as const))('%s: the bot rides the downhill through all gates, without a fall', (_, def) => {
-    const sim = new Sim(def, 1, undefined, { discipline: 'abfahrt', countdownMs: RACE.countdownMs });
+  it.each(TRACKS.flatMap((t) => t.disciplines.map((d) => [t.id, d, t] as const)))('%s %s: the bot rides through all gates, without a fall', (_, discipline, def) => {
+    const sim = new Sim(def, 1, undefined, { discipline, countdownMs: RACE.countdownMs });
     let crashes = 0;
     for (let k = 0; k < 300 / DT && !sim.done; k++) {
       sim.step([botInput(sim, 0)]);

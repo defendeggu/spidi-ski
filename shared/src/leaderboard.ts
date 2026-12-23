@@ -1,0 +1,103 @@
+import { startLane, Sim, type SimOptions } from './sim/sim';
+import { NET } from './protocol';
+import { publicName } from './names';
+import { decodeInputs } from './replay';
+import { NO_INPUT, unpackInput } from './skier/input';
+import type { Discipline } from './trackSchema';
+import { trackById } from './tracks/index';
+
+/**
+ * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
+ * or replays from before no longer fit; older entries then lose their ghost.
+ */
+export const PHYSICS = 1;
+
+/** Entries shown per piste and discipline (concept 6.3). */
+export const BOARD_SIZE = 50;
+/** the best ones keep their replay, to race against as a ghost */
+export const GHOSTS_KEPT = 10;
+/** the claimed time may differ this much from the one the server gets (ms): rounding, nothing else */
+export const TIME_TOLERANCE = 5;
+
+export interface BoardEntry {
+  id: string;
+  name: string;
+  trackId: string;
+  discipline: Discipline;
+  ms: number;
+  splits: number[];
+  missed: number;
+  /** ISO date */
+  date: string;
+  online: boolean;
+  physics: number;
+  /** a replay is stored */
+  ghost: boolean;
+}
+
+/** One skier's ride to be ridden again. */
+export interface Replay {
+  /** lateral start position (m) */
+  lane: number;
+  /** inputs since the start signal, as in replay.ts, slipstream included */
+  inputs: string;
+}
+
+/** A finished race of one device: all skiers, because their slipstreams depend on each other. */
+export interface Submission {
+  trackId: string;
+  discipline: Discipline;
+  physics: number;
+  runs: { name: string; help: boolean; ms: number; inputs: string }[];
+}
+
+/** Answer per skier: place on the leaderboard, or why there is none. */
+export interface SubmitResult {
+  /** 0 = not on the board */
+  rank: number;
+  /** id of the entry, '' if there is none */
+  id: string;
+  error?: string;
+}
+
+export interface CleanSubmission {
+  trackId: string;
+  discipline: Discipline;
+  runs: { name: string; help: boolean; ms: number; log: number[] }[];
+}
+
+/** Checks the form of a submission; the times are checked by riding it (verifyRace). */
+export function parseSubmission(v: unknown): CleanSubmission | null {
+  const o = v as Partial<Submission> | null;
+  if (!o || typeof o !== 'object' || o.physics !== PHYSICS || typeof o.trackId !== 'string') return null;
+  const discipline = trackById(o.trackId)?.disciplines.find((d) => d === o.discipline);
+  if (!discipline || !Array.isArray(o.runs) || o.runs.length < 1 || o.runs.length > 4) return null;
+  const runs = o.runs.map((r) => {
+    if (!r || typeof r !== 'object' || typeof r.ms !== 'number' || !Number.isFinite(r.ms)) return null;
+    const log = decodeInputs(r.inputs);
+    return log && { name: publicName(r.name), help: r.help === true, ms: r.ms, log };
+  });
+  return runs.every((r) => r !== null) ? { trackId: o.trackId, discipline, runs } : null;
+}
+
+/**
+ * Rides a submitted race again, always with the standard tuning. A generator, so the server can do
+ * other things in between: yields every `slice` ticks.
+ */
+export function* verifyRace(sub: CleanSubmission, slice = 400): Generator<void, Sim> {
+  const sim = new Sim(trackById(sub.trackId)!, sub.runs.length, undefined, { discipline: sub.discipline, help: sub.runs.map((r) => r.help) });
+  const length = Math.max(...sub.runs.map((r) => r.log.length));
+  while (sim.tick < length && !sim.done) {
+    sim.step(sub.runs.map((r) => (sim.tick < r.log.length ? unpackInput(r.log[sim.tick]) : NO_INPUT)));
+    if (sim.tick % slice === 0) yield;
+  }
+  return sim;
+}
+
+/** Simulation that plays a replay: step it with ghostInput. */
+export function replaySim(trackId: string, discipline: Discipline, lane: number) {
+  const opts: SimOptions = { discipline, lanes: [lane], draftFromInput: true };
+  return new Sim(trackById(trackId)!, 1, undefined, opts);
+}
+
+export const isLane = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) <= startLane(NET.maxSkiers - 1, NET.maxSkiers);

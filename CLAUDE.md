@@ -17,7 +17,7 @@ Konzept: docs/KONZEPT.md.
 - Alle Fahrgefühl-Werte in shared/src/skier/tuning.ts, keine Magic Numbers in der Logik.
 - Pisten sind Daten in shared/src/tracks/. Nach jeder Pistenänderung: npm test (Validierung + Bot-Fahrt).
 - Der Referenz-Hash in shared/src/sim/sim.test.ts ändert sich bei jeder Physik- oder Pistenänderung:
-  bewusst mit `npx vitest run -u` erneuern (alte Replays werden ungültig).
+  bewusst mit `npx vitest run -u` erneuern und `PHYSICS` in shared/src/leaderboard.ts erhöhen (alte Replays werden ungültig).
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
 - UI-Texte auf Deutsch (Schweizer Schreibweise: "ss" statt "ß"). HTML nur über html.ts (Escaping).
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage. Keine Assets aus dem Internet zur Laufzeit.

@@ -40,6 +40,8 @@ export class Room {
 
   constructor(
     readonly id: string,
+    /** a race is over: rides for the leaderboard */
+    private readonly onRace: (settings: RoomSettings, runs: readonly Run[]) => void = () => {},
     /** server time in ms */
     private readonly now: () => number = () => performance.now(),
   ) {}
@@ -130,7 +132,7 @@ export class Room {
   private startRace() {
     const slots: NetSlot[] = [];
     for (const m of this.members.values())
-      m.players.forEach((p, k) => slots.push({ idx: slots.length, owner: m.peer.id, k, name: p.name, help: p.help, lane: 0 }));
+      m.players.forEach((p, k) => slots.push({ idx: slots.length, owner: m.peer.id, k, name: p.name, help: p.help, look: p.look, lane: 0 }));
     slots.forEach((s) => (s.lane = startLane(s.idx, slots.length)));
     const startAt = this.now() + NET.startDelayMs;
     this.race = { runs: slots.map((s) => new Run(s, this.settings)), startAt, limit: ticks(RACE.maxMs) };
@@ -207,6 +209,7 @@ export class Room {
       this.broadcast({ type: 'snap', skiers: race.runs.map((r) => r.snapshot()) });
       const list = race.runs.map((r) => r.result()).sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms || a.idx - b.idx);
       this.broadcast({ type: 'end', results: list });
+      this.onRace(this.settings, race.runs);
     }
     for (const m of this.members.values()) m.ready = false;
     this.sendRoom();

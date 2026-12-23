@@ -359,7 +359,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 0.6.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.0.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -371,7 +371,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M4.1 Fehler beheben | 0.5.1 | ✅ erledigt |
 | M4.2 Bildqualität | 0.5.2 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M5 Netzwerk | 0.6.0 | 🟡 umgesetzt, Test mit echten Geräten im LAN offen |
-| M6 Rangliste, Ghosts, Profile | 1.0.0 | geplant |
+| M6 Rangliste, Ghosts, Profile | 1.0.0 | 🟡 umgesetzt, gleiche Zeit in Safari noch prüfen |
 | M7 Releases, Windows-App | 1.1.0 | geplant |
 | M8 Originalpisten | 1.2.0 | geplant |
 

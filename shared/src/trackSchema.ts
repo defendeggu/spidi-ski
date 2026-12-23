@@ -61,6 +61,8 @@ export interface TrackDef {
   decor: TrackDecor;
 }
 
+export const DISCIPLINE_NAMES: Record<Discipline, string> = { abfahrt: 'Abfahrt', superg: 'Super-G', riesenslalom: 'Riesenslalom' };
+
 /** Limits checked by the validation (and used by the terrain builder). */
 export const TRACK_LIMITS = {
   minWidth: 8,

@@ -164,12 +164,15 @@ export class Sim {
   }
 }
 
+/** how far ahead the bot looks (m): tight gates need a short look */
+const BOT_LOOK: Record<Discipline, number> = { abfahrt: 22, superg: 22, riesenslalom: 14 };
+
 /**
  * A simple bot: aims at the racing line (through the gates) `look` metres ahead, tucks on the
  * straights, pushes at the start. Used by the piste tests (concept 10) and as a stand-in rider in the
  * menu background.
  */
-export function botInput(sim: Sim, i: number, look = 22): SkierInput {
+export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipline]): SkierInput {
   const sk = sim.skiers[i];
   const ahead = sk.s + look;
   const c = sim.track.pointAt(ahead, lineOffset(sim.course, ahead));

@@ -1,12 +1,14 @@
-import { NET, TRACKS, trackById, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { DISCIPLINE_NAMES, distinctLooks, NET, TRACKS, trackById, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
 import { Net } from '../net/net';
 import { NetRace } from '../net/netRace';
-import { cssColor, seatColor } from '../render/skierModel';
+import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
 import { html, type SafeHtml } from './html';
 import { formatTime } from './hud';
+import { disciplineToggle } from './menus';
+import { seatedPlayers } from './players';
 
 type RoomMsg = Extract<ServerMsg, { type: 'room' }>;
 
@@ -36,8 +38,7 @@ export class NetworkSession {
   }
 
   private players() {
-    const { prefs, seats } = this.app;
-    return seats.players().slice(0, NET.maxPerClient).map((p) => ({ name: prefs.names[p.seat], help: prefs.help[p.seat], slot: p.slot }));
+    return seatedPlayers(this.app.prefs, this.app.seats).slice(0, NET.maxPerClient);
   }
 
   private receive(m: ServerMsg) {
@@ -83,7 +84,7 @@ export class NetworkSession {
   private showRooms() {
     const join = (room: string | null) => {
       this.notice = '';
-      this.net.send({ type: 'join', room, players: this.players().map(({ name, help }) => ({ name, help })) });
+      this.net.send({ type: 'join', room, players: this.players().map(({ name, help, look }) => ({ name, help, look })) });
     };
     this.app.setScreen('net-rooms', html`
       <div class="menu panel wide">
@@ -106,9 +107,10 @@ export class NetworkSession {
     const me = this.net.id, host = m.hostId === me;
     const own = m.clients.find((c) => c.id === me);
     const waiting = m.clients.filter((c) => c.id !== m.hostId && !c.ready).length;
+    const looks = distinctLooks(m.clients.flatMap((c) => c.players.map((p) => p.look)));
     let idx = 0;
     const list = m.clients.map((c) => html`<div class="net-client">
-      ${c.players.map((p) => html`<b><i class="dot" style="background:${cssColor(seatColor(idx++))}"></i>${p.name}${p.help ? html` <small>Hilfe</small>` : ''}</b>`)}
+      ${c.players.map((p) => html`<b><i class="dot" style="background:${cssColor(suitColor(looks[idx++]))}"></i>${p.name}${p.help ? html` <small>Hilfe</small>` : ''}</b>`)}
       <span>${c.racing ? 'fährt gerade' : c.id === m.hostId ? 'Host' : c.ready ? 'Bereit ✔' : 'noch nicht bereit'}</span></div>`);
     this.app.setScreen('net-room', html`
       <div class="menu panel wide">
@@ -129,6 +131,7 @@ export class NetworkSession {
       leave: () => this.net.send({ type: 'leave' }),
       start: () => this.net.send({ type: 'start' }),
       ready: () => this.net.send({ type: 'ready', ready: !own?.ready }),
+      disc: (el) => set({ discipline: el.dataset.id as Discipline }),
       track: (el) => {
         const def = trackById(el.dataset.id!);
         if (def) set({ trackId: def.id, discipline: def.disciplines.includes(m.settings.discipline) ? m.settings.discipline : def.disciplines[0] });
@@ -137,8 +140,9 @@ export class NetworkSession {
   }
 
   private settingsHtml(s: RoomSettings, host: boolean): SafeHtml {
-    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''}</b> <span class="hint">(wählt der Host)</span></p>`;
-    return html`<div class="toggle"><span>Piste:</span>${TRACKS.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>`;
+    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''} · ${DISCIPLINE_NAMES[s.discipline]}</b> <span class="hint">(wählt der Host)</span></p>`;
+    return html`<div class="toggle"><span>Piste:</span>${TRACKS.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
+      ${disciplineToggle(trackById(s.trackId)?.disciplines ?? [], s.discipline)}`;
   }
 
   // ---------------------------------------------------------------- race
@@ -153,7 +157,7 @@ export class NetworkSession {
     const devices = this.players();
     this.app.runGame({
       track, mode: 'race', discipline: m.settings.discipline, net: race,
-      players: race.own.map((s) => ({ name: s.name, help: s.help, seat: s.idx, slot: devices[s.k].slot })),
+      players: race.own.map((s) => ({ name: s.name, help: s.help, look: s.look, seat: s.idx, slot: devices[s.k].slot })),
     }, () => this.showMenu());
     audio.menuOk();
   }
@@ -190,7 +194,9 @@ export class NetworkSession {
     const g = this.app.game, list = this.results;
     if (!g || !list) return;
     g.pause();
+    const slots = g.opts.net?.slots ?? [];
     const own = new Set(g.opts.net?.own.map((s) => s.idx));
+    const looks = distinctLooks(slots.map((s) => s.look));
     const t = (ms: number) => formatTime(ms / 1000, true);
     this.app.setScreen('net-results', html`
       <div class="menu panel overlay results">
@@ -198,7 +204,7 @@ export class NetworkSession {
         <table class="result-table ranking">
           <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th></tr>
           ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
-            <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(seatColor(r.idx))}"></i>${r.name}</td>
+            <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(suitColor(looks[r.idx]))}"></i>${r.name}</td>
             <td>${r.dnf ? 'nicht im Ziel' : t(r.ms)}</td><td>${k && !r.dnf ? `+${((r.ms - list[0].ms) / 1000).toFixed(2)}` : ''}</td>
             <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td></tr>`)}
         </table>

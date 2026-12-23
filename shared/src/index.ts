@@ -1,4 +1,5 @@
 export * from './math';
+export * from './names';
 export * from './protocol';
 export * from './trackSchema';
 export * from './track/noise';
@@ -11,7 +12,11 @@ export * from './skier/tuning';
 export * from './skier/input';
 export * from './skier/skier';
 export * from './race/race';
+export * from './race/cup';
+export * from './race/medals';
 export * from './replay';
+export * from './leaderboard';
+export * from './profile';
 export * from './net/clock';
 export * from './net/remote';
 export * from './sim/sim';

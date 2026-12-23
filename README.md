@@ -8,16 +8,20 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 0.6.0 (Meilensteine M0 bis M5)
+## Stand: Version 1.0.0 (Meilensteine M0 bis M6)
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten:
 Tastatur links, Tastatur rechts, Gamepads oder Touch. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
-Zwischenzeiten, Ergebnis mit Rangliste und lokale Bestzeit. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
+Zwischenzeiten und Ergebnis mit Rangliste. Schanze mit Pre-Jump, Stürze mit Neustart, Carven,
 Hocke, Pflug, Tiefschnee und Netze. Auf Handy und Tablet steuert man mit Lenkfeld oder durch Neigen.
 
 **Netzwerk-Rennen für bis zu 8 Fahrer**, pro Gerät 1 bis 2 Spieler: Alle öffnen die gleiche Adresse, jemand eröffnet
 einen Raum, die anderen treten bei. Der Server rechnet jede Fahrt nach und entscheidet über Tore und Zeiten.
 Dicht hinter einem anderen Fahrer hilft der Windschatten.
+
+**Abfahrt, Super-G und Riesenslalom** auf jeder Piste, einzeln oder als **Weltcup** über alle Pisten. Die **Rangliste**
+auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die besten Fahrten kann man als **Ghost** antreten.
+**Profile** merken sich Name, Ausrüstung und Medaillen.
 
 **Hilfe für Kinder**: Schalter pro Spieler in der Lobby, mit Lenkhilfe und ohne Stürze.
 
@@ -58,6 +62,9 @@ docker compose up -d --build
 
 Hinter einem Reverse-Proxy: dessen Adresse als `TRUST_PROXY` setzen (mehrere mit Komma), damit die Grenzen pro
 Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket und den `Host`-Header durchreichen.
+
+Rangliste, Replays und Profile liegen in `./data`. `PROFILES=off` schaltet Profile auf dem Server aus, zum Beispiel
+im Internet: Wer die Seite öffnet, sieht sonst die Namen und kann die Profile ändern.
 
 Entwicklung (Node 22):
 

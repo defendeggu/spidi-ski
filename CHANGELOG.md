@@ -2,6 +2,29 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.0.0] – 2026-12-23 · M6 Rangliste, Ghosts, Profile
+
+### Neu
+- **Rangliste** auf dem Server: die besten 50 pro Piste und Disziplin, dauerhaft gespeichert. Es zählt die beste Fahrt pro Name.
+  - Jede Zeit kommt mit den Eingaben der Fahrt zum Server, und der rechnet sie nach. Passt die Zeit nicht zur Fahrt, wird sie abgelehnt.
+  - Netzwerk-Rennen kommen direkt vom Server in die Rangliste.
+- **Ghosts**: allein gegen die eigene Bestzeit, gegen Platz 1 oder gegen eine Fahrt aus den besten 10 der Rangliste („Herausfordern“).
+- **Super-G und Riesenslalom** auf allen Pisten, auch im Netzwerk.
+- **Weltcup**: alle Pisten nacheinander für 1 bis 4 Spieler, mit Punkten nach Platz und Gesamtwertung.
+- **Medaillen** in Bronze, Silber und Gold pro Piste und Disziplin.
+- **Profile** für jeden Spieler: Name, Anzug, Helm, Ski, grosse oder kleine Figur, Hilfe und Medaillen. Medaillen schalten weitere Farben frei. Auf Wunsch auch auf dem Server gesichert (ausschalten mit `PROFILES=off`).
+
+### Geändert
+- Tore im Riesenslalom stehen etwas weiter auseinander, damit jede Piste ohne Fehler fahrbar ist.
+- Das Hauptmenü hat Knöpfe für Weltcup, Rangliste und Profile.
+
+### Sicherheit
+- Replays: Länge begrenzt, immer mit den Standardwerten nachgerechnet, Anfragen pro Adresse begrenzt, eine Prüfung nach der anderen. Namensfilter für die Rangliste.
+
+### Hinweise
+- Mit Hilfe gefahrene Zeiten zählen nicht für die Rangliste und bringen höchstens Bronze.
+- Bei Änderungen an Physik oder Pisten `PHYSICS` in `shared/src/leaderboard.ts` erhöhen, dann verlieren alte Einträge ihren Ghost.
+
 ## [0.6.0] – 2026-12-23 · M5 Netzwerk-Modus
 
 ### Neu

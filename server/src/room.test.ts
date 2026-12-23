@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  botInput, BTN, encodeInputs, HZ, NET, packInput, RACE, Sim, trackById,
+  botInput, BTN, DEFAULT_LOOK, encodeInputs, HZ, NET, packInput, RACE, Sim, trackById,
   type ClientMsg, type NetSlot, type RoomSettings, type ServerMsg,
 } from '@spidi-ski/shared';
 import { Room, type Peer } from './room';
@@ -17,7 +17,7 @@ class Device implements Peer {
   cheat = 0;
 
   constructor(readonly id: string, readonly room: Room, names: string[]) {
-    expect(room.add(this, names.map((name) => ({ name, help: false })))).toBeNull();
+    expect(room.add(this, names.map((name) => ({ name, help: false, look: DEFAULT_LOOK })))).toBeNull();
   }
   send(m: ServerMsg) {
     // as over the wire
@@ -55,7 +55,7 @@ const ride = (settings: RoomSettings, s: NetSlot) =>
 /** Room with a clock moved by hand. */
 function setup() {
   let now = 1000;
-  const room = new Room('TEST', () => now);
+  const room = new Room('TEST', () => {}, () => now);
   return {
     room,
     /** everybody rides until the race tick */
@@ -159,7 +159,7 @@ describe('network race (concept 6.2, 10)', () => {
     expect(b.last('room')!.clients.every((c) => !c.ready)).toBe(true);
     new Device('c', room, ['E', 'F']);
     new Device('d', room, ['G', 'H']);
-    expect(room.add({ id: 'e', send() {} }, [{ name: 'I', help: false }])).toContain('voll');
+    expect(room.add({ id: 'e', send() {} }, [{ name: 'I', help: false, look: DEFAULT_LOOK }])).toContain('voll');
     room.close();
   });
 });

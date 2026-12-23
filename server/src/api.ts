@@ -1,0 +1,149 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
+import {
+  encodeInputs, MAX_PROFILES, parseProfile, parseSubmission, publicName, trackById,
+  type Profile, type RoomSettings,
+} from '@spidi-ski/shared';
+import { sameOrigin } from './hub';
+import { JsonFile } from './jsonFile';
+import { Leaderboard } from './leaderboard';
+import { ReplayVerifier } from './replayVerify';
+import type { Run } from './run';
+
+/** four replays of the longest race, as large as they can get in base64 */
+const MAX_BODY = 1024 * 1024;
+/** changes (rides, profiles) per address: this many at once, one more every RATE_MS */
+const RATE_BURST = 12;
+const RATE_MS = 5000;
+
+export interface ApiOptions {
+  dataDir: string;
+  profiles: boolean;
+  ip: (req: IncomingMessage) => string;
+}
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Permanent data under /api/: leaderboard, ghosts and profiles (concept 6.3, 6.4). */
+export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
+  const board = new Leaderboard(dataDir);
+  const verifier = new ReplayVerifier(board);
+  const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
+
+  /** changes left per address and when they were counted */
+  const budget = new Map<string, { left: number; at: number }>();
+  function allow(who: string) {
+    const now = Date.now();
+    for (const [k, b] of budget) if (now - b.at > RATE_BURST * RATE_MS) budget.delete(k);
+    const b = budget.get(who) ?? { left: RATE_BURST, at: now };
+    b.left = Math.min(RATE_BURST, b.left + (now - b.at) / RATE_MS);
+    b.at = now;
+    budget.set(who, b);
+    if (b.left < 1) return false;
+    b.left--;
+    return true;
+  }
+
+  /** Reads the JSON body of a change after checking where it comes from. */
+  async function change(req: IncomingMessage): Promise<unknown> {
+    if (!sameOrigin(req)) throw new HttpError(403, 'Fremde Herkunft');
+    // a foreign page cannot send this type without asking first
+    if (!/^application\/json\b/.test(String(req.headers['content-type']))) throw new HttpError(415, 'JSON erwartet');
+    if (!allow(ip(req))) throw new HttpError(429, 'Zu viele Anfragen, bitte kurz warten');
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const c of req as AsyncIterable<Buffer>) {
+      size += c.length;
+      if (size > MAX_BODY) throw new HttpError(413, 'Zu gross');
+      chunks.push(c);
+    }
+    try {
+      return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      throw new HttpError(400, 'Kein gültiges JSON');
+    }
+  }
+
+  async function answer(req: IncomingMessage, url: URL): Promise<unknown> {
+    const route = `${req.method} ${url.pathname}`;
+    switch (route) {
+      case 'GET /api/leaderboard': {
+        const def = trackById(url.searchParams.get('track') ?? '');
+        const discipline = def?.disciplines.find((d) => d === url.searchParams.get('discipline'));
+        if (!def || !discipline) throw new HttpError(400, 'Unbekannte Piste oder Disziplin');
+        return { entries: board.top(def.id, discipline) };
+      }
+      case 'GET /api/ghost': {
+        const g = board.ghost(url.searchParams.get('id') ?? '');
+        if (!g) throw new HttpError(404, 'Kein Ghost vorhanden');
+        return g;
+      }
+      case 'POST /api/runs': {
+        const sub = parseSubmission(await change(req));
+        if (!sub) throw new HttpError(400, 'Ungültige Fahrt');
+        if (verifier.busy) throw new HttpError(503, 'Zu viele Fahrten in Prüfung');
+        return { results: await verifier.submit(sub) };
+      }
+      case 'GET /api/profiles':
+        return { enabled: profilesOn, profiles: profilesOn ? profiles.value : [] };
+      case 'POST /api/profiles': {
+        if (!profilesOn) throw new HttpError(403, 'Profile auf dem Server sind ausgeschaltet');
+        const p = parseProfile(await change(req));
+        if (!p) throw new HttpError(400, 'Ungültiges Profil');
+        const list = profiles.value.filter((x) => x.id !== p.id);
+        if (list.length >= MAX_PROFILES) throw new HttpError(409, `Höchstens ${MAX_PROFILES} Profile`);
+        list.push(p);
+        profiles.value = list;
+        profiles.save();
+        return { ok: true };
+      }
+      case 'DELETE /api/profiles': {
+        if (!profilesOn) throw new HttpError(403, 'Profile auf dem Server sind ausgeschaltet');
+        const { id } = ((await change(req)) ?? {}) as { id?: unknown };
+        profiles.value = profiles.value.filter((x) => x.id !== id);
+        profiles.save();
+        return { ok: true };
+      }
+      default:
+        throw new HttpError(404, 'Nicht gefunden');
+    }
+  }
+
+  return {
+    async handle(req: IncomingMessage, res: ServerResponse, url: URL) {
+      let status = 200, body: unknown;
+      try {
+        body = await answer(req, url);
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+        status = e.status;
+        body = { error: e.message };
+      }
+      if (res.destroyed) return;
+      // the rest of a refused upload is not read any more
+      if (status === 413) res.setHeader('connection', 'close');
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
+    },
+
+    /** Rides of a network race: the server has simulated them itself. */
+    addNetRace(settings: RoomSettings, runs: readonly Run[]) {
+      for (const run of runs) {
+        const r = run.racer;
+        if (!r.finishMs || run.slot.help) continue;
+        board.add({
+          name: publicName(run.slot.name), ...settings, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
+          replay: { lane: run.slot.lane, inputs: encodeInputs(run.sim.logs[0].slice(0, r.endTicks)) },
+        });
+      }
+    },
+
+    flushSync() {
+      board.flush();
+      profiles.flush();
+    },
+  };
+}

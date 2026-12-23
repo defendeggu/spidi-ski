@@ -71,7 +71,7 @@ Abnahme: feste Kamerapunkte auf jeder Piste, Vorher-Nachher-Bilder im PR, Freiga
 - `shared/` ohne DOM und Three.js, eine Höhenfunktion für Physik, Server und Bild.
 - **Die Simulation ist numerisch robust** (gemessen). Mit künstlichen Rundungsfehlern in `sin`, `cos`, `atan2` und
   `hypot`, wie sie zwischen Browsern vorkommen, bleibt der Hash auf allen Pisten gleich, die Zeit weicht um
-  weniger als 0,000001 ms ab. Noch nicht geprüft: ein echter Lauf in Firefox und Safari.
+  weniger als 0,000001 ms ab. In Firefox 159 und Chromium 161 nachgemessen (2026-12-23): gleiche Hashes auf allen 9 Kursen. Safari ist offen.
 - **Sie ist schnell** (gemessen). Eine ganze Abfahrt rechnet in 16 bis 76 ms.
 
 **Vor M5**
@@ -91,7 +91,7 @@ Für M5 und M6 als Abnahmekriterium:
 - [x] WebSocket: Origin-Prüfung, maximale Nachrichtengrösse, Nachrichten pro Sekunde, maximale Räume und
   Verbindungen pro IP, Timeout. Jede Nachricht über `protocol.ts` geprüft, mit Tests für kaputte Eingaben.
 - [x] Ein Fehler in einem Raum darf den Prozess nicht beenden.
-- [ ] Replays: Länge begrenzen, immer mit `DEFAULT_TUNING` nachrechnen, Prüfungen pro IP begrenzen.
+- [x] Replays: Länge begrenzen, immer mit `DEFAULT_TUNING` nachrechnen, Prüfungen pro IP begrenzen.
 - [ ] Vor Internet-Betrieb: Reverse-Proxy mit TLS, echte Client-IP nur vom eigenen Proxy übernehmen.
 
 ## Abweichungen vom Konzept
@@ -101,7 +101,8 @@ Für M5 und M6 als Abnahmekriterium:
 | Windschatten | Kap. 3.2 | erledigt in 0.6.0 | – |
 | Kinder-Hilfsmodus | Kap. 1 und 3.3 | erledigt in 0.6.0, Schalter in der Lobby | – |
 | Baum-Kollision | Kap. 3.2 | nicht nötig, die Netze halten vorher auf | Konzept so belassen oder Lücken in den Netzen |
-| Riesenslalom, Super-G | Kap. 3.1 | Torregeln vorhanden, nicht wählbar | M6 |
+| Riesenslalom, Super-G | Kap. 3.1 | erledigt in 1.0.0 | – |
+| Weltcup im Netzwerk | Kap. 6.1 | Weltcup gibt es nur an einem Gerät | bei Bedarf |
 | Bäume mit LOD | Kap. 7.4 | Blöcke, keine Billboards | erst nach FPS-Messung |
 | Bloom | Kap. 9 | Vignette | G7 |
 | CC0-Assets | Kap. 9 | alles prozedural | offen lassen |
@@ -115,3 +116,4 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Fahrgefühl der zwei neuen Pisten, Lautstärke und Klang (Abnahme M4).
 - [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
 - [ ] Netzwerk-Rennen mit 2 echten Geräten × 2 Spielern im LAN (Abnahme M5). Geprüft sind bisher zwei Browser-Fenster auf einem Rechner.
+- [ ] Rangliste in Safari (iPhone, iPad oder Mac): Ein Rennen fahren, die Zeit muss einen Rang bekommen (Abnahme M6).

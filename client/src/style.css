@@ -289,3 +289,13 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .net-client span, .net-client small { font-size: 12px; color: var(--ice); }
 .toggle > span { align-self: center; }
 .result-table.ranking tr.own td { background: rgba(143, 220, 255, 0.14); }
+
+/* ---------------------------------------------------------------- leaderboard and profiles */
+.board { max-height: 46vh; overflow: auto; }
+.board .result-table { width: 100%; }
+.board td button { padding: 3px 10px; font-size: 12px; }
+.track-pick .dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.gear { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gear > span { width: 56px; font-size: 14px; }
+.swatch { width: 34px; height: 34px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.35); font-size: 14px; }
+.swatch.sel { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, packSkier, parseClientMsg, unpackSkier, type NetSkier } from '../protocol';
+import { cleanName } from '../names';
+import { DEFAULT_LOOK } from '../profile';
+import { packSkier, parseClientMsg, unpackSkier, type NetSkier } from '../protocol';
 import { Sim } from '../sim/sim';
 import { TRACKS } from '../tracks/index';
 import { ClockSync } from './clock';
@@ -57,7 +59,7 @@ describe('skiers of other devices', () => {
 
 describe('messages from clients', () => {
   it('accepts valid ones and cleans names', () => {
-    expect(parseClientMsg('{"type":"join","room":null,"players":[{"name":"  <b>Mia\\u0000</b> ","help":true}]}')).toEqual({ type: 'join', room: null, players: [{ name: 'bMia/b', help: true }] });
+    expect(parseClientMsg('{"type":"join","room":null,"players":[{"name":"  <b>Mia\\u0000</b> ","help":true}]}')).toEqual({ type: 'join', room: null, players: [{ name: 'bMia/b', help: true, look: DEFAULT_LOOK }] });
     expect(parseClientMsg('{"type":"settings","settings":{"trackId":"uebungshang","discipline":"abfahrt"}}')).not.toBeNull();
     expect(cleanName('x'.repeat(100))).toHaveLength(16);
   });

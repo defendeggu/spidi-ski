@@ -9,7 +9,7 @@ export const felsenegg: TrackDef = {
   name: 'Abfahrt Felsenegg',
   description: 'Lang und klassisch: zwei Schanzen, enge Kurve, Gleitstück und Ziel-S.',
   seed: 1937,
-  disciplines: ['abfahrt'],
+  disciplines: ['abfahrt', 'superg', 'riesenslalom'],
   spline: [
     [0, 1800, 0],
     [0, 1792, -60],
@@ -53,6 +53,8 @@ export const felsenegg: TrackDef = {
       { at: 0.1, offset: 4 }, { at: 0.22, offset: -6 }, { at: 0.36, offset: 5 }, { at: 0.48, offset: -4 },
       { at: 0.6, offset: 5 }, { at: 0.8, offset: -5 }, { at: 0.9, offset: 5 }, { at: 0.95, offset: -5 },
     ],
+    superg: 'auto',
+    riesenslalom: 'auto',
   },
   splits: [0.25, 0.5, 0.75],
   decor: { forest: 0.85, rocks: 0.35, spectators: 'ziel', time: 'tag' },

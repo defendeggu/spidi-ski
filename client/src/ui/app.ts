@@ -1,15 +1,21 @@
-import type { Discipline, TrackDef } from '@spidi-ski/shared';
+import { TRACKS, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { Game, type GameOptions, type RunResult } from '../game';
 import { input } from '../input/input';
 import { Backdrop } from './backdrop';
-import { bestTime, submitTime } from './bestTimes';
-import { Seats } from '../input/seats';
+import type { GhostRun } from '../game/others';
+import { MAX_SEATS, Seats } from '../input/seats';
+import { fetchBoard, fetchGhost, submitRace } from '../net/api';
+import { bestTime, ownGhost, saveGhost, submitTime } from './bestTimes';
+import { showBoard } from './board';
+import { showCup, type Cup } from './cup';
 import { showLobby, type LobbyMode } from './lobby';
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
-import { bindSound, setVolume, showControls, showCredits, soundToggle, showMain, showResults, showTracks, type Mode } from './menus';
+import { bindSound, setVolume, showControls, showCredits, soundToggle, showBoardPlace, showMain, showResults, showTracks, type Mode, type PickMode } from './menus';
 import { NetworkSession } from './network';
+import { award, seatedPlayers, type Award } from './players';
+import { showProfiles } from './profiles';
 import { DEFAULT_PREFS, savePrefs } from './prefs';
 
 /**
@@ -26,6 +32,8 @@ export class App {
   readonly nav: MenuNav;
   game: Game | null = null;
   screen = '';
+  /** the World Cup being ridden */
+  private cup: Cup | null = null;
   /** who plays on this device (lobby, concept 5.4); kept between races */
   readonly seats = new Seats();
 
@@ -74,10 +82,15 @@ export class App {
     });
   }
 
-  showMain() { showMain(this); }
+  showMain() {
+    this.cup = null;
+    showMain(this);
+  }
+  showBoard() { showBoard(this); }
+  showProfiles() { showProfiles(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
-  showTracks(mode: Mode) { showTracks(this, mode); }
+  showTracks(mode: PickMode) { showTracks(this, mode); }
   showLobby(mode: LobbyMode) { showLobby(this, mode); }
   /** network mode with the players of the lobby; the session ends itself */
   showNetwork() { new NetworkSession(this); }
@@ -86,23 +99,48 @@ export class App {
 
   // ---------------------------------------------------------------- running a session
 
-  /**
-   * Training (free riding) or a race on a piste with the players of the lobby (splitscreen with 2–4).
-   * Without a lobby (`?race=`) one player drives with keyboard 1, the first gamepad and touch.
-   * Only the downhill is raced so far (concept 3.1).
-   */
-  startGame(track: TrackDef, mode: Mode) {
-    const discipline: Discipline = 'abfahrt';
-    const seated = this.seats.count ? this.seats.players() : [{ seat: 0, slot: { keys: 0, pad: 0, touch: true } }];
-    const game = this.runGame({
-      track, mode, discipline,
-      players: seated.map((p) => ({ name: this.prefs.names[p.seat], slot: p.slot, seat: p.seat, help: this.prefs.help[p.seat] })),
-    }, () => this.pause());
-    game.onFinish = (results) => this.finished(track, discipline, results);
+  /** Training (free riding) or a race on a piste with the players of the lobby (splitscreen with 2–4). */
+  startGame(track: TrackDef, mode: Mode, discipline: Discipline = this.prefs.discipline, ghost?: GhostRun) {
+    const game = this.runGame({ track, mode, discipline, ghost, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
+    game.onFinish = (results) => this.finished(game, results);
+  }
+
+  /** A race from the piste choice: a single player gets the ghost he has chosen. */
+  async startRace(track: TrackDef, discipline: Discipline) {
+    const alone = this.seats.count <= 1;
+    let ghost = alone && this.prefs.ghost !== 'off' ? ownGhost(track.id, discipline) : null;
+    if (alone && this.prefs.ghost === 'best') {
+      const screen = this.ui.firstElementChild;
+      const best = await fetchBoard(track.id, discipline).then((l) => (l[0]?.ghost ? fetchGhost(l[0].id) : null)).catch(() => null);
+      // gone elsewhere in the meantime
+      if (this.ui.firstElementChild !== screen) return;
+      ghost = best ?? ghost;
+    }
+    this.startGame(track, 'race', discipline, ghost ?? undefined);
+  }
+
+  /** Race alone against an entry of the leaderboard. */
+  async challenge(track: TrackDef, discipline: Discipline, id: string) {
+    const screen = this.ui.firstElementChild;
+    const ghost = await fetchGhost(id).catch(() => null);
+    if (!ghost || this.ui.firstElementChild !== screen) return;
+    // one player, whoever sat in the lobby last
+    for (let k = MAX_SEATS - 1; k > 0 && this.seats.count > 1; k--) this.seats.seats[k] = null;
+    this.startGame(track, 'race', discipline, ghost);
+  }
+
+  startCup(discipline: Discipline) {
+    this.cup = { discipline, races: [] };
+    this.nextCupRace();
+  }
+
+  nextCupRace() {
+    const track = this.cup && TRACKS[this.cup.races.length];
+    if (track) this.startGame(track, 'race', this.cup!.discipline);
   }
 
   /** Starts a session on a piste, whatever mode it is. */
-  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net'>, onPause: () => void) {
+  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost'>, onPause: () => void) {
     this.backdrop.hide();
     this.game?.dispose();
     const game = new Game(this.hudLayer, {
@@ -124,29 +162,55 @@ export class App {
     return game;
   }
 
-  /** Race over: store a new best time, show the result screen over the frozen scene. */
-  private finished(track: TrackDef, discipline: Discipline, results: RunResult[]) {
-    const g = this.game;
-    if (!g) return;
+  /** Race over: best time, medals and leaderboard; the result screen lies over the frozen scene. */
+  private finished(g: Game, results: RunResult[]) {
+    const { track, discipline } = g.opts;
     const before = bestTime(track.id, discipline);
     // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
-    const ranked = [...results].sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms);
-    // debug mode (tuning sliders, teleport) and the children's help never set a best time
-    const recordSeat = this.debug ? -1 : ranked.find((r) => !r.dnf && !r.help && submitTime(track.id, discipline, { ms: r.ms, splits: r.splits, name: r.name }))?.seat ?? -1;
+    const order = results.map((_, i) => i).sort((a, b) => Number(results[a].dnf) - Number(results[b].dnf) || results[a].ms - results[b].ms);
+    const ranked = order.map((i) => results[i]);
+    let recordSeat = -1;
+    let awards: Award[] = [];
+    // debug mode (tuning sliders, teleport) counts nowhere
+    if (!this.debug) {
+      awards = ranked.map((r) => award(this.prefs.profiles, track, discipline, r));
+      this.savePrefs();
+      // the children's help never sets a best time
+      const best = order.find((i) => !results[i].dnf && !results[i].help);
+      if (best !== undefined && submitTime(track.id, discipline, results[best])) {
+        recordSeat = results[best].seat;
+        saveGhost(track.id, discipline, g.ghostOf(best));
+      }
+    }
     g.pause();
-    showResults(this, track, ranked, before, recordSeat, {
-      again: () => {
-        g.restart();
-        // the next run compares with the (possibly new) best time
-        g.opts.best = bestTime(track.id, discipline);
-        this.resume();
-      },
-      other: () => {
-        this.quitGame(false);
-        this.showTracks('race');
-      },
-      quit: () => this.quitGame(),
-    });
+    const cup = this.cup;
+    if (cup) cup.races.push(results);
+    showResults(this, track, ranked, before, recordSeat, awards, cup
+      ? { next: { label: 'Weiter zur Weltcup-Wertung', fn: () => showCup(this, cup) } }
+      : {
+        again: { label: 'Nochmal', fn: () => {
+          // the new best run becomes the own ghost
+          if (recordSeat >= 0 && results.length === 1 && this.prefs.ghost === 'own') return void this.startRace(track, discipline);
+          g.restart();
+          // the next run compares with the (possibly new) best time
+          g.opts.best = bestTime(track.id, discipline);
+          this.resume();
+        } },
+        other: { label: 'Andere Piste', fn: () => {
+          this.quitGame(false);
+          this.showTracks('race');
+        } },
+        quit: { label: 'Hauptmenü', fn: () => this.quitGame() },
+      });
+    if (this.debug || !results.some((r) => !r.dnf && !r.help)) return;
+    const screen = this.ui.firstElementChild;
+    const show = (text: (i: number) => string) => {
+      if (this.ui.firstElementChild === screen) order.forEach((i, k) => showBoardPlace(this, k, text(i)));
+    };
+    submitRace(g.submission()).then(
+      (r) => show((i) => (r[i].rank ? `Rang ${r[i].rank}` : r[i].error ?? '')),
+      (e: Error) => show(() => e.message),
+    );
   }
 
   private pause() {
@@ -157,7 +221,7 @@ export class App {
       <div class="menu panel overlay">
         <h2>Pause</h2>
         <button class="big" data-a="resume">Weiter</button>
-        <button class="big" data-a="restart">Neustart</button>
+        ${this.cup ? '' : html`<button class="big" data-a="restart">Neustart</button>`}
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="quit">Hauptmenü</button>
         ${soundToggle(this)}

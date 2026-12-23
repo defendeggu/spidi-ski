@@ -1,7 +1,10 @@
-import { DEFAULT_TUNING, speedOf, type DraftPos, type RacerState, type Track } from '@spidi-ski/shared';
+import {
+  angleDiff, decodeInputs, DEFAULT_TUNING, makeInput, replaySim, speedOf, unpackInput,
+  type Discipline, type DraftPos, type RacerState, type Replay, type Sim, type Track, type Vec3,
+} from '@spidi-ski/shared';
 import type { NetRace } from '../net/netRace';
 import type { Rider } from './rider';
-import { poseOfNet } from './rider';
+import { poseOf, poseOfNet } from './rider';
 
 /** A skier who is not played on this device but takes part in the race. */
 export interface OtherSkier {
@@ -45,3 +48,54 @@ export class NetOther implements OtherSkier {
 }
 
 export const draftPos = (sk: Parameters<typeof speedOf>[0] & { s: number; d: number }): DraftPos => ({ s: sk.s, d: sk.d, speed: speedOf(sk) });
+
+/** A replay to race against. */
+export interface GhostRun extends Replay {
+  name: string;
+  ms: number;
+}
+
+/**
+ * Ghost (concept 6.1): rides a replay in its own simulation, in step with the race. He is only seen: no
+ * place in the standings, no slipstream.
+ */
+export class Ghost {
+  private sim: Sim;
+  private readonly log: number[];
+  private prev: { pos: Vec3; heading: number };
+
+  constructor(
+    readonly run: GhostRun,
+    readonly rider: Rider,
+    private readonly trackId: string,
+    private readonly discipline: Discipline,
+  ) {
+    this.log = decodeInputs(run.inputs) ?? [];
+    this.sim = replaySim(trackId, discipline, run.lane);
+    this.prev = this.now();
+  }
+
+  private now() {
+    const sk = this.sim.skiers[0];
+    return { pos: { ...sk.pos }, heading: sk.heading };
+  }
+
+  /** Rides up to a race tick; after the replay he brakes. */
+  update(dt: number, raceTick: number, alpha: number) {
+    while (this.sim.tick < raceTick) {
+      this.prev = this.now();
+      const k = this.sim.tick;
+      this.sim.step([k < this.log.length ? unpackInput(this.log[k]) : makeInput(0, 0, 1)]);
+    }
+    const sk = this.sim.skiers[0], p = this.prev;
+    const mix = (a: number, b: number) => a + (b - a) * alpha;
+    const pos = { x: mix(p.pos.x, sk.pos.x), y: mix(p.pos.y, sk.pos.y), z: mix(p.pos.z, sk.pos.z) };
+    this.rider.updateSeen(dt, this.sim.track, poseOf(sk, pos, p.heading + angleDiff(p.heading, sk.heading) * alpha, this.sim.tuning.crashMs));
+  }
+
+  restart() {
+    this.sim = replaySim(this.trackId, this.discipline, this.run.lane);
+    this.prev = this.now();
+    this.rider.reset();
+  }
+}

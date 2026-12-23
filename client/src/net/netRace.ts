@@ -16,6 +16,8 @@ const SLEW_MS = 0.5;
  */
 export class NetRace {
   readonly settings: RoomSettings;
+  /** everybody in the race, in the order of their numbers */
+  readonly slots: NetSlot[];
   readonly own: NetSlot[];
   readonly others: NetSlot[];
   readonly remotes = new Map<number, RemoteSkier>();
@@ -33,6 +35,7 @@ export class NetRace {
     private readonly start: Start,
   ) {
     this.settings = start.settings;
+    this.slots = start.slots;
     this.own = start.slots.filter((s) => s.owner === net.id);
     this.others = start.slots.filter((s) => s.owner !== net.id);
     this.others.forEach((s) => this.remotes.set(s.idx, new RemoteSkier()));

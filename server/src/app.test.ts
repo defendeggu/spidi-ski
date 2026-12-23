@@ -23,7 +23,7 @@ beforeAll(async () => {
   // a sibling folder whose name starts like the static folder
   mkdirSync(join(root, 'dist-secret'));
   writeFileSync(join(root, 'dist-secret', 'secret.txt'), 'geheim');
-  app = createApp({ staticDir: dist });
+  app = createApp({ staticDir: dist, dataDir: join(root, 'data') });
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
   port = (app.server.address() as { port: number }).port;
 });
