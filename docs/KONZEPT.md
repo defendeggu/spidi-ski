@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.4.1.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-23: Version 1.5.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -381,6 +381,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
 | M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
 | M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang, Fahrgefühl und Bildrate auf echten Geräten offen |
+| M11 Streif wie in echt | 1.5.0 | 🟡 umgesetzt, Fahrgefühl, Klang der Glocken und Bildrate auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -461,6 +462,13 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Geparkter Rettungshelikopter auf jeder Piste, rot-weiss, ohne Schriftzug und Logo (Regel zu Marken)
 - Rote Ziellinie, Jubel und Kuhglocken bei der Einfahrt ins Stadion
 **Abnahme**: Bot fährt das Lauberhorn in allen Disziplinen fehlerfrei; Test für die drei Stürze; jede Piste hat einen Landeplatz hinter dem Netz (Test); Klang von Adrian freigegeben.
+
+### M11 – Streif wie in echt (1.5.0)
+- 15 Stellen mit Namen, Lage aus OpenStreetMap, dazu Tafeln am Pistenrand (`TrackDef.sectionBoards`)
+- `scripts/import-track.mjs` holt für die Streif auch Wald und Häuser (`GeoData.woods`, `houses`); wo die Karte Lücken hat, ergänzt `decor.groves` nach Foto und Streckenplan
+- Sprünge an den Kanten des Höhenmodells, Breiten nach Fotos, Lärchen, Schutzwand an der Mausefalle
+- Kuhglocken als CC0-Aufnahmen im Build
+**Abnahme**: Bot fährt die Abfahrt in jeder Stärke ohne Sturz; Tests für Namen, Sprungkanten, Wald und Häuser; Klang von Adrian freigegeben.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“

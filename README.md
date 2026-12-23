@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.4.1 (Meilensteine M0 bis M10)
+## Stand: Version 1.5.0 (Meilensteine M0 bis M11)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -54,7 +54,9 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 
 ![Zielraum mit runder Tribüne](docs/zielarena.png)
 
-![Kitzbühel · Streif](docs/streif.png)
+![Kitzbühel · Streif: Mausefalle](docs/streif.png)
+
+![Kitzbühel · Streif: Alte Schneise](docs/schneise.png)
 
 ![Lauberhorn: Unterführung bei der Wasserstation](docs/wasserstation.png)
 
@@ -122,7 +124,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0).
 
 **Release erstellen:**
 
@@ -136,8 +138,12 @@ und CHANGELOG nicht zusammen, bricht er ab.
 
 ## Geodaten der Originalpisten
 
-- **Linien**: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Die daraus erzeugten Daten in `shared/src/tracks/geo/` stehen ebenfalls unter der ODbL.
+- **Linien, Wald und Häuser**: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Die daraus erzeugten Daten in `shared/src/tracks/geo/` stehen ebenfalls unter der ODbL.
 - **Höhen**: swisstopo, swissALTI3D (Wengen, Adelboden) · Land Tirol, Geländemodell, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), vereinfacht (Kitzbühel) · USGS 3DEP (Beaver Creek)
+
+## Aufnahmen
+
+Die Kuhglocken sind Aufnahmen von Sadiquecat und Kinoton auf Freesound, beide CC0. Quellen: [client/src/audio/samples](client/src/audio/samples/README.md).
 
 Die Pisten sind nachempfunden. Es gibt keine Verbindung zu Veranstaltern, Skigebieten oder Marken.
 

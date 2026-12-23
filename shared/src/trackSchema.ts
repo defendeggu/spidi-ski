@@ -42,6 +42,13 @@ export interface Landmark {
   length: number;
 }
 
+/** Protective wall of planks behind the net, `length` metres long around `at`; side: −1 left, 1 right. */
+export interface Wall {
+  at: number;
+  length: number;
+  side: -1 | 1;
+}
+
 /** Name of a part of the piste, from `at` to the next one. */
 export interface Section {
   at: number;
@@ -53,6 +60,10 @@ export interface TrackDecor {
   forest: number;
   /** density of rocks 0..1 */
   rocks: number;
+  /** forest missing on the map: beside this part of the piste, up to `depth` metres from the net; side: −1 left, 1 right */
+  groves?: { from: number; to: number; side: -1 | 1; depth: number }[];
+  /** parts of the piste [from, to] where most of the trees are larches, bare and brown in winter */
+  larches?: [number, number][];
   spectators?: 'ziel' | 'keine';
   time: 'tag' | 'nacht';
 }
@@ -68,6 +79,14 @@ export interface HeightField {
   h: number[];
 }
 
+/** Real forest beside a piste: a grid, one bit per square, a row = hexadecimal digits from x0 on. */
+export interface WoodMap {
+  x0: number;
+  z0: number;
+  cell: number;
+  rows: string[];
+}
+
 /** What scripts/import-track.mjs writes for a real piste (concept M9). x = east, z = south. */
 export interface GeoData {
   /** heights of the start and the finish in the terrain model */
@@ -77,6 +96,10 @@ export interface GeoData {
   /** the line in OpenStreetMap [x, z], to compare with */
   line: [number, number][];
   terrain: HeightField;
+  /** forest and houses on the map; without them the forest is invented */
+  woods?: WoodMap;
+  /** middle x, z, length, width (m), direction of the length (radians from x to z) */
+  houses?: [number, number, number, number, number][];
 }
 
 export interface TrackDef {
@@ -95,6 +118,9 @@ export interface TrackDef {
   landmarks?: Landmark[];
   /** well-known parts of a real piste, shown in the HUD */
   sections?: Section[];
+  /** the names stand on boards beside the piste, too */
+  sectionBoards?: boolean;
+  walls?: Wall[];
   /** steep ramp down from the start house: extra height at the start line, faded out over `length` metres */
   startRamp?: { height: number; length: number };
   /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */

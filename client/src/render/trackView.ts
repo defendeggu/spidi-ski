@@ -8,6 +8,7 @@ import { finishLoop } from './finishPlan';
 import { Helicopter } from './helicopter';
 import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
 import { Landmarks } from './landmarks';
+import { Sights } from './sights';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
@@ -98,6 +99,9 @@ export class TrackView {
     this.buildKickers(t);
     this.buildFinishLine(t, this.course);
     this.buildHelicopter(t);
+    const sights = new Sights(t, this.course, this.pad);
+    this.scene.add(sights.group);
+    this.own(sights);
     if (t.landmarks.length) {
       const marks = new Landmarks(t);
       this.scene.add(marks.group);
@@ -334,8 +338,19 @@ export class TrackView {
       branches(1.0, 2.0, 6.2, 0x2a5a44, 0.1),
       branches(0.5, 1.5, 7.2, 0x305f4a, 0.5),
     ];
-    const treeGeo = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
-    parts.forEach((p) => p.dispose());
+    // larch in winter: slender, without needles, thin brown twigs one sees through
+    const bare = [
+      tint(new THREE.CylinderGeometry(0.05, 0.27, 9.4, 6).translate(0, 4.7, 0), 0x6a4a35),
+      ...[2.6, 3.5, 4.4, 5.3, 6.1, 6.9, 7.7, 8.4].flatMap((y, i) => Array.from({ length: 6 }, (_, k) => {
+        const len = 2 - i * 0.2, a = k * (Math.PI / 3) + i * 0.8;
+        return tint(new THREE.ConeGeometry(0.17, len, 3).rotateZ(-Math.PI / 2 - 0.16).translate(len / 2, 0, 0).rotateY(a).translate(0, y, 0), k % 3 ? 0x9a6f49 : 0xb79a80);
+      })),
+    ];
+    const [treeGeo, larchGeo] = [parts, bare].map((list) => {
+      const g = mergeGeometries(list.map((p) => p.toNonIndexed()))!;
+      list.forEach((p) => p.dispose());
+      return g;
+    });
     const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const r = rng(this.def.seed);
@@ -348,8 +363,8 @@ export class TrackView {
       }
       return [...map.values()];
     };
-    for (const group of blocks(trees)) {
-      const mesh = new THREE.InstancedMesh(treeGeo, treeMat, group.length);
+    for (const group of [...blocks(trees.filter((d) => !d.larch)), ...blocks(trees.filter((d) => d.larch))]) {
+      const mesh = new THREE.InstancedMesh(group[0].larch ? larchGeo : treeGeo, treeMat, group.length);
       group.forEach((d, i) => {
         q.setFromAxisAngle(up, d.rot);
         sc.set(d.scale, d.scale * (0.85 + r() * 0.4), d.scale);
@@ -376,7 +391,7 @@ export class TrackView {
       mesh.castShadow = graphics !== 'low';
       this.scene.add(mesh);
     }
-    this.own(treeGeo, treeMat, rockGeo, rockMat);
+    this.own(treeGeo, larchGeo, treeMat, rockGeo, rockMat);
   }
 
   // ---------------------------------------------------------------- start and finish
