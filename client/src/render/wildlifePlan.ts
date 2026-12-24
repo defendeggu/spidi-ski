@@ -20,9 +20,11 @@ const HIDDEN = 1, CROWDED = 0.3, ASIDE = 1.2, LOW = 1.2, ABOVE = 4;
 /** trees further from the middle of a herd's stretch do not matter (m) */
 const AROUND = EVERY + 60;
 /** a leap: length, height (m), duration (s); leaps in a row; rest between them (s) */
-const LEAP = { length: [1.6, 3], height: 0.85, time: 0.52, row: [2, 5], rest: [0.5, 2.6] };
-/** a skier closer than this (m) makes them jump without a rest, higher */
-const SCARE = 40, SCARED = 1.4;
+const LEAP = { length: [1.2, 2.2], height: 0.5, time: 0.62, row: [1, 3], rest: [5, 14] };
+/** a skier closer than this (m) makes them jump sooner (their rest passes so much faster) and higher */
+const SCARE = 25, HURRY = 5, SCARED = 1.3;
+/** a moment on the ground between two leaps in a row (s) */
+const PAUSE = 0.25;
 
 export interface Herd {
   species: Species;
@@ -137,7 +139,7 @@ export class Animal {
   update(dt: number, skiers: readonly Vec3[]) {
     const scared = skiers.some((p) => Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < SCARE);
     if (this.phase < 0) {
-      this.wait -= dt * (scared ? 6 : 1);
+      this.wait -= dt * (scared ? HURRY : 1);
       if (this.wait > 0) return;
       if (this.left <= 0) this.left = Math.round(mix(LEAP.row, this.rand()));
       this.leap(scared);
@@ -150,6 +152,6 @@ export class Animal {
     this.phase = -1;
     this.up = 0;
     this.left--;
-    this.wait = this.left > 0 ? 0.06 : mix(LEAP.rest, this.rand());
+    this.wait = this.left > 0 ? PAUSE : mix(LEAP.rest, this.rand());
   }
 }

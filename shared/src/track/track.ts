@@ -113,7 +113,7 @@ export class Track {
   readonly tx: Float64Array;
   readonly tz: Float64Array;
   readonly width: Float64Array;
-  /** height added at the right edge (negative: the left edge is raised), from banking */
+  /** height added at the right edge (negative: the left edge is raised), from banking and tilt */
   readonly bankSlope: Float64Array;
   /** signed curvature (1/m), positive = turning left; smoothed */
   readonly curvature: Float64Array;
@@ -191,10 +191,11 @@ export class Track {
       const at = (i * TRACK_DS) / this.length;
       this.width[i] = keyed(widths, at, (k) => k.w, 30);
       const deg = keyed(banks, at, (k) => k.deg, 0);
+      const tilt = keyed(def.tilt ?? [], at, (k) => k.deg, 0);
       const k = this.curvature[i];
       // the outer edge is raised: in a left turn (k > 0) the right edge goes up
       const fade = Math.min(1, Math.abs(k) * 60);
-      this.bankSlope[i] = Math.tan((deg * Math.PI) / 180) * Math.sign(k) * fade;
+      this.bankSlope[i] = Math.tan((deg * Math.PI) / 180) * Math.sign(k) * fade - Math.tan((tilt * Math.PI) / 180);
     }
     this.landmarks = (def.landmarks ?? []).map((m) => ({ type: m.type, s: m.at * this.length, length: m.length }));
     this.gap = new Float64Array(n).fill(TERRAIN.netGap);

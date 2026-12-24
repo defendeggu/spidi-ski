@@ -114,6 +114,7 @@ export class DebugOverlay {
       `Gegner  ${this.game.botCount ? `${this.game.botCount} × ${this.game.opts.bots?.level}  Tempo ${sim.skiers.slice(this.game.players.length).map((b) => (speedOf(b) * 3.6).toFixed(0)).join(' / ')} km/h` : '–'}`,
       `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${sim.opts.maxCrashes ? `/${sim.opts.maxCrashes}` : ''}${r.dnf ? '  DNF' : ''}`,
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
+      `Quer    ${(Math.atan(-sim.track.bankSlope[Math.min(sim.track.n - 1, Math.round(sk.s))]) * 180 / Math.PI).toFixed(1)}° (+ = fällt nach rechts)`,
       `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,
       ...this.netLines(),
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
