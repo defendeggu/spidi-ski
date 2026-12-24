@@ -12,7 +12,10 @@ import { trackById } from './tracks/index';
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
  * or replays from before no longer fit; older entries then lose their ghost.
  */
-export const PHYSICS = 6;
+export const PHYSICS = 7;
+
+/** Times on this course count from this `PHYSICS` on; 0 = all of them. */
+export const timesSince = (trackId: string, discipline: Discipline) => trackById(trackId)?.timesSince?.[discipline] ?? 0;
 
 /** Entries shown per piste and discipline (concept 6.3). */
 export const BOARD_SIZE = 50;

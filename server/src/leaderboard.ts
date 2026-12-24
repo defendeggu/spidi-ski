@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  BOARD_SIZE, GHOSTS_KEPT, isLane, parseHits, PHYSICS, publicName, trackById,
+  BOARD_SIZE, GHOSTS_KEPT, isLane, parseHits, PHYSICS, publicName, timesSince, trackById,
   type BoardEntry, type Discipline, type Replay, type SubmitResult,
 } from '@spidi-ski/shared';
 import { JsonFile } from './jsonFile';
@@ -50,9 +50,9 @@ export class Leaderboard {
     });
   }
 
-  /** Entries of a course, fastest first. */
+  /** Entries of a course, fastest first. Those from before it was set anew stay in the file, but do not count. */
   top(trackId: string, discipline: Discipline) {
-    return this.file.value.entries.filter((e) => e.trackId === trackId && e.discipline === discipline).sort((a, b) => a.ms - b.ms || a.date.localeCompare(b.date));
+    return this.file.value.entries.filter((e) => e.trackId === trackId && e.discipline === discipline && e.physics >= timesSince(trackId, discipline)).sort((a, b) => a.ms - b.ms || a.date.localeCompare(b.date));
   }
 
   add(run: VerifiedRun): SubmitResult {
@@ -74,7 +74,7 @@ export class Leaderboard {
         rmSync(join(this.dir, `${e.id}.json`), { force: true });
       }
     }
-    const others = this.file.value.entries.filter((e) => e.trackId !== run.trackId || e.discipline !== run.discipline);
+    const others = this.file.value.entries.filter((e) => !board.includes(e));
     this.file.value.entries = [...others, ...kept];
     this.file.save();
     return { rank, id: entry.id };

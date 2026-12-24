@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.1] – 2026-12-24
+
+### Geändert
+- **Riesenslalom am Chuenisbärgli** wie im echten Rennen gesteckt: 51 statt 33 Tore, weiter nach links und rechts versetzt. Ein guter Lauf dauert jetzt rund 1:15 statt 1:01.
+
+### Hinweise
+- Frühere Zeiten im Riesenslalom am Chuenisbärgli zählen nicht mehr. Alle anderen Zeiten bleiben, auch Abfahrt und Super-G auf dieser Piste.
+- Ältere Einträge der Rangliste verlieren ihren Ghost (`PHYSICS` 7).
+
 ## [1.7.0] – 2026-12-24 · M13 Chuenisbärgli wie in echt
 
 ### Neu

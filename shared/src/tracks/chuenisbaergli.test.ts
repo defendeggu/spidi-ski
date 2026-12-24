@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { inWoods, placeDecor, underLift } from '../track/decor';
 import { buildTrack } from '../track/track';
 import { chuenisbaergli } from './chuenisbaergli';
-import { RACE } from '../race/race';
+import { buildCourse, RACE } from '../race/race';
+import { medalTimes } from '../race/medals';
 
 describe('Chuenisbärgli as in reality', () => {
   const t = buildTrack(chuenisbaergli), geo = chuenisbaergli.geo!, finish = t.length - RACE.finishBeforeEnd;
@@ -33,6 +34,16 @@ describe('Chuenisbärgli as in reality', () => {
     expect(heading(at('Zielhang')) - heading(at('Chäla') + 30)).toBeGreaterThan(45);
     for (let s = at('Zielhang') + 30; s < finish; s += 10) expect(Math.abs(heading(s) - heading(finish))).toBeLessThan(10);
     expect(grade(at('Zielhang'), 60)).toBeGreaterThan(0.5);
+  });
+
+  it('the giant slalom is set like the race: 50 to 55 gates, about 1:15 for a good run', () => {
+    const { gates } = buildCourse(t, 'riesenslalom');
+    expect(gates.length).toBeGreaterThanOrEqual(50);
+    expect(gates.length).toBeLessThanOrEqual(55);
+    expect(Math.max(...gates.map((g) => Math.abs(g.d)))).toBeGreaterThan(3.5);
+    const gold = medalTimes(chuenisbaergli, 'riesenslalom')[3] / 1000;
+    expect(gold).toBeGreaterThan(73);
+    expect(gold).toBeLessThan(78);
   });
 
   it('the Wintertal falls away to the right', () => {

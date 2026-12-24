@@ -63,7 +63,8 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
   if (Array.isArray(spec)) {
     gates = spec.map((g) => ({ s: g.at * track.length, d: g.offset, width }));
   } else if (spec === 'auto') {
-    const step = RACE.autoSpacing[discipline];
+    const set = def.gateSet?.[discipline], step = set?.spacing ?? RACE.autoSpacing[discipline];
+    const swing = set?.swing ?? RACE.autoSwing[discipline] * (def.gateSwing ?? 1);
     let side = 1;
     for (let s = RACE.autoFirst * track.length; s < finishS - 40; s += step) {
       // keep away from kicker lips: a gate in the air cannot be passed
@@ -74,7 +75,7 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
       // steep real pistes: in a tight bend the gate stands in the middle, the bend itself is the task
       const tight = def.gateSwing !== undefined && Math.abs(track.curvature[Math.round(s)]) > 1 / RACE.autoTightRadius;
       const bend = tight ? 0 : 1 / (1 + Math.abs(track.curvature[Math.round(s)]) * RACE.autoBendRadius);
-      gates.push({ s, d: side * room * RACE.autoSwing[discipline] * bend * (def.gateSwing ?? 1), width });
+      gates.push({ s, d: side * room * swing * bend, width });
       side = -side;
     }
   }
