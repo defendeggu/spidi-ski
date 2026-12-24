@@ -125,7 +125,9 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Lauberhorn: Fahrgefühl über die Brücke und durch die Unterführung, Bildrate auf „Mittel“ (Abnahme M10).
 - [x] Streif: Strecke und Klang der echten Kuhglocken (Abnahme M11).
 - [ ] Streif: Bildrate auf „Mittel“.
-- [ ] Jubel im Ziel anhören, Gämsen und Steinböcke ansehen, Bildrate mit Tieren (Abnahme M12).
+- [x] Jubel im Ziel (Abnahme M12).
+- [ ] Bildrate mit Gämsen und Steinböcken (Abnahme M12).
+- [ ] Chuenisbärgli fahren, vor allem Giisbrunni und Zielhang; ruhigere Tiere ansehen; Bild auf dem iPhone nach dem Drehen (Abnahme M13).
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

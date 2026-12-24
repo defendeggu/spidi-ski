@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-23: Version 1.6.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-24: Version 1.7.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -382,7 +382,8 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
 | M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M11 Streif wie in echt | 1.5.0 | 🟡 umgesetzt, Strecke und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
-| M12 Wildtiere und Jubel | 1.6.0 | 🟡 umgesetzt, Klang des Jubels und Bildrate auf echten Geräten offen |
+| M12 Wildtiere und Jubel | 1.6.0 | 🟡 umgesetzt, Jubel und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
+| M13 Chuenisbärgli wie in echt | 1.7.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -476,6 +477,12 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Reine Zierde im Client: kein Einfluss auf Physik, Replays oder Netzwerk
 - Jubel und Pfiffe als CC0-Aufnahmen mit eigenem Kanal, die Glocken bleiben unverändert
 **Abnahme**: Tests, dass beide Arten auf jeder Piste vorkommen, hinter dem Netz bleiben und meist sichtbar sind; Klang von Adrian freigegeben.
+
+### M13 – Chuenisbärgli wie in echt (1.7.0)
+- 7 Stellen mit Namen; Lage, Breiten und Zielhang an einem Foto des Veranstalters eingemessen (Kamera an rund 50 Häusern der Karte ausgerichtet). OpenStreetMap zeigt am Schluss nur die Umfahrung für Touristen
+- Wald, Häuser und Sessellift aus OpenStreetMap (`GeoData.lift`), Querneigung im Wintertal (`TrackDef.tilt`)
+- Bild folgt der echten Grösse der Zeichenfläche (iPhone nach dem Drehen)
+**Abnahme**: Länge, grösstes und kleinstes Gefälle wie beim Veranstalter (Test), Bot fährt alle Disziplinen allein ohne Sturz; Fahrgefühl und Bild auf dem iPhone von Adrian freigegeben.
 
 ### Ausbau (später)
 - Siegerehrung nach dem Rennen: kurzer Film mit Medaille und Blumenstrauss

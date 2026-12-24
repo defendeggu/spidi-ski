@@ -8,6 +8,7 @@ import { finishLoop } from './finishPlan';
 import { Helicopter } from './helicopter';
 import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
 import { Landmarks } from './landmarks';
+import { ChairLift } from './chairLift';
 import { Sights } from './sights';
 import { Wildlife } from './wildlife';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
@@ -50,6 +51,7 @@ export class TrackView {
   private trees: THREE.InstancedMesh[] = [];
   private finish: FinishArea | null = null;
   wildlife: Wildlife | null = null;
+  private lift: ChairLift | null = null;
   private house: StartHouse | null = null;
   private crowdTime = 0;
   /** the rescue helicopter waits here */
@@ -104,6 +106,11 @@ export class TrackView {
     const sights = new Sights(t, this.course, this.pad);
     this.scene.add(sights.group);
     this.own(sights);
+    if (def.geo?.lift) {
+      this.lift = new ChairLift(t, def.geo.lift);
+      this.scene.add(this.lift.group);
+      this.own(this.lift);
+    }
     if (t.landmarks.length) {
       const marks = new Landmarks(t);
       this.scene.add(marks.group);
@@ -587,6 +594,7 @@ export class TrackView {
   /** Once per frame: spectators and flags (see FinishArea.animate), animals that shy at the skiers. */
   animate(dt: number, cheer = 0, near = 0, away = 0, skiers: readonly Vec3[] = []) {
     this.wildlife?.animate(dt, skiers);
+    this.lift?.animate(dt);
     this.crowdTime += dt;
     this.finish?.animate(dt, cheer, near, away);
   }

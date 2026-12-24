@@ -12,19 +12,26 @@ describe('chamois and ibex', () => {
     const rand = rng(1), seen = list.filter((h) => hiddenness(t, h.s, { x: h.x, y: t.heightAt(h.x, h.z).y, z: h.z }, trees) < 2);
     // most herds can be seen by those who come down
     expect(seen.length).toBeGreaterThan(list.length * 0.6);
+    let still = 0, frames = 0;
     for (const h of list) {
       const a = new Animal(t, h, [], rand), start = { ...a.pos };
       let far = 0, high = 0;
-      for (let k = 0; k < 60 * 8; k++) {
-        // a skier rides past
-        a.update(1 / 60, k > 240 ? [t.center(h.s)] : []);
+      for (let k = 0; k < 30 * 48; k++) {
+        // a skier stands beside them for the last seconds
+        const calm = k < 30 * 40;
+        a.update(1 / 30, calm ? [] : [a.pos]);
         const loc = t.locate(a.pos.x, a.pos.z);
         expect(Math.abs(loc.d)).toBeGreaterThan(t.netOffset(loc.s) + 1.5);
         far = Math.max(far, Math.hypot(a.pos.x - start.x, a.pos.z - start.z));
         high = Math.max(high, a.up);
+        if (!calm) continue;
+        frames++;
+        if (a.phase < 0) still++;
       }
       expect(far).toBeGreaterThan(1);
-      expect(high).toBeGreaterThan(0.4);
+      expect(high).toBeGreaterThan(0.3);
     }
+    // left alone they mostly stand and look
+    expect(still / frames).toBeGreaterThan(0.8);
   });
 });

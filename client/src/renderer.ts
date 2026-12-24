@@ -33,11 +33,24 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.getElementById('app')!.prepend(renderer.domElement);
 
+/**
+ * The canvas fills the page by CSS. Its real size counts, not that of the window: after turning an iPhone Safari
+ * reports the old or half-way window size, and the picture would be stretched to the new one.
+ */
 function resize() {
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  const { clientWidth: w, clientHeight: h } = renderer.domElement, now = renderer.getSize(new THREE.Vector2());
+  if (w > 0 && h > 0 && (now.x !== w || now.y !== h)) renderer.setSize(w, h, false);
 }
+new ResizeObserver(resize).observe(renderer.domElement);
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
 resize();
+
+/** width / height of the whole picture */
+export function viewAspect() {
+  const { clientWidth: w, clientHeight: h } = renderer.domElement;
+  return w / Math.max(1, h);
+}
 
 export interface Viewport {
   camera: THREE.PerspectiveCamera;

@@ -54,6 +54,13 @@ describe('track geometry', () => {
     // a wide curve (radius ~250 m) gets part of the banking
     expect(right.y).toBeGreaterThan(left.y + 0.5);
   });
+
+  it('tilt lets the piste fall away to the right on a straight, too', () => {
+    const t = new Track({ ...straightSlope(15, 600), tilt: [{ at: 0.3, deg: 0 }, { at: 0.5, deg: 4 }, { at: 0.7, deg: 0 }] });
+    const over = (s: number) => t.pointAt(s, -10).y - t.pointAt(s, 10).y;
+    expect(over(t.length * 0.5)).toBeCloseTo(20 * Math.tan((4 * Math.PI) / 180), 1);
+    expect(over(t.length * 0.2)).toBeCloseTo(0, 2);
+  });
 });
 
 describe('piste validation (concept 8)', () => {

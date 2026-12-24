@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.0] – 2026-12-24 · M13 Chuenisbärgli wie in echt
+
+### Neu
+- **Namen der Stellen am Chuenisbärgli**: Kanonenrohr, Schnittenmedli, Wintertal, Slalomstart, Chäla, Giisbrunni und Zielhang. Sie stehen beim Fortschrittsbalken, wenn man allein fährt, und auf roten Tafeln am Pistenrand.
+- **Sessellift** über dem Start- und dem Zielhang, dazu Wald, Hütten und das Dorf hinter dem Ziel nach der Karte.
+
+### Geändert
+- Chuenisbärgli: Nach der Chäla geht es jetzt wie in Wirklichkeit in einer scharfen Rechtskurve über den Giisbrunni in den geraden, steilen Zielhang. Das Wintertal hängt nach rechts weg. Breiten und Zwischenzeiten entsprechen dem Original.
+- Gämsen und Steinböcke sind ruhiger: Sie stehen meist da und springen weniger oft, weniger hoch und weniger weit.
+
+### Behoben
+- Auf dem iPhone war das Bild nach dem Drehen verzerrt, die Fahrer wirkten gestaucht.
+
+### Hinweise
+- Die Piste ist neu (`PHYSICS` 6): Ältere Einträge der Rangliste verlieren ihren Ghost.
+
 ## [1.6.0] – 2026-12-23 · M12 Wildtiere und Jubel
 
 ### Neu

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Track, Vec3 } from '@spidi-ski/shared';
-import { graphics } from '../renderer';
+import { graphics, viewAspect } from '../renderer';
 import { Helicopter } from '../render/helicopter';
 import { html, setHtml } from '../ui/html';
 
@@ -113,7 +113,7 @@ export class Rescue {
     const cam = this.camera.position.copy(this.eye).addScaledVector(this.dir, away * CAM.away);
     cam.y = Math.max(cam.y + up * CAM.climb, this.t.heightAt(cam.x, cam.z).y + CAM.clear);
     this.focus.copy(patient);
-    this.camera.aspect = Math.max(0.4, window.innerWidth / window.innerHeight);
+    this.camera.aspect = Math.max(0.4, viewAspect());
     // the middle of the picture lies in the middle between the black bars, whatever height the text takes
     const h = Math.max(1, window.innerHeight), [top, text] = Array.from(this.panel.children, (x) => x.clientHeight / h);
     this.camera.fov = (2 * Math.atan(CAM.half / Math.max(0.4, 1 - top - text)) * 180) / Math.PI;

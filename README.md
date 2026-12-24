@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.6.0 (Meilensteine M0 bis M12)
+## Stand: Version 1.7.0 (Meilensteine M0 bis M13)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -54,6 +54,8 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 ![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
 
 ![Zielraum mit runder Tribüne](docs/zielarena.png)
+
+![Adelboden · Chuenisbärgli: Zielhang mit Sessellift](docs/chuenisbaergli.png)
 
 ![Kitzbühel · Streif: Mausefalle](docs/streif.png)
 
@@ -125,7 +127,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0).
 
 **Release erstellen:**
 

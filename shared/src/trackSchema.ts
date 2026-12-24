@@ -20,6 +20,12 @@ export interface BankKey {
   deg: number;
 }
 
+export interface TiltKey {
+  at: number;
+  /** slope across the piste in degrees, straight on, too: positive = it falls away to the right */
+  deg: number;
+}
+
 export type TrackFeature =
   /** jump ramp (kicker) with its lip at `at`: height and run-up length in metres */
   | { type: 'jump'; at: number; height: number; length: number }
@@ -93,13 +99,15 @@ export interface GeoData {
   start: number;
   finish: number;
   spline: Vec3Tuple[];
-  /** the line in OpenStreetMap [x, z], to compare with */
+  /** the line in OpenStreetMap (or measured on photos, see the script) [x, z], to compare with */
   line: [number, number][];
   terrain: HeightField;
   /** forest and houses on the map; without them the forest is invented */
   woods?: WoodMap;
   /** middle x, z, length, width (m), direction of the length (radians from x to z) */
   houses?: [number, number, number, number, number][];
+  /** chair lift: stations at both ends, pylons in between [x, z] */
+  lift?: [number, number][];
 }
 
 export interface TrackDef {
@@ -114,6 +122,7 @@ export interface TrackDef {
   spline: Vec3Tuple[];
   width: WidthKey[];
   bank?: BankKey[];
+  tilt?: TiltKey[];
   features?: TrackFeature[];
   landmarks?: Landmark[];
   /** well-known parts of a real piste, shown in the HUD */

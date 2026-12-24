@@ -16,11 +16,16 @@ import { fileURLToPath } from 'node:url';
 const AGENT = 'ski-track-import/1.0';
 const TIMEOUT_MS = 45_000;
 
-/** OSM ways in riding order; `top`/`bottom`: heights of the start and the finish of the race, the line is cut there (m a.s.l.). */
+/** OSM ways in riding order; `top`/`bottom`: heights of the start and the finish of the race, the line is cut there (m a.s.l.);
+ * `tail`: race line [lat, lon] that leaves the ways at its first point; `lift`: way of a chair lift that crosses the piste. */
 const PISTES = {
   streif: { ways: [1037424943, 229220048, 956695993, 229220044, 229220049, 183009202, 1472105874, 956695997, 320430167, 547439924], bottom: 805, heights: 'tirol', surroundings: true },
   lauberhorn: { ways: [52331677, 670568315, 670568314], bottom: 1287, heights: 'swisstopo' },
-  chuenisbaergli: { ways: [1485484361, 475945568], bottom: 1310, heights: 'swisstopo' },
+  chuenisbaergli: {
+    ways: [1485484361, 475945568], bottom: 1310, heights: 'swisstopo', surroundings: true, lift: 148806183,
+    // the map shows the way round for tourists; measured on a photo of the race with a camera fitted to the houses
+    tail: [[46.480701, 7.554079], [46.480899, 7.554157], [46.481061, 7.554313], [46.48116, 7.554534], [46.481196, 7.554834], [46.481187, 7.555159], [46.481151, 7.555537], [46.481115, 7.555967], [46.481079, 7.556787], [46.48107, 7.557243], [46.481061, 7.557568]],
+  },
   'beaver-creek': { ways: [779439402, 328691359, 1560057116, 1560057120], top: 3483, bottom: 2730, heights: 'usgs' },
 };
 const SOURCES = {
@@ -290,11 +295,11 @@ function relax(line) {
 const r1 = (v) => Math.round(v * 10) / 10;
 
 async function importPiste(id, geo) {
-  const { ways, heights, top = Infinity, bottom = 0, surroundings: around } = PISTES[id];
-  const missing = ways.filter((w) => !geo.has(w));
+  const { ways, heights, top = Infinity, bottom = 0, surroundings: around, tail, lift } = PISTES[id];
+  const missing = [...ways, ...(lift ? [lift] : [])].filter((w) => !geo.has(w));
   if (missing.length) throw new Error(`Wege fehlen in OSM: ${missing.join(', ')}`);
   const at = projection(geo.get(ways[0])[0]);
-  const joined = join(ways.map((w) => geo.get(w).map(at.to)));
+  const joined = join([...ways.map((w) => geo.get(w)), ...(tail ? [tail] : [])].map((w) => w.map(at.to)));
   const whole = resample(joined, STEP), raw = await HEIGHTS[heights](whole.map(at.from));
   const first = Math.max(0, raw.findIndex((h) => h <= top)), last = raw.findIndex((h) => h < bottom);
   const cut = whole.slice(first, last < 0 ? undefined : last);
@@ -320,11 +325,11 @@ async function importPiste(id, geo) {
   const h = (await HEIGHTS[heights](cells)).map((v) => Math.round(v));
   if ([...h, ...height].some((v) => !Number.isFinite(v))) throw new Error('Höhenwerte fehlen');
 
-  const beside = around ? await surroundings(line, at0) : '';
+  const beside = (around ? await surroundings(line, at0) : '') + (lift ? `\n  lift: [${geo.get(lift).map((p) => `[${at0.to(p).map(r1).join(', ')}]`).join(', ')}],` : '');
   const len = mid.reduce((sum, p, i) => sum + (i ? dist(p, mid[i - 1]) : 0), 0);
   const rows = chunks(h, nx).map((row) => `    ${row.join(',')},`).join('\n');
   writeFileSync(fileURLToPath(new URL(`../shared/src/tracks/geo/${id}.ts`, import.meta.url)), `// Erzeugt von scripts/import-track.mjs, nicht von Hand ändern.
-// Linie: © OpenStreetMap-Mitwirkende (ODbL 1.0), Wege ${ways.join(', ')}
+// Linie: © OpenStreetMap-Mitwirkende (ODbL 1.0), Wege ${ways.join(', ')}${tail ? '; Schluss nach einem Foto des Rennens eingemessen' : ''}
 // Höhen: ${SOURCES[heights]}
 import type { GeoData } from '../../trackSchema';
 
@@ -353,7 +358,7 @@ if (unknown.length) {
   process.exit(1);
 }
 const ids = wanted.length ? wanted : Object.keys(PISTES);
-const osm = await osmWays(ids.flatMap((id) => PISTES[id].ways));
+const osm = await osmWays(ids.flatMap((id) => [...PISTES[id].ways, ...(PISTES[id].lift ? [PISTES[id].lift] : [])]));
 const done = await Promise.allSettled(ids.map((id) => importPiste(id, osm).catch((e) => Promise.reject(new Error(`${id}: ${e.message}`)))));
 for (const d of done) if (d.status === 'rejected') {
   console.error(d.reason.message);

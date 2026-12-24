@@ -22,6 +22,7 @@ export function validateTrack(def: TrackDef): string[] {
   if (!def.width.length) err.push('Breite fehlt');
   sorted(def.width, 'width');
   sorted(def.bank, 'bank');
+  sorted(def.tilt, 'tilt');
   def.width.forEach((k, i) => {
     if (k.w < L.minWidth || k.w > L.maxWidth) err.push(`width[${i}]: ${k.w} m ausserhalb ${L.minWidth}..${L.maxWidth}`);
   });

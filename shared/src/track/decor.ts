@@ -26,6 +26,8 @@ const LANDMARK_ROOM = 8;
 const LONE = 0.012, LARCHES = 0.65;
 /** trees keep this far from a wall and from a house (m) */
 const WALL_ROOM = 5, HOUSE_ROOM = 4;
+/** lane of a chair lift: no trees this close to the rope (m) */
+const LIFT_ROOM = 6;
 /** furthest lateral distance of decoration beyond the piste edge */
 const REACH = 110;
 
@@ -35,12 +37,20 @@ export function inWoods(w: WoodMap, x: number, z: number) {
   return i >= 0 && !!digit && ((parseInt(digit, 16) >> (3 - (i & 3))) & 1) === 1;
 }
 
+/** Is this place in the lane of the chair lift? */
+export function underLift(lift: readonly (readonly [number, number])[], x: number, z: number, room: number) {
+  return lift.slice(1).some(([bx, bz], i) => {
+    const [ax, az] = lift[i], dx = bx - ax, dz = bz - az, u = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(ax + dx * u - x, az + dz * u - z) < room;
+  });
+}
+
 /**
  * Deterministic placement of trees and rocks beside the piste (concept 4.1, step 3). Lives in shared/
  * because crashes into trees (M2) need the same positions on every client and on the server.
  */
 export function placeDecor(track: Track): DecorItem[] {
-  const { forest, rocks, larches, groves } = track.def.decor, { woods, houses } = track.def.geo ?? {};
+  const { forest, rocks, larches, groves } = track.def.decor, { woods, houses, lift } = track.def.geo ?? {};
   const rand = rng(track.def.seed * 7919 + 13);
   const out: DecorItem[] = [];
   const grove = (at: number, side: number, e: number) => groves?.some((g) => g.side === side && at >= g.from && at <= g.to && e < TERRAIN.netGap + g.depth);
@@ -64,6 +74,7 @@ export function placeDecor(track: Track): DecorItem[] {
         const loc = track.locate(p.x, p.z);
         if (track.atLandmark(loc.s, LANDMARK_ROOM)) continue;
         if (track.def.walls?.some((w) => w.side === Math.sign(loc.d) && Math.abs(loc.s - w.at * track.length) < w.length / 2 + WALL_ROOM && Math.abs(loc.d) < track.netOffset(loc.s) + WALL_ROOM)) continue;
+        if (lift && underLift(lift, p.x, p.z, LIFT_ROOM)) continue;
         if (houses?.some(([x, z, l, b]) => Math.hypot(p.x - x, p.z - z) < Math.hypot(l, b) / 2 + HOUSE_ROOM)) continue;
         if (Math.abs(loc.d) < track.widthAt(loc.s) / 2 + TERRAIN.netGap + CLEARANCE && loc.beyond === 0) continue;
         const scale = kind === 'tree' ? 0.75 + rand() * 0.7 : 0.6 + rand() * 1.4;

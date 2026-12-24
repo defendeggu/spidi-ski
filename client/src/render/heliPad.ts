@@ -1,4 +1,4 @@
-import type { Course, Track } from '@spidi-ski/shared';
+import { underLift, type Course, type Track } from '@spidi-ski/shared';
 
 /** Where the rescue helicopter is parked; the model is in helicopter.ts. */
 
@@ -7,6 +7,8 @@ export const PAD_RADIUS = 7.5;
 const FROM_NET = 5;
 /** steps outwards that are tried, so many metres apart */
 const TRIES = 4, STEP = 4;
+/** distance of its edge from the rope of a chair lift (m) */
+const FROM_LIFT = 8;
 /** it stands in this part of the piste (fractions), away from start, finish area, bridges and tight bends */
 const FROM = 0.2, TO = 0.8;
 const BEND = 1 / 150;
@@ -36,6 +38,7 @@ export function heliPad(t: Track, course: Course): Pad {
         // a bend may bring another part of the piste close
         const own = t.locate(x, z);
         if (Math.abs(own.d) < t.netOffset(own.s) + PAD_RADIUS + FROM_NET - 1) continue;
+        if (t.def.geo?.lift && underLift(t.def.geo.lift, x, z, PAD_RADIUS + FROM_LIFT)) continue;
         let low = Infinity, high = -Infinity;
         for (let a = 0; a < 12; a++) for (const r of [0, PAD_RADIUS / 2, PAD_RADIUS]) {
           const h = t.heightAt(x + Math.cos((a * Math.PI) / 6) * r, z + Math.sin((a * Math.PI) / 6) * r).y;

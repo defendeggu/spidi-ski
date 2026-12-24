@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { angleDiff, botInput, DT, parseLook, Sim, ticks, TRACKS, type SkierState } from '@spidi-ski/shared';
 import { ChaseCamera } from '../camera/chaseCamera';
-import { renderViewports } from '../renderer';
+import { renderViewports, viewAspect } from '../renderer';
 import { SkierModel } from '../render/skierModel';
 import { TrackView } from '../render/trackView';
 
@@ -86,7 +86,7 @@ export class Backdrop {
     const cy = Math.max(c.focus.y + 2.1, sim.track.heightAt(cx, cz, sk.hint).y + 1.5);
     this.camera.position.set(cx, cy, cz);
     // the menu covers the left side: look past the skier, so he rides on the right (not on narrow screens)
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const aspect = viewAspect();
     const shift = aspect > 1.2 ? 0.36 : 0;
     const dx = c.focus.x - cx, dz = c.focus.z - cz;
     this.camera.lookAt(c.focus.x + dz * shift, c.focus.y + 1.1, c.focus.z - dx * shift);
