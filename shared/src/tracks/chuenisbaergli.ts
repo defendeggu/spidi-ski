@@ -36,6 +36,9 @@ export const chuenisbaergli: TrackDef = {
   startRamp: { height: 4, length: 28 },
   gates: { abfahrt: 'auto', superg: 'auto', riesenslalom: 'auto' },
   gateSwing: 0.4,
+  // as in the race: 50 to 55 gates, a good run takes about 1:15
+  gateSet: { riesenslalom: { spacing: 22, swing: 0.25 } },
+  timesSince: { riesenslalom: 7 },
   splits: [0.222, 0.43, 0.71],
   decor: { forest: 0.95, rocks: 0.04, spectators: 'ziel', time: 'tag' },
   geo,

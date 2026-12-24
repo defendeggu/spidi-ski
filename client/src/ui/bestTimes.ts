@@ -1,4 +1,4 @@
-import { parseHits, PHYSICS, type Discipline, type Replay } from '@spidi-ski/shared';
+import { parseHits, PHYSICS, timesSince, type Discipline, type Replay } from '@spidi-ski/shared';
 import type { GhostRun } from '../game/others';
 
 /** Local best time of one piste and discipline (concept 6.3; the leaderboard of the server is in api.ts). */
@@ -40,7 +40,11 @@ function readAll(store: Store | null): Record<string, BestTime> {
   }
 }
 
-const key = (track: string, disc: Discipline) => `${track}:${disc}`;
+/** a course that was set anew starts with a new key: the old time stays stored, but does not count */
+const key = (track: string, disc: Discipline) => {
+  const since = timesSince(track, disc);
+  return `${track}:${disc}${since ? `:${since}` : ''}`;
+};
 
 export function bestTime(track: string, disc: Discipline, store = storage()): BestTime | null {
   return readAll(store)[key(track, disc)] ?? null;

@@ -136,6 +136,10 @@ export interface TrackDef {
   gates?: Partial<Record<Discipline, GateDef[] | 'auto'>>;
   /** generated gates swing this much less (0..1): steep real pistes with tight bends */
   gateSwing?: number;
+  /** own setting of the generated gates: metres from one to the next, how far they stand towards the edge (0..1 of the free room) */
+  gateSet?: Partial<Record<Discipline, { spacing: number; swing: number }>>;
+  /** the course was set anew with this `PHYSICS` (leaderboard.ts): times from before no longer count */
+  timesSince?: Partial<Record<Discipline, number>>;
   /** split times at these fractions (milestone M2) */
   splits?: number[];
   decor: TrackDecor;

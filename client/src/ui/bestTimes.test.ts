@@ -17,6 +17,16 @@ describe('local best times', () => {
     expect(bestTime('a', 'riesenslalom', s)).toBeNull();
   });
 
+  it('a course that was set anew starts afresh, the old time stays stored', () => {
+    const s = memory(), old = { ms: 61000, splits: [], name: 'Alt', date: '2026-12-24' };
+    s.setItem('spidi-ski-best', JSON.stringify({ 'chuenisbaergli:riesenslalom': old, 'chuenisbaergli:abfahrt': old }));
+    expect(bestTime('chuenisbaergli', 'riesenslalom', s)).toBeNull();
+    expect(bestTime('chuenisbaergli', 'abfahrt', s)?.ms).toBe(61000);
+    expect(submitTime('chuenisbaergli', 'riesenslalom', { ms: 75000, splits: [], name: 'Neu' }, s)).toBe(true);
+    expect(bestTime('chuenisbaergli', 'riesenslalom', s)?.name).toBe('Neu');
+    expect(s.getItem('spidi-ski-best')).toContain('Alt');
+  });
+
   it('ignores broken data', () => {
     const s = memory();
     s.setItem('spidi-ski-best', '{"a:abfahrt":{"ms":"fast"}}');
