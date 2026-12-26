@@ -499,7 +499,7 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 
 ### M15 – Beaver Creek wie in echt (1.9.0)
 - Rennlinie, Pistenrand und Marken aus dem Streckenplan des Veranstalters, eingepasst über drei Lifte (OpenStreetMap) und den Waldrand im Luftbild des USGS; oben der Flyway aus OpenStreetMap
-- 12 Stellen mit Namen, sechs Sprünge auf den Höhen des offiziellen Längsprofils. Drei Stellen, die nach heutigen Rennfahrern heissen, fehlen absichtlich
+- 15 Stellen mit Namen wie auf dem Streckenplan (drei davon seit 1.9.1, auf Wunsch von Adrian), sechs Sprünge auf den Höhen des offiziellen Längsprofils
 - Fehler im Import behoben: Der Höhendienst des USGS verzerrt den Ausschnitt ohne `adjustAspectRatio=false`
 - Wald und Häuser aus OpenStreetMap, Querneigung am Talon und im Abyss, Hügel statt Gebirge im Hintergrund
 - `PHYSICS` 8: Ghosts werden ungültig, in Beaver Creek beginnen die Zeiten neu

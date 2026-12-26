@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.9.0 (Meilensteine M0 bis M15)
+## Stand: Version 1.9.1 (Meilensteine M0 bis M15)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.

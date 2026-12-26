@@ -15,7 +15,8 @@ describe('Beaver Creek as in reality', () => {
   it('names its parts in riding order', () => {
     expect(validateTrack(beaverCreek)).toEqual([]);
     expect(beaverCreek.sections!.map((x) => x.name)).toEqual([
-      'Flyway', 'Brink', 'Talon', "Pete's Arena", 'Peregrine', "Russi's Ride", 'Goshawk', 'Screech Owl', 'Golden Eagle', 'Abyss', 'Harrier', 'Red Tail',
+      'Flyway', 'Brink', 'Talon', "Pete's Arena", 'Peregrine', "Rahlves' Roll", "Russi's Ride", 'Goshawk', 'Screech Owl', "Ligety's Legacy",
+      'Golden Eagle', 'Abyss', "Miller's Revenge", 'Harrier', 'Red Tail',
     ]);
   });
 
