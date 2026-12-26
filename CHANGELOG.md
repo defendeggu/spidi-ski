@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.9.1] – 2026-12-26
+
+### Neu
+- **Beaver Creek**: drei weitere Stellen des offiziellen Streckenplans mit Namen und Tafeln, «Rahlves' Roll», «Ligety's Legacy» und «Miller's Revenge». Damit sind es alle 15.
+
+### Hinweise
+- An der Strecke ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+
 ## [1.9.0] – 2026-12-26 · M15 Beaver Creek wie in echt
 
 ### Neu
