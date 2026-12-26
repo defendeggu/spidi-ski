@@ -2,6 +2,26 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.8.0] – 2026-12-26 · M14 Funpark
+
+### Neu
+- **Funpark** im Hauptmenü, für 1 bis 4 Spieler im Splitscreen: vier Reihen Schanzen, dazwischen drei Reihen Rails und Boxen. Links ist es leicht, rechts schwer. Es zählen Punkte, nicht die Zeit.
+- **Tricks**: Lenken dreht den Fahrer in der Luft, Hocke und Bremse machen Front- und Backflip, Sprungtaste halten ist ein Grab. Am Gamepad geht das auch mit dem rechten Stick. Wer rechtzeitig loslässt, landet sauber, sonst gibt es weniger Punkte oder einen Sturz.
+- **Rails und Boxen**: gerade auffahren oder aufspringen. Quer rutschen gibt doppelte Punkte.
+- Medaillen nach Punkten und eine Bestenliste auf dem Gerät. Der gleiche Trick gibt beim zweiten Mal die Hälfte, danach ein Viertel.
+- **Gamepad weg?** Das Spiel hält an und sagt, wessen Gamepad fehlt. Im Netzwerk-Rennen erscheint nur der Hinweis.
+
+### Geändert
+- **Übungshang Seetal**: Im Hintergrund liegen jetzt voralpine Hügelzüge mit Wald auf den Kuppen statt Gebirge.
+
+### Behoben
+- Fiel ein Gamepad kurz aus (Standby, Funk), rutschten die anderen einen Platz nach vorn: Sie steuerten den falschen Fahrer, und einer hatte keine Steuerung mehr. Jedes Gamepad behält jetzt seinen Platz, auch wenn es wiederkommt.
+- Hoch oder runter auf dem Steuerkreuz blockierte das Lenken mit dem Stick.
+
+### Hinweise
+- Der Funpark ist nicht im Weltcup, nicht im Netzwerk und nicht in der Rangliste des Servers.
+- An den Rennpisten ändert sich nichts, alle Zeiten und Ghosts bleiben gültig.
+
 ## [1.7.1] – 2026-12-24
 
 ### Geändert

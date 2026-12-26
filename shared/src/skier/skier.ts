@@ -1,6 +1,7 @@
 import { angleDiff, clamp, type Vec3 } from '../math';
 import type { Track } from '../track/track';
 import { BTN, type SkierInput } from './input';
+import { createTricks, type TrickState } from './tricks';
 import { dragFor, GRAVITY, KMH, type Tuning } from './tuning';
 
 /**
@@ -33,6 +34,9 @@ export const EV = {
   measured: 512,
   /** bumped into another skier (a hard one is a crash, too) */
   bump: 1024,
+  /** fun park: a trick was scored; got onto a rail */
+  trick: 2048,
+  rail: 4096,
 } as const;
 
 export interface SkierState {
@@ -75,6 +79,8 @@ export interface SkierState {
   jumpM: number;
   /** buttons of the previous tick (to see presses) */
   prevButtons: number;
+  /** fun park only, null in races */
+  trick: TrickState | null;
   /** EV bits of the last tick */
   events: number;
 }
@@ -114,6 +120,7 @@ export function createSkier(track: Track, s: number, d: number): SkierState {
     jumpFrom: null,
     jumpM: 0,
     prevButtons: 0,
+    trick: track.def.park ? createTricks() : null,
     events: 0,
   };
 }
@@ -259,7 +266,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       if (sk.jumpBuffer > 0) sk.jumpBuffer--;
       if (pressed & BTN.push && speed >= pushMax) {
         const window = t.preJumpMs / 1000;
-        if (track.lipAhead(sk.s, speed * window + 1)) {
+        if (track.lipAhead(sk.s, speed * window + 1, sk.d)) {
           sk.jumpBuffer = Math.max(1, Math.round((2 * window) / dt));
         } else if (t.hopSpeed > 0) {
           v.x += n.x * t.hopSpeed;
@@ -295,7 +302,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   sk.pos.z += v.z * dt;
   let ground = track.heightAt(sk.pos.x, sk.pos.z, sk.hint);
   sk.hint = ground.loc.i;
-  const overLip = track.lipCrossed(sk.s, ground.loc.s);
+  const overLip = track.lipCrossed(sk.s, ground.loc.s, ground.loc.d);
   if (sk.grounded) {
     const n2 = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const vn = dot(v, n2);
@@ -328,7 +335,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
     }
   } else {
     sk.airTicks++;
-    if (sk.pos.y <= ground.y && track.lipAhead(ground.loc.s, 0.5)) {
+    if (sk.pos.y <= ground.y && track.lipAhead(ground.loc.s, 0.5, ground.loc.d)) {
       // still above the last bit of a kicker's ramp: glide on to the lip
       sk.pos.y = ground.y;
     } else if (sk.pos.y <= ground.y) {

@@ -11,12 +11,12 @@ export const MAX_SEATS = 4;
 export const sameDevice = (a: Device, b: Device) =>
   a.kind === b.kind && (a.kind === 'touch' || a.index === (b as { index: number }).index);
 
-/** What can be chosen here: both sides of the keyboard, the connected gamepads and touch. */
-export function availableDevices(pads: number, touch: boolean): Device[] {
+/** What can be chosen here: both sides of the keyboard, the connected gamepads (by their places) and touch. */
+export function availableDevices(pads: readonly number[], touch: boolean): Device[] {
   return [
     { kind: 'keys', index: 0 },
     { kind: 'keys', index: 1 },
-    ...Array.from({ length: pads }, (_, index): Device => ({ kind: 'pad', index })),
+    ...pads.map((index): Device => ({ kind: 'pad', index })),
     ...(touch ? [{ kind: 'touch' } as const] : []),
   ];
 }

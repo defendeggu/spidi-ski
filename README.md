@@ -29,6 +29,9 @@ Dicht hinter einem anderen Fahrer hilft der Windschatten. Wer ihn leicht berühr
 auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die besten Fahrten kann man als **Ghost** antreten.
 **Profile** merken sich Name, Ausrüstung und Medaillen.
 
+**Funpark**: Schanzen, Rails und Boxen für 1 bis 4 Spieler. Drehungen, Saltos, Grabs und Slides geben Punkte.
+In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos, Sprungtaste halten ist ein Grab.
+
 **Hilfe für Kinder**: Schalter pro Spieler in der Lobby, mit Lenkhilfe und ohne Stürze.
 
 Sieben Pisten: *Übungshang Seetal*, *Abfahrt Felsenegg* und *Gletscherblick*, dazu vier **Originalpisten** nach offenen
@@ -47,11 +50,13 @@ Neben den Pisten springen Gämsen und Steinböcke herum.
 
 Spieler 2 auf der Tastatur: `W` `A` `S` `D`, Leertaste (abstossen/springen), `C` (Kamera). Wer allein fährt, kann beide Tastensätze benutzen. Spieler 3 und 4 brauchen ein Gamepad.
 
-Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`, `streif`, `lauberhorn`, `chuenisbaergli`, `beaver-creek`) und `?figur=1` (Figur aus der Nähe).
+Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track=felsenegg` (direkt ins Training), `?race=felsenegg` (direkt ins Rennen; auch `uebungshang`, `gletscherblick`, `streif`, `lauberhorn`, `chuenisbaergli`, `beaver-creek`, `funpark`) und `?figur=1` (Figur aus der Nähe).
 
 ![Skifahrer: Grundhaltung, Hocke, Kurve, Sprung](docs/figuren.png)
 
 ![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
+
+![Funpark: quer über das Rail](docs/funpark.png)
 
 ![Zielraum mit runder Tribüne](docs/zielarena.png)
 

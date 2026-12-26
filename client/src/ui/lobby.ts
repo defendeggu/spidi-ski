@@ -14,8 +14,8 @@ import { chooseProfile, freeProfiles, seatPlayer } from './players';
 /** A second press of the join button continues, but not right after joining (double presses). */
 const CONTINUE_AFTER_MS = 400;
 
-export type LobbyMode = PickMode | 'network';
-const TITLES: Record<LobbyMode, string> = { race: 'Rennen', training: 'Training', cup: 'Weltcup', network: 'Netzwerk' };
+export type LobbyMode = PickMode | 'network' | 'funpark';
+const TITLES: Record<LobbyMode, string> = { race: 'Rennen', training: 'Training', cup: 'Weltcup', network: 'Netzwerk', funpark: 'Funpark' };
 
 /**
  * Local lobby (concept 5.4): every device that presses its button takes the next free seat (colour,
@@ -33,7 +33,8 @@ export function showLobby(app: App, mode: LobbyMode) {
   input.syncPads();
   const touch = isTouchDevice();
 
-  const devices = () => availableDevices(gamepads().length, touch);
+  const padPlaces = () => gamepads().flatMap((p, i) => (p ? [i] : []));
+  const devices = () => availableDevices(padPlaces(), touch);
   const labelOf = (d: Device) => {
     const pad = d.kind === 'pad' ? gamepads()[d.index] : undefined;
     return deviceLabel(d, pad && isPlayStation(pad) ? 'PlayStation-Pad' : 'Gamepad');
@@ -50,10 +51,10 @@ export function showLobby(app: App, mode: LobbyMode) {
     </select>`;
   };
 
-  let shownPads = 0;
+  let shownPads = '';
   const render = () => {
     const n = seats.count;
-    shownPads = gamepads().length;
+    shownPads = padPlaces().join();
     const spare = seats.unused(devices());
     const cards = seats.seats.map((d, i) => {
       const who = seatPlayer(app.prefs, i);
@@ -169,7 +170,7 @@ export function showLobby(app: App, mode: LobbyMode) {
   const go = () => {
     if (seats.count === 0) return;
     audio.menuOk();
-    close(() => (mode === 'network' ? app.showNetwork() : app.showTracks(mode)));
+    close(() => (mode === 'network' ? app.showNetwork() : mode === 'funpark' ? app.showFunpark() : app.showTracks(mode)));
   };
 
   // Space and Enter join here: they must not click the focused button as well
@@ -193,7 +194,7 @@ export function showLobby(app: App, mode: LobbyMode) {
       return;
     }
     // a gamepad was plugged in or out: the choices change (not while someone is typing a name)
-    if (gamepads().length !== shownPads && document.activeElement?.tagName !== 'INPUT') render();
+    if (padPlaces().join() !== shownPads && document.activeElement?.tagName !== 'INPUT') render();
     if (input.consume(['Enter', 'NumpadEnter', 'ControlRight'])) press({ kind: 'keys', index: 0 });
     if (input.consume(['Space'])) press({ kind: 'keys', index: 1 });
     if (input.consume(['Backspace'])) {
@@ -201,7 +202,7 @@ export function showLobby(app: App, mode: LobbyMode) {
       if (k) leave(k);
     }
     if (input.consume(['Escape'])) close(() => app.showMain());
-    gamepads().forEach((_, i) => {
+    padPlaces().forEach((i) => {
       const d: Device = { kind: 'pad', index: i };
       if (input.consumePad(i, 'push')) press(d);
       if (input.consumePad(i, 'back')) {

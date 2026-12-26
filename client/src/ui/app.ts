@@ -1,4 +1,4 @@
-import { TRACKS, trackById, type Discipline, type TrackDef } from '@spidi-ski/shared';
+import { funpark, TRACKS, trackById, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { ODI, typeCheat } from '../cheats';
 import { Game, type GameOptions, type RunResult } from '../game';
@@ -12,6 +12,8 @@ import { showBoard } from './board';
 import { showCup, type Cup } from './cup';
 import { showLobby, type LobbyMode } from './lobby';
 import { html, setHtml, type SafeHtml } from './html';
+import { showFunpark, showParkResults } from './funpark';
+import { addParkRun } from './parkRuns';
 import { MenuNav } from './menuNav';
 import { bindSound, setVolume, showControls, showCredits, soundToggle, showBoardPlace, showMain, showResults, showTracks, type Mode, type PickMode } from './menus';
 import { NetworkSession } from './network';
@@ -71,7 +73,8 @@ export class App {
     this.nav = new MenuNav(this.ui, () => this.screen !== 'game' && this.screen !== 'lobby');
     // `?track=<id>` jumps straight onto a piste for training, `?race=<id>` into a race (development)
     const direct = /[?&](track|race)=([a-z0-9-]+)/.exec(location.search);
-    if (direct) showTracks(this, direct[1] === 'race' ? 'race' : 'training', direct[2]);
+    if (direct?.[2] === funpark.id) this.startPark();
+    else if (direct) showTracks(this, direct[1] === 'race' ? 'race' : 'training', direct[2]);
     else this.showMain();
   }
 
@@ -106,6 +109,7 @@ export class App {
   showCredits() { showCredits(this); }
   showTracks(mode: PickMode) { showTracks(this, mode); }
   showLobby(mode: LobbyMode) { showLobby(this, mode); }
+  showFunpark() { showFunpark(this); }
   /** network mode with the players of the lobby; the session ends itself */
   showNetwork() { new NetworkSession(this); }
   soundHtml() { return soundToggle(this); }
@@ -119,6 +123,33 @@ export class App {
     const bots = ghost ? undefined : { count: this.prefs.bots, level: this.prefs.botLevel };
     const game = this.runGame({ track, mode, discipline, ghost, bots, single: mode === 'race' && !this.cup, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
     game.onFinish = (results) => this.finished(game, results);
+  }
+
+  /** Fun park with the players of the lobby: points instead of times, nothing goes to the server. */
+  startPark() {
+    this.cup = null;
+    const game = this.runGame({ track: funpark, mode: 'race', discipline: funpark.disciplines[0], players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
+    game.onFinish = (results) => this.parkFinished(game, results);
+  }
+
+  private parkFinished(g: Game, results: RunResult[]) {
+    const ranked = [...results].sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
+    const date = new Date().toISOString().slice(0, 10);
+    const runs = ranked.map((r) => (this.debug || r.dnf || r.help || r.ace || !r.points ? null : { name: r.name, points: r.points, trick: r.trick ?? '–', date }));
+    // entered one after another, best first: the places stay right
+    const places = runs.map((r) => (r ? addParkRun(r) : 0));
+    g.pause();
+    showParkResults(this, ranked, places, {
+      again: { label: 'Nochmal', fn: () => {
+        g.restart();
+        this.resume();
+      } },
+      other: { label: 'Zum Eingang', fn: () => {
+        this.quitGame(false);
+        this.showFunpark();
+      } },
+      quit: { label: 'Hauptmenü', fn: () => this.quitGame() },
+    });
   }
 
   /** One player only, whoever sat in the lobby last. */
@@ -187,6 +218,12 @@ export class App {
     this.ui.innerHTML = '';
     this.screen = 'game';
     game.onPause = onPause;
+    // a network race goes on without him; here everybody waits until the gamepad is back
+    game.onPadLost = (name) => {
+      const text = `Gamepad von ${name} getrennt. Am Gamepad eine Taste drücken, dann weiter.`;
+      if (opts.net) for (const p of game.players) p.hud.message(text, performance.now(), 5);
+      else this.pause(text);
+    };
     game.onPrefsChanged = () => this.savePrefs();
     game.start();
     return game;
@@ -245,13 +282,14 @@ export class App {
     );
   }
 
-  private pause() {
+  private pause(notice = '') {
     const g = this.game;
     if (!g || this.screen !== 'game') return;
     g.pause();
     this.setScreen('pause', html`
       <div class="menu panel overlay">
         <h2>Pause</h2>
+        ${notice ? html`<div class="notice">${notice}</div>` : ''}
         <button class="big" data-a="resume">Weiter</button>
         ${this.cup ? '' : html`<button class="big" data-a="restart">Neustart</button>`}
         <button class="big secondary" data-a="controls">Steuerung</button>

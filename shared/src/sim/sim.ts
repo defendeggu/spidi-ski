@@ -1,10 +1,11 @@
 import { clamp } from '../math';
 import { buildCourse, createRacer, crossingAt, lineOffset, panelDistance, progressRacer, RACE, RACE_EV, type Course, type RacerState } from '../race/race';
 import { EV, hitPole, createSkier, inSlipstream, speedOf, stepSkier, type SkierState } from '../skier/skier';
+import { stepPark } from '../skier/tricks';
 import { applyHit, bodyOf, contact, type Hit } from '../skier/contact';
 import { BTN, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
 import { MAX_REPLAY_TICKS } from '../replay';
-import { ACE_TUNING, DEFAULT_TUNING, HELP_TUNING, type Tuning } from '../skier/tuning';
+import { ACE_TUNING, DEFAULT_TUNING, HELP_TUNING, PARK_TUNING, type Tuning } from '../skier/tuning';
 import { buildTrack, type Track } from '../track/track';
 import type { Discipline, TrackDef } from '../trackSchema';
 
@@ -70,7 +71,7 @@ export class Sim {
     readonly def: TrackDef,
     count = 1,
     /** live-tunable copy (debug overlay) */
-    readonly tuning: Tuning = { ...DEFAULT_TUNING },
+    readonly tuning: Tuning = { ...DEFAULT_TUNING, ...(def.park ? PARK_TUNING : {}) },
     readonly opts: SimOptions = {},
   ) {
     this.track = buildTrack(def);
@@ -185,7 +186,9 @@ export class Sim {
     const from = { s: sk.s, d: sk.d };
     const racing = !r.finishMs && !r.dnf;
     const t = this.tuningOf(i);
-    stepSkier(sk, inp, this.track, t, DT, this.line);
+    const ride = (x: SkierInput) => stepSkier(sk, x, this.track, t, DT, this.line);
+    if (sk.trick) stepPark(sk, inp, this.track, t, DT, racing, ride);
+    else ride(inp);
     const gate = r.nextGate;
     progressRacer(r, this.course, from, sk, tick, DT);
     if (sk.crashTicks === 0 && !(sk.events & EV.restart) && sk.pos.y - this.track.heightAt(sk.pos.x, sk.pos.z, sk.hint).y < t.poleHeight) {

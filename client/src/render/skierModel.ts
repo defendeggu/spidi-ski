@@ -188,6 +188,7 @@ export class SkierModel {
     this.figure.position.set(0, 0, 0);
     this.figure.quaternion.identity();
     if (pose.crash > 0) this.tumble(pose.crash);
+    else if (pose.yaw || pose.flip) this.twist(pose.yaw ?? 0, pose.flip ?? 0);
   }
 
   /**
@@ -204,6 +205,15 @@ export class SkierModel {
     const pivot = _c.clone().applyQuaternion(_q);
     this.figure.quaternion.copy(_q);
     this.figure.position.set(_c.x - pivot.x, _c.y - pivot.y - lie * 0.38, _c.z - pivot.z);
+  }
+
+  /** Tricks: turned around the upright axis, and head over heels around the hips. */
+  private twist(yaw: number, flip: number) {
+    _q.setFromEuler(_e.set(-flip, 0, 0));
+    this.figure.quaternion.setFromEuler(_e.set(0, yaw, 0)).multiply(_q);
+    _c.set(0, 0.75, 0);
+    const pivot = _c.clone().applyQuaternion(this.figure.quaternion);
+    this.figure.position.copy(_c).sub(pivot);
   }
 
   private opacity = 1;

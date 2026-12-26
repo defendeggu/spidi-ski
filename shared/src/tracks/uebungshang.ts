@@ -35,5 +35,5 @@ export const uebungshang: TrackDef = {
     riesenslalom: 'auto',
   },
   splits: [0.25, 0.5, 0.75],
-  decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', time: 'tag' },
+  decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', scenery: 'huegel', time: 'tag' },
 };

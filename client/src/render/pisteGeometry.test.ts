@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildTrack, TRACKS } from '@spidi-ski/shared';
+import { buildTrack, funpark, TRACKS } from '@spidi-ski/shared';
 import { describe, expect, it } from 'vitest';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 
@@ -16,10 +16,10 @@ function facingDown(g: THREE.BufferGeometry) {
 }
 
 describe('piste mesh', () => {
-  for (const def of TRACKS)
+  for (const def of [...TRACKS, funpark])
     it(`${def.name}: piste and kicker lines are visible from above`, () => {
       const t = buildTrack(def);
       expect(facingDown(pisteGeometry(t))).toBe(0);
-      for (const j of t.jumps) expect(facingDown(crossStrip(t, j.start, 0.5))).toBe(0);
+      for (const j of t.jumps) expect(facingDown(crossStrip(t, j.start, 0.5, j.d, j.half))).toBe(0);
     });
 });

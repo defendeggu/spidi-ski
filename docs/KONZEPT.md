@@ -63,7 +63,7 @@ Spidi Ski wird ein **eigenes Repo** (`defendeggu/spidi-ski`) mit derselben Struk
 | **Abfahrt** | Lange, schnelle Piste mit Kurven, Wellen, Sprüngen. Wenige, breite Richtungstore. | M1–M3 |
 | **Riesenslalom** | Tore rot/blau im Wechsel. Verpasstes Tor = +3 s (Arcade) oder Disqualifikation (Profi). | M5 |
 | **Super-G** | Mischung, schnelle Tore, grössere Abstände. | M5 |
-| **Funpark** (später) | Schanzen, Rails, Tricks für Punkte statt Zeit. | Ausbau |
+| **Funpark** | Schanzen, Rails, Tricks für Punkte statt Zeit. | M14 |
 
 ### 3.2 Fahrphysik (Arcade)
 
@@ -152,7 +152,7 @@ Wer allein fährt, kann beide Tastensätze benutzen. Mehr als 2 Spieler auf eine
 | Hocke | R2 / RT (analog: stärker = tiefer) |
 | Bremsen | L2 / LT |
 | Abstossen / Sprung | A / ✕ |
-| Trick (später) | rechter Stick |
+| Trick (Funpark) | rechter Stick, oder lenken und Hocke / Bremse in der Luft |
 | Kamera wechseln | Y / △ |
 | Pause | Start / Options |
 
@@ -364,7 +364,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 
 ## 12. Meilensteine
 
-**Stand 2026-12-24: Version 1.7.1.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
+**Stand 2026-12-26: Version 1.8.0.** Offene Punkte aus dem Review: [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).
 
 | Meilenstein | Version | Stand |
 | --- | --- | --- |
@@ -378,12 +378,15 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M5 Netzwerk | 0.6.0 | 🟡 umgesetzt, Test mit echten Geräten im LAN offen |
 | M6 Rangliste, Ghosts, Profile | 1.0.0 | 🟡 umgesetzt, gleiche Zeit in Safari noch prüfen |
 | M7 Releases, Windows-App | 1.1.0 | 🟡 umgesetzt, Test auf eigenem Windows 11 mit Gamepad offen |
-| M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Freigabe von Stimmung und Musik sowie Bildzeit auf echter Grafikkarte offen |
+| M8 Rennstimmung und Einzelspieler | 1.2.0 | 🟡 umgesetzt, Musik und Klang von Adrian freigegeben; Bildzeit auf echter Grafikkarte offen |
 | M9 Originalpisten | 1.3.0 | 🟡 umgesetzt, Abnahme per Test erfüllt; Fahrgefühl, Bildrate und Gamepads auf echten Geräten offen |
-| M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang, Fahrgefühl und Bildrate auf echten Geräten offen |
+| M10 Lauberhorn und Rettung | 1.4.0 | 🟡 umgesetzt, Klang von Adrian freigegeben; Fahrgefühl und Bildrate auf echten Geräten offen |
 | M11 Streif wie in echt | 1.5.0 | 🟡 umgesetzt, Strecke und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
 | M12 Wildtiere und Jubel | 1.6.0 | 🟡 umgesetzt, Jubel und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
 | M13 Chuenisbärgli wie in echt | 1.7.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
+| M14 Funpark | 1.8.0 | 🟡 umgesetzt, Fahrgefühl der Tricks und zwei Gamepads über mehrere Rennen offen |
+| Android-Version (APK) | – | ⬜ geplant |
+| Update-Knopf (Windows, Docker) | – | ⬜ geplant |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -484,10 +487,23 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Bild folgt der echten Grösse der Zeichenfläche (iPhone nach dem Drehen)
 **Abnahme**: Länge, grösstes und kleinstes Gefälle wie beim Veranstalter (Test), Bot fährt alle Disziplinen allein ohne Sturz; Fahrgefühl und Bild auf dem iPhone von Adrian freigegeben.
 
+### M14 – Funpark (1.8.0)
+- Eigener Park mit vier Reihen Schanzen und drei Reihen Rails und Boxen, je links leicht, rechts schwer (`shared/src/tracks/funpark.ts`)
+- Drehungen, Saltos, Grabs und Rails geben Punkte statt Zeit (`shared/src/skier/tricks.ts`); Wiederholungen zählen weniger, ein Sturz kostet den Trick
+- Eigener Modus für 1 bis 4 Spieler im Splitscreen, Bestenliste auf dem Gerät. Nicht im Weltcup, nicht im Netzwerk, nicht in der Server-Rangliste
+- Voralpine Hügel statt Gebirge hinter dem Übungshang Seetal (`decor.scenery: 'huegel'`)
+- Physik der Rennpisten unverändert: Zeiten und Ghosts bleiben gültig
+- Gamepads behalten ihren Platz, wenn eines kurz ausfällt; das Spiel hält an und meldet es
+**Abnahme**: Jede Spur ist ohne Sturz fahrbar, auch in der Hocke (Test); Tricks und Fahrgefühl von Adrian freigegeben; zwei Rennen nacheinander mit PS3- und Logitech-Pad.
+
+### Geplant (Wünsche von Adrian, 2026-12-26)
+- **Android-Version**: Der Release-Workflow baut neben dem Windows-Installer auch eine APK-Datei. Zu klären: Verpackung der Web-App, Signaturschlüssel, Adresse des Servers für Netzwerk und Rangliste
+- **Update-Knopf in den Credits** (Hauptmenü): holt die neueste Version von GitHub, für die Windows-App und für Docker. Zu klären: Ein Container kann sich nicht ohne Weiteres selbst ersetzen. Zugriff auf den Docker-Socket wäre ein Sicherheitsrisiko, darum eher ein Helfer auf dem Host. Der Knopf darf nicht jedem Besucher offenstehen
+
 ### Ausbau (später)
 - Siegerehrung nach dem Rennen: kurzer Film mit Medaille und Blumenstrauss
 - Prozedurale Pisten + „Piste der Woche“
-- Funpark mit Tricks
+- Funpark: Computergegner, Netzwerk und Server-Rangliste nach Punkten
 - Wetter (Schneefall, Nebel), Nachtrennen
 - Kinder-Hilfsmodus erweitert, Freischaltungen
 - WebGPU-Renderer
