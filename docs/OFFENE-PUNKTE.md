@@ -92,7 +92,7 @@ Für M5 und M6 als Abnahmekriterium:
   Verbindungen pro IP, Timeout. Jede Nachricht über `protocol.ts` geprüft, mit Tests für kaputte Eingaben.
 - [x] Ein Fehler in einem Raum darf den Prozess nicht beenden.
 - [x] Replays: Länge begrenzen, immer mit `DEFAULT_TUNING` nachrechnen, Prüfungen pro IP begrenzen.
-- [ ] Vor Internet-Betrieb: Reverse-Proxy mit TLS, echte Client-IP nur vom eigenen Proxy übernehmen.
+- [x] Kein Internet-Betrieb (entschieden am 2026-12-26): Der Server weist Adressen ausserhalb des Heimnetzes ab (1.13.0).
 
 ## Abweichungen vom Konzept
 

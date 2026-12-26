@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { createApi } from './api';
 import type { UpdateOptions } from './update';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
+import { fromLan } from './lan';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -116,6 +117,11 @@ export function createApp({ staticDir, dataDir, profiles = true, trustProxy = []
   }
 
   const server = createServer((req, res) => {
+    if (!fromLan(req)) {
+      res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', connection: 'close' })
+        .end('Spidi Ski läuft nur im Heimnetz.');
+      return;
+    }
     let url: URL, pathname: string;
     try {
       url = new URL(req.url ?? '/', 'http://localhost');
@@ -154,6 +160,7 @@ export function createApp({ staticDir, dataDir, profiles = true, trustProxy = []
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+    if (!fromLan(req)) return refuse('403 Forbidden');
     if (!/^\/ws(\?|$)/.test(req.url ?? '')) return refuse('404 Not Found');
     if (!sameOrigin(req)) return refuse('403 Forbidden');
     const ip = clientIp(req, trustProxy);

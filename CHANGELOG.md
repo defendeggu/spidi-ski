@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.13.0] – 2026-12-26 · M19 Nur im Heimnetz
+
+### Geändert
+- **Das Spiel läuft nur noch im Heimnetz**: Der Server (Docker und Windows-App) antwortet nur Geräten im gleichen Netz. Besucher aus dem Internet bekommen eine Absage, auch über einen Reverse-Proxy oder Tunnel, der `X-Forwarded-For` setzt.
+- Docker veröffentlicht den Port nur noch über IPv4, damit der Server die echte Adresse der Besucher sieht.
+
+### Hinweise
+- Der Update-Knopf fragt weiterhin bei GitHub nach.
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+
 ## [1.12.0] – 2026-12-26 · M18 Wetter und Nachtrennen
 
 ### Neu

@@ -29,7 +29,7 @@
 ## 1. Vision und Leitlinien
 
 - **Sofort Spass**: Nach 10 Sekunden auf der Piste. Lenken und Hocke reichen zum Mitfahren, Carving und Sprünge machen schnell.
-- **Couch-Rennen**: Bis zu 4 Spieler an einem Bildschirm (Splitscreen), zusätzlich mehrere Geräte im LAN/Internet gegeneinander.
+- **Couch-Rennen**: Bis zu 4 Spieler an einem Bildschirm (Splitscreen), zusätzlich mehrere Geräte im LAN gegeneinander.
 - **Familientauglich**: Kein Gewalt-Element, Stürze sind lustig statt frustrierend (Schneewolke, kurzer Neustart). Hilfsmodus für Kinder (Auto-Lenkhilfe zur Ideallinie, kein Sturz).
 - **Moderne Grafik, flüssig**: 60 FPS auf dem Laptop mit 4 Spielern (Grafik Mittel), 30 FPS auf dem Handy.
 - **Arcade statt Simulation**: Glaubwürdige Ski-Physik, aber auf Fahrgefühl getunt, nicht auf Realismus.
@@ -356,7 +356,7 @@ docker compose up -d --build
 | Container | User `node`, read-only Dateisystem, keine Capabilities, max. 512 MB |
 | Image | zweistufig (Node 22): Tests + Build im ersten, nur Node + `dist` im zweiten |
 
-Sicherheit: Validierung aller Netzwerknachrichten, Origin-Prüfung WebSocket, Timeout stummer Verbindungen, CSP, für Internetbetrieb Reverse-Proxy mit TLS davor (z. B. im Homelab).
+Sicherheit: Validierung aller Netzwerknachrichten, Origin-Prüfung WebSocket, Timeout stummer Verbindungen, CSP. Nur im LAN: `server/src/lan.ts` weist Adressen aus dem Internet ab, auch hinter einem Reverse-Proxy mit `X-Forwarded-For`.
 
 Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauchen **HTTPS** – im LAN also über den Reverse-Proxy mit Zertifikat aufrufen.
 
@@ -389,6 +389,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M16 Android-App und Update-Knopf | 1.10.0 | 🟡 umgesetzt, Test auf eigenem Android-Gerät und eigenem Windows offen |
 | M17 Siegerehrung | 1.11.0 | 🟡 umgesetzt, Freigabe des Films durch Adrian offen |
 | M18 Wetter und Nachtrennen | 1.12.0 | 🟡 umgesetzt, Sicht, Bild und Bildrate auf echten Geräten offen |
+| M19 Nur im Heimnetz | 1.13.0 | 🟡 umgesetzt, Test mit einem zweiten Gerät im LAN offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -533,6 +534,10 @@ Idee von Adrian vom 2026-12-23.
 - Schneefall: ein Würfel voller Flocken, der sich um jede Kamera wiederholt, gerechnet auf der Grafikkarte
 **Abnahme**: Alle sechs Kombinationen auf jeder Piste, im Splitscreen und Netzwerk; höchstens 10 % mehr Bildzeit; Freigabe durch Adrian auf echter Grafikkarte.
 
+### M19 – Nur im Heimnetz (1.13.0)
+Der Server bedient nur private Adressen und das eigene IPv6-Netz: Seite, API und WebSocket. Gilt für Docker und Windows-App.
+**Abnahme**: Eine öffentliche Adresse bekommt 403, auch hinter einem Proxy ohne `TRUST_PROXY`; Geräte im LAN spielen wie bisher.
+
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
 - Funpark: Computergegner, Netzwerk und Server-Rangliste nach Punkten
@@ -580,7 +585,7 @@ Konzept: docs/KONZEPT.md.
 - [x] Figuren: eigene Low-Poly-Skifahrer oder CC0-Modelle anpassen? → **Entschieden: eigene Low-Poly-Skifahrer** (prozedural, Haltungs-Blending)
 - [x] Splitscreen bei 2 Spielern: horizontal oder vertikal als Standard? → **Entschieden: übereinander (horizontal geteilt)**
 - [x] Neigungssteuerung oder Lenkfeld als Standard auf dem Handy? → **Entschieden: Lenkfeld**, Neigung als Option
-- [ ] Internet-Betrieb (über Reverse-Proxy im Homelab) oder nur LAN?
+- [x] Internet-Betrieb oder nur LAN? → **Entschieden (2026-12-26): nur LAN**, der Server weist Besucher aus dem Internet ab (M19)
 - [x] Maximale Spielerzahl im Netz → **umgesetzt mit 8** (Vorschlag übernommen, 2026-12-23)
 - [x] Schiedsrichter im Netz → **Server rechnet die Eingaben selbst nach** (Vorschlag übernommen, 2026-12-23)
 - [x] Kinder-Hilfsmodus → **Schalter pro Spieler in der Lobby, mit 0.6.0** (Vorschlag übernommen, 2026-12-23)
