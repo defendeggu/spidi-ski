@@ -129,6 +129,7 @@ export class DebugOverlay {
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
       `Wetter  ${this.game.opts.conditions.weather} / ${this.game.opts.conditions.light}  Dunst ${this.game.view.air.haze}  Flocken ${this.game.view.air.flakes ? FLAKES : 0}`,
       `Tiere   ${this.wild(sk.pos)}`,
+      `Fans    ${this.game.view.fans ? `Stimmung ${f(this.game.view.fans.mood)}` : '–'}`,
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');

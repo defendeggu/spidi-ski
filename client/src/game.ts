@@ -495,7 +495,7 @@ export class Game {
 
   private playFilm({ scene, then }: { scene: Film; then: () => void }, dt: number) {
     const step = this.paused ? 0 : dt;
-    this.view.animate(step, scene.cheer, 0);
+    this.view.animate(step, scene.cheer, 0, 0, [scene.focus]);
     if (scene.cheer) {
       audio.ride(0, 0, true);
       audio.crowd(scene.cheer, step);

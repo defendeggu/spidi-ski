@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.14.0] – 2026-12-26 · M20 Fans aus Spidi Run
+
+### Neu
+- **Murmeli, Lotti und Flöckli** aus [Spidi Run](https://github.com/defendeggu/spidi-run) stehen in der Ziel-Arena auf dem Schnee, auf jeder Piste und im Funpark. Sie winken, wenn jemand kommt, hüpfen bei der Zieleinfahrt mit beiden Armen in der Luft und schauen dem Fahrer nach. Bei der Siegerehrung jubeln sie zum Podest.
+- Wer auf sie zufährt, dem machen sie Platz.
+
+### Hinweise
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+
 ## [1.13.0] – 2026-12-26 · M19 Nur im Heimnetz
 
 ### Geändert

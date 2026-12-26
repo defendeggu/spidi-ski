@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.13.0 (Meilensteine M0 bis M19)
+## Stand: Version 1.14.0 (Meilensteine M0 bis M20)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -65,6 +65,10 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 ![Schneefall auf der Streif](docs/schneefall.png)
 
 ![Siegerehrung auf dem Podest](docs/siegerehrung.png)
+
+Murmeli, Lotti und Flöckli aus Spidi Run jubeln im Ziel:
+
+![Flöckli, Lotti und Murmeli in der Ziel-Arena](docs/ziel-fans.png)
 
 ![Funpark: quer über das Rail](docs/funpark.png)
 
@@ -184,7 +188,7 @@ node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf au
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0, M19 = 1.13.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0, M19 = 1.13.0, M20 = 1.14.0).
 
 **Release erstellen:**
 
