@@ -71,6 +71,8 @@ const menu = `!!document.querySelector('.menu.main [data-a="server"]')`;
 
 try {
   adb('install', '-r', testApk);
+  // Android's own hint at the first full screen would take the Back key
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   start();
   await until('Hauptmenü aus der App', `${menu} && location.host === 'appassets.androidplatform.net'`, 120);
   console.log(await evaluate(`navigator.userAgent + ' | ' + innerWidth + 'x' + innerHeight + ' | ' + document.querySelector('.version').textContent`));
