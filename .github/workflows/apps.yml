@@ -1,0 +1,184 @@
+name: Apps
+
+# Builds the Windows installer (Electron) and the Android app (APK), installs both and starts the game.
+# - version tag: creates the GitHub Release with both files
+# - pull request that changes the apps, or by hand (Actions → Apps → Run workflow): the files are only
+#   available as build artifacts of that run; the APK is then signed with a throwaway key
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', 'android/**', '.github/workflows/apps.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag, Versionen und CHANGELOG vergleichen
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$version" = "$(node -p "require('./desktop/package.json').version")" || { echo "::error::desktop/package.json hat nicht Version $version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::Tag $GITHUB_REF_NAME passt nicht zu Version $version"; exit 1; }
+            grep -qF "## [$version]" CHANGELOG.md || { echo "::error::Kein Abschnitt $version im CHANGELOG"; exit 1; }
+          fi
+
+  windows:
+    needs: versions
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Spiel bauen und testen
+        run: |
+          npm ci
+          npm test
+          npm run build -w client
+
+      - name: Installer bauen
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run typecheck
+          npm run dist
+
+      - name: Installieren, starten und Update ausprobieren
+        run: node desktop/scripts/smoke.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spidi-Ski-Windows
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Spiel bauen
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test-APK bauen (Wegwerf-Schlüssel)
+        run: node android/build.mjs --test
+
+      # the permanent key exists only as a secret of the repository; without it there is no release
+      - name: APK bauen und signieren
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE: ${{ runner.temp }}/release.p12
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then echo "::error::Das Secret ANDROID_KEYSTORE_BASE64 fehlt (README, Release erstellen)"; exit 1; fi
+            echo "::warning::Ohne Signaturschlüssel nur Test-APK"; exit 0
+          fi
+          trap 'rm -f -- "${ANDROID_KEYSTORE:?}"' EXIT
+          (umask 077; printf %s "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE")
+          node android/build.mjs
+
+      - name: Emulator starten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # avdmanager and emulator do not agree on the usual folder
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n test -k "$image" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          sleep 5
+          kill -0 $! || { cat emulator.log; exit 1; }
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
+
+      - name: Installieren und starten
+        run: |
+          node server/dist/index.cjs > server.log 2>&1 &
+          curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8092/health || { cat server.log; exit 1; }
+          node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092 $(ls android/release/*.apk | grep -v -- '-test.apk$' || true)
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Android-Bilder
+          path: android/build/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spidi-Ski-Android
+          path: android/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Spidi-Ski-*
+          path: files
+          merge-multiple: true
+      - name: GitHub-Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          # release notes: the section of this version from the CHANGELOG
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          assets=("files/Spidi-Ski-Setup-$version.exe" "files/Spidi-Ski-$version.apk")
+          ls -l "${assets[@]}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+            exit 0
+          fi
+          # the update button asks for the "latest" release: always the highest version, even if two builds overtake
+          # each other, and never without its files (gh publishes only after the upload)
+          highest="$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          latest=false
+          if [ "$highest" = "$tag" ]; then latest=true; fi
+          gh release create "$tag" "${assets[@]}" --verify-tag --title "Spidi Ski $version" --notes-file notes.md --latest="$latest"

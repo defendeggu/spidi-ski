@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.10.0] – 2026-12-26 · M16 Android-App und Update-Knopf
+
+### Neu
+- **Android-App**: Jedes Release enthält jetzt auch eine APK-Datei. Das Spiel läuft darin ohne Internet; für Netzwerk, Rangliste und Profile verbindet man sich im Hauptmenü unter «Server» mit dem eigenen Server.
+- **Update-Knopf in den Credits**: sucht bei GitHub nach der neuesten Version.
+  - Windows-App: lädt den Installer, prüft ihn, installiert und startet neu.
+  - Docker: aktualisiert den Server nach Eingabe eines Passworts. Dafür braucht es einmal den Helfer auf dem Host (`scripts/update-docker.sh install`, siehe README). Ohne ihn zeigt der Knopf nur, ob es eine neue Version gibt.
+  - Android: führt zur neuen APK.
+
+### Hinweise
+- Das Spiel fragt nie von selbst bei GitHub nach, nur beim Druck auf den Knopf.
+- Wer 1.9.1 oder älter hat, installiert 1.10.0 noch von Hand.
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+
 ## [1.9.1] – 2026-12-26
 
 ### Neu

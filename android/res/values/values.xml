@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Spidi Ski</string>
+    <string name="back_again">Nochmals Zurück beendet Spidi Ski</string>
+    <string name="old_webview">Bitte «Android System WebView» im Play Store aktualisieren, sonst startet Spidi Ski nicht.</string>
+    <color name="background">#16243a</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

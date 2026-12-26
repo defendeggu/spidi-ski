@@ -386,8 +386,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M13 Chuenisbärgli wie in echt | 1.7.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M14 Funpark | 1.8.0 | 🟡 umgesetzt, Fahrgefühl der Tricks und zwei Gamepads über mehrere Rennen offen |
 | M15 Beaver Creek wie in echt | 1.9.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
-| Android-Version (APK) | – | ⬜ geplant |
-| Update-Knopf (Windows, Docker) | – | ⬜ geplant |
+| M16 Android-App und Update-Knopf | 1.10.0 | 🟡 umgesetzt, Test auf eigenem Android-Gerät und eigenem Windows offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -429,7 +428,7 @@ Replay-Prüfung auf dem Server, Top 50, Ghost-Fahrer, Profile, Weltcup-Modus, Ri
 ### M7 – Releases + Windows-App (1.1.0)
 Wie Spidi Race: GitHub-Releases pro Versions-Tag und eine installierbare Windows-App.
 - `desktop/`: Electron-App, bündelt Server (`server/`) und Client (`client/dist`), startet lokal auf einem freien Port; Rangliste/Profile im Benutzerordner
-- `.github/workflows/desktop.yml`: bei Tag `v*` auf `windows-latest` testen, bauen, Installer (`.exe`, electron-builder/NSIS) erzeugen und ans GitHub-Release hängen; Release-Notes aus dem passenden CHANGELOG-Abschnitt; manuell startbar (`workflow_dispatch`)
+- `.github/workflows/apps.yml` (bis 1.9.1 `desktop.yml`): bei Tag `v*` auf `windows-latest` testen, bauen, Installer (`.exe`, electron-builder/NSIS) erzeugen und ans GitHub-Release hängen; Release-Notes aus dem passenden CHANGELOG-Abschnitt; manuell startbar (`workflow_dispatch`)
 - CI prüft die Desktop-App zusätzlich (typecheck + Bundle ohne Electron-Binary)
 - Release-Ablauf dokumentiert (README): Version in `package.json` + CHANGELOG, Tag `vX.Y.Z` pushen
 **Abnahme**: Tag `v1.1.0` erzeugt ein GitHub-Release mit Windows-Installer; Installation auf Windows 11 startet das Spiel mit Gamepad und Splitscreen.
@@ -505,9 +504,15 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - `PHYSICS` 8: Ghosts werden ungültig, in Beaver Creek beginnen die Zeiten neu
 **Abnahme**: Länge, Höhen der Abschnitte und der Sprünge wie beim Veranstalter (Test), Bot fährt alle Disziplinen ohne Sturz und Torfehler; Fahrgefühl von Adrian freigegeben.
 
-### Geplant (Wünsche von Adrian, 2026-12-26)
-- **Android-Version**: Der Release-Workflow baut neben dem Windows-Installer auch eine APK-Datei. Zu klären: Verpackung der Web-App, Signaturschlüssel, Adresse des Servers für Netzwerk und Rangliste
-- **Update-Knopf in den Credits** (Hauptmenü): holt die neueste Version von GitHub, für die Windows-App und für Docker. Zu klären: Ein Container kann sich nicht ohne Weiteres selbst ersetzen. Zugriff auf den Docker-Socket wäre ein Sicherheitsrisiko, darum eher ein Helfer auf dem Host. Der Knopf darf nicht jedem Besucher offenstehen
+### M16 – Android-App und Update-Knopf (1.10.0)
+Wünsche von Adrian vom 2026-12-26.
+- **Update-Knopf** in den Credits: fragt GitHub erst beim Drücken nach dem neuesten Release (`shared/src/update.ts`)
+  - Windows: Die App lädt den Installer selbst, prüft Adresse, Grösse und SHA-256, installiert still und startet neu
+  - Docker: kein Zugriff auf den Docker-Socket. Der Server legt nach Passwort nur eine leere Anfrage ab; der Helfer auf dem Host (`scripts/update-docker.sh`, systemd) entscheidet selbst, baut das neueste Release und geht bei einem Fehlstart zurück. Ohne Passwort oder Helfer ausgeschaltet
+  - Android: Link auf die neue APK, installieren muss man selbst
+- **Android-App** (`android/`): WebView in Java ohne Bibliotheken, Spiel in der App, läuft ohne Server. Für Netzwerk, Rangliste und Profile öffnet sie die Seite des eigenen Servers (Hauptmenü → Server)
+- Ein Workflow (`apps.yml`) baut und testet Installer und APK und erstellt das Release mit beiden Dateien auf einmal; «Latest» ist immer die höchste Version
+**Abnahme**: Smoke-Tests auf Windows (mit echtem Update) und im Android-Emulator grün; Update auf eigenem Windows und mit Docker; Rennen auf einem eigenen Android-Gerät.
 
 ### Ausbau (später)
 - Siegerehrung nach dem Rennen: kurzer Film mit Medaille und Blumenstrauss

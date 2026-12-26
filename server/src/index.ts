@@ -9,6 +9,7 @@ const { server, api } = createApp({
   dataDir: resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data')),
   profiles: process.env.PROFILES !== 'off',
   trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+  update: { password: process.env.UPDATE_PASSWORD, statusDir: process.env.UPDATE_DIR },
 });
 
 // pending changes must not get lost when the container stops

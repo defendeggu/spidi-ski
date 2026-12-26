@@ -19,6 +19,8 @@ import { bindSound, setVolume, showControls, showCredits, soundToggle, showBoard
 import { NetworkSession } from './network';
 import { award, seatedPlayers, type Award } from './players';
 import { showProfiles } from './profiles';
+import { serverFailed } from '../android';
+import { showServer } from './server';
 import { DEFAULT_PREFS, savePrefs } from './prefs';
 
 const RESULT_SCREENS = new Set(['results', 'cup', 'net-results']);
@@ -75,6 +77,7 @@ export class App {
     const direct = /[?&](track|race)=([a-z0-9-]+)/.exec(location.search);
     if (direct?.[2] === funpark.id) this.startPark();
     else if (direct) showTracks(this, direct[1] === 'race' ? 'race' : 'training', direct[2]);
+    else if (serverFailed()) this.showServer('Der Server ist nicht erreichbar. Läuft Spidi Ski dort, und ist das Gerät im gleichen Netz?');
     else this.showMain();
   }
 
@@ -107,6 +110,8 @@ export class App {
   showProfiles() { showProfiles(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
+  /** Android app only */
+  showServer(notice = '') { showServer(this, notice); }
   showTracks(mode: PickMode) { showTracks(this, mode); }
   showLobby(mode: LobbyMode) { showLobby(this, mode); }
   showFunpark() { showFunpark(this); }

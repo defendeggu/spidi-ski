@@ -1,7 +1,9 @@
-import type { BoardEntry, Discipline, JumpEntry, Profile, Replay, Submission, SubmitResult } from '@spidi-ski/shared';
+import type { BoardEntry, Discipline, JumpEntry, Profile, Replay, ServerUpdate, Submission, SubmitResult } from '@spidi-ski/shared';
+import { isBundled } from '../android';
 
 /** Permanent data on the game server: leaderboard, ghosts, profiles. Errors carry a text to show. */
 async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (isBundled()) throw new Error('Dafür braucht es einen Server (Hauptmenü → Server).');
   let res: Response;
   try {
     res = await fetch(path, { method, cache: 'no-store', ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
@@ -21,3 +23,5 @@ export const submitRace = (sub: Submission) => call<{ results: SubmitResult[] }>
 export const fetchProfiles = () => call<{ enabled: boolean; profiles: Profile[] }>('/api/profiles');
 export const storeProfile = (p: Profile) => call('/api/profiles', 'POST', p);
 export const removeProfile = (id: string) => call('/api/profiles', 'DELETE', { id });
+export const fetchServerUpdate = () => call<ServerUpdate>('/api/update');
+export const startServerUpdate = (password: string) => call<ServerUpdate>('/api/update', 'POST', { password });

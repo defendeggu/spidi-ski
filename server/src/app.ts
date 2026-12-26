@@ -6,6 +6,7 @@ import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createApi } from './api';
+import type { UpdateOptions } from './update';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
 
 const TYPES: Record<string, string> = {
@@ -26,12 +27,12 @@ const TYPES: Record<string, string> = {
 /** text formats worth compressing (models and images are already compact) */
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.md']);
 
-/** No WebAssembly needed: the ski physics is plain TypeScript (concept 7.1). */
+/** No WebAssembly needed: the ski physics is plain TypeScript (concept 7.1). GitHub only for the update check in the credits. */
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'content-security-policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://api.github.com; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
 };
 
 export interface AppOptions {
@@ -42,14 +43,16 @@ export interface AppOptions {
   profiles?: boolean;
   /** addresses of the own reverse proxy, whose X-Forwarded-For is believed */
   trustProxy?: string[];
+  /** update from the credits (Docker only) */
+  update?: UpdateOptions;
 }
 
 /**
  * HTTP server (static client, health check) and the WebSocket of the network mode at /ws; not yet
  * listening. Taken from Spidi Race / Spidi Run.
  */
-export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [] }: AppOptions) {
-  const api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy) });
+export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [], update }: AppOptions) {
+  const api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy), update });
 
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     let file = normalize(join(staticDir, pathname));

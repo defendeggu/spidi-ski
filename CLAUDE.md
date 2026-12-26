@@ -11,6 +11,7 @@ Konzept: docs/KONZEPT.md.
 - npm run typecheck
 - npm run build
 - cd desktop && npm start   # Windows-App lokal (Electron, eigenes package.json)
+- node android/build.mjs --test   # Android-App (braucht Android-SDK und JDK; sonst baut sie der Workflow apps.yml im PR)
 - npm run assets     # CC0-Assets laden (ab M4)
 - node scripts/import-track.mjs [id]   # Originalpisten aus Geodaten erzeugen (shared/src/tracks/geo/, nicht von Hand ändern)
 

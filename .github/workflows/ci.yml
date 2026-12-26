@@ -19,7 +19,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Windows app: typecheck and bundle (the installer itself is built on Windows, see desktop.yml)
+  # Windows app: typecheck and bundle (the installer itself is built on Windows, see apps.yml)
   desktop:
     runs-on: ubuntu-latest
     env:

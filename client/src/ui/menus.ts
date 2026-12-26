@@ -3,6 +3,7 @@ import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import { padKindAt } from '../input/input';
 import { requestTilt } from '../input/touch';
+import { androidVersion, isBundled } from '../android';
 import { audio } from '../audio/audio';
 import type { App } from './app';
 import { bestTime, formatDiff, ownGhost, type BestTime } from './bestTimes';
@@ -10,6 +11,7 @@ import { html } from './html';
 import { formatJump, formatTime } from './hud';
 import type { Award } from './players';
 import type { GhostMode, GraphicsLevel } from './prefs';
+import { bindUpdate, updateBox } from './update';
 
 export type Mode = 'training' | 'race';
 /** what the piste choice is for */
@@ -34,14 +36,14 @@ export function showMain(app: App, notice = '') {
       <button class="big" data-a="funpark">Funpark</button>
       <button class="big" data-a="network">Netzwerk</button>
       <button class="big" data-a="training">Training</button>
-      <div class="toggle main-more"><button data-a="board">Rangliste</button><button data-a="profiles">Profile</button><button data-a="controls">Steuerung</button><button data-a="credits">Credits</button></div>
+      <div class="toggle main-more"><button data-a="board">Rangliste</button><button data-a="profiles">Profile</button><button data-a="controls">Steuerung</button>${androidVersion() ? html`<button data-a="server">Server</button>` : ''}<button data-a="credits">Credits</button></div>
       ${graphicsToggle(app)}
       ${soundToggle(app)}
       ${notice ? html`<div class="notice">${notice}</div>` : ''}
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, { solo: () => app.startSolo(), race: () => app.showLobby('race'), training: () => app.showLobby('training'), network: () => app.showLobby('network'), cup: () => app.showLobby('cup'), funpark: () => app.showLobby('funpark'), board: () => app.showBoard(), profiles: () => app.showProfiles() });
+  bindMain(app, { solo: () => app.startSolo(), race: () => app.showLobby('race'), training: () => app.showLobby('training'), network: () => (isBundled() ? app.showServer() : app.showLobby('network')), server: () => app.showServer(), cup: () => app.showLobby('cup'), funpark: () => app.showLobby('funpark'), board: () => app.showBoard(), profiles: () => app.showProfiles() });
 }
 
 const LEVEL_NAMES: Record<BotLevel, string> = { leicht: 'leicht', mittel: 'mittel', stark: 'stark' };
@@ -332,6 +334,7 @@ export function showCredits(app: App) {
         Created by <b>Adrian S.</b> and <b>Anthropic Claude</b> – Schwesterprojekt von ${link('https://github.com/defendeggu/spidi-race', 'Spidi Race')} und ${link('https://github.com/defendeggu/spidi-run', 'Spidi Run')}<br />
         Code unter MIT-Lizenz
       </p>
+      ${updateBox()}
       <ul class="credits">
         <li>3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
         <li>Himmel: Sky-Shader aus den Three.js-Beispielen (Preetham-Modell, MIT).</li>
@@ -343,4 +346,5 @@ export function showCredits(app: App) {
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });
+  bindUpdate(app.ui);
 }
