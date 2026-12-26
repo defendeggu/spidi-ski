@@ -9,6 +9,7 @@ import { floodLamps, floodLight } from './floodPlan';
 import { Snowfall } from './snowfall';
 import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
 import { finishLoop } from './finishPlan';
+import { Fans } from './fans';
 import { Helicopter } from './helicopter';
 import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
 import { Landmarks } from './landmarks';
@@ -60,6 +61,7 @@ export class TrackView {
   private trees: THREE.InstancedMesh[] = [];
   private finish: FinishArea | null = null;
   wildlife: Wildlife | null = null;
+  fans: Fans | null = null;
   private lift: ChairLift | null = null;
   private house: StartHouse | null = null;
   private crowdTime = 0;
@@ -117,6 +119,9 @@ export class TrackView {
       this.finish = new FinishArea(t, this.course, def.seed);
       this.scene.add(this.finish.group);
       this.own(this.finish);
+      this.fans = new Fans(t, this.course, this.sunDir);
+      this.scene.add(this.fans.group);
+      this.own(this.fans);
       this.buildBanners(t, this.course);
     }
     this.buildKickers(t);
@@ -655,6 +660,7 @@ export class TrackView {
     this.snowfall?.update(dt);
     this.crowdTime += dt;
     this.finish?.animate(dt, cheer, near, away);
+    this.fans?.animate(dt, this.finish?.excitement ?? 0, skiers);
   }
 
   // ---------------------------------------------------------------- finish line, helicopter

@@ -388,8 +388,9 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M15 Beaver Creek wie in echt | 1.9.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M16 Android-App und Update-Knopf | 1.10.0 | 🟡 umgesetzt, Test auf eigenem Android-Gerät und eigenem Windows offen |
 | M17 Siegerehrung | 1.11.0 | 🟡 umgesetzt, Freigabe des Films durch Adrian offen |
-| M18 Wetter und Nachtrennen | 1.12.0 | 🟡 umgesetzt, Sicht, Bild und Bildrate auf echten Geräten offen |
+| M18 Wetter und Nachtrennen | 1.12.0 | 🟡 umgesetzt, Nebel und Nacht von Adrian freigegeben; Schneefall und Bildrate offen |
 | M19 Nur im Heimnetz | 1.13.0 | 🟡 umgesetzt, Test mit einem zweiten Gerät im LAN offen |
+| M20 Fans aus Spidi Run | 1.14.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -537,6 +538,13 @@ Idee von Adrian vom 2026-12-23.
 ### M19 – Nur im Heimnetz (1.13.0)
 Der Server bedient nur private Adressen und das eigene IPv6-Netz: Seite, API und WebSocket. Gilt für Docker und Windows-App.
 **Abnahme**: Eine öffentliche Adresse bekommt 403, auch hinter einem Proxy ohne `TRUST_PROXY`; Geräte im LAN spielen wie bisher.
+
+### M20 – Fans aus Spidi Run (1.14.0)
+Idee von Adrian vom 2026-12-26.
+- Murmeli, Lotti und Flöckli stehen 22 m hinter der Ziellinie neben der Spur (`client/src/render/fans.ts`, Figuren aus Spidi Run). Sie sind etwas grösser als die Fahrer, damit man sie von der Ziellinie aus erkennt
+- Ruhe, Winken und Hüpfen folgen der Lautstärke der Tribüne; jede Figur hat ihren eigenen Takt (`fansPlan.ts`)
+- **Nur Darstellung**: Sie sind kein Hindernis und springen zur Seite, wenn jemand auf sie zufährt (Test)
+**Abnahme**: Auf jeder Piste im Netz, vor der Siegerehrung und nie im Weg; Freigabe durch Adrian.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“

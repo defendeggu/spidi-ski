@@ -276,6 +276,11 @@ vec3 flagColor(vec3 a, vec3 b, vec3 f) {
     this.uniforms.uCheer.value += (target - this.uniforms.uCheer.value) * Math.min(1, dt * 3);
   }
 
+  /** 0..1: how loud it is at the moment */
+  get excitement() {
+    return this.uniforms.uCheer.value;
+  }
+
   dispose() {
     this.items.forEach((x) => x.dispose());
   }
