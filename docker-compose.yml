@@ -5,7 +5,8 @@ services:
     container_name: spidi-ski
     restart: unless-stopped
     ports:
-      - "${SPIDI_SKI_PORT:-8092}:8092"
+      # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
+      - "0.0.0.0:${SPIDI_SKI_PORT:-8092}:8092"
     environment:
       # Adresse des eigenen Reverse-Proxys (leer: X-Forwarded-For wird ignoriert)
       TRUST_PROXY: ${TRUST_PROXY:-}

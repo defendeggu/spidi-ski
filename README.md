@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.12.0 (Meilensteine M0 bis M18)
+## Stand: Version 1.13.0 (Meilensteine M0 bis M19)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -127,11 +127,15 @@ docker compose up -d --build
 # → http://localhost:8092   (anderer Port: SPIDI_SKI_PORT=9000 docker compose up -d)
 ```
 
-Hinter einem Reverse-Proxy: dessen Adresse als `TRUST_PROXY` setzen (mehrere mit Komma), damit die Grenzen pro
-Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket und den `Host`-Header durchreichen.
+**Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse (`192.168.…`, `10.…`, `172.16.…` bis `172.31.…`) und
+IPv6-Geräten im gleichen Netz. Besucher aus dem Internet bekommen eine Absage (403), auch über einen Reverse-Proxy oder Tunnel, der
+`X-Forwarded-For` setzt. Ohne diesen Kopf sieht der Server nur den Proxy: das Spiel also nirgends nach aussen freigeben. Ein VPN nach Hause mit privaten Adressen geht.
 
-Rangliste, Replays und Profile liegen in `./data`. `PROFILES=off` schaltet Profile auf dem Server aus, zum Beispiel
-im Internet: Wer die Seite öffnet, sieht sonst die Namen und kann die Profile ändern.
+Hinter einem Reverse-Proxy im Heimnetz (für HTTPS, zum Beispiel für die Neigungssteuerung): dessen Adresse als `TRUST_PROXY` setzen (mehrere mit Komma), damit die Grenzen pro
+Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket sowie die Header `Host` und `X-Forwarded-For` durchreichen.
+
+Rangliste, Replays und Profile liegen in `./data`. `PROFILES=off` schaltet Profile auf dem Server aus:
+Wer die Seite im Heimnetz öffnet, sieht sonst die Namen und kann die Profile ändern.
 
 **Update aus den Credits** (Linux mit systemd): Der Container darf sich nicht selbst ersetzen und bekommt keinen Zugriff auf Docker.
 Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
@@ -145,7 +149,7 @@ Danach zeigt **Credits → Nach Update suchen** ein Passwortfeld. Der Helfer hol
 samt Tests in einem eigenen Ordner und startet den Server neu. Startet die neue Version nicht, läuft die alte weiter.
 Ohne Passwort oder ohne Helfer ist der Knopf für den Server ausgeschaltet; er zeigt dann nur, ob es eine neue Version gibt.
 `scripts/update-docker.sh run` aktualisiert von der Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz
-unverschlüsselt über die Leitung: im Internet nur hinter HTTPS verwenden. Der Arbeitsordner selbst bleibt auf seinem Stand;
+unverschlüsselt über die Leitung. Der Arbeitsordner selbst bleibt auf seinem Stand;
 vor einem Build von Hand `git pull`.
 
 Entwicklung (Node 22):
@@ -180,7 +184,7 @@ node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf au
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0, M19 = 1.13.0).
 
 **Release erstellen:**
 
