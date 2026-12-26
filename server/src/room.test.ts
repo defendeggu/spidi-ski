@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  botInput, BTN, DEFAULT_LOOK, encodeInputs, HZ, NET, packInput, RACE, Sim, trackById,
+  botInput, BTN, DEFAULT_LOOK, encodeInputs, FAIR, HZ, LIGHTS, NET, packInput, RACE, Sim, trackById, WEATHERS,
   type ClientMsg, type NetSlot, type RoomSettings, type ServerMsg,
 } from '@spidi-ski/shared';
 import { Room, type Peer } from './room';
@@ -136,7 +136,7 @@ describe('network race (concept 6.2, 10)', () => {
     c.msg({ type: 'start' });
     for (let t = 20; t < 60 * 120 && !c.last('end'); t += 20) s2.until(t, [c]);
     expect(c.last('fix')).toBeDefined();
-    const honest = ride({ trackId: 'uebungshang', discipline: 'abfahrt' }, c.slots[0]);
+    const honest = ride({ trackId: 'uebungshang', discipline: 'abfahrt', ...FAIR }, c.slots[0]);
     for (let k = 0; k < 60 * 120 && !honest.racers[0].finishMs; k++) honest.step([botInput(honest, 0)]);
     expect(c.last('end')!.results[0].ms).toBeGreaterThan(honest.racers[0].finishMs - 50);
     s2.room.close();
@@ -162,12 +162,25 @@ describe('network race (concept 6.2, 10)', () => {
     room.close();
   });
 
+  it('draws random weather once for everybody and leaves the choice of the host as it is', () => {
+    const { room } = setup();
+    const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Ben']);
+    a.msg({ type: 'settings', settings: { trackId: 'uebungshang', discipline: 'abfahrt', weather: 'zufall', light: 'zufall' } });
+    a.msg({ type: 'start' });
+    const drawn = a.last('start')!.settings;
+    expect(WEATHERS).toContain(drawn.weather);
+    expect(LIGHTS).toContain(drawn.light);
+    expect(b.last('start')!.settings).toEqual(drawn);
+    expect(b.last('room')!.settings).toMatchObject({ weather: 'zufall', light: 'zufall' });
+    room.close();
+  });
+
   it('only the host changes the piste, starts and aborts; a full room refuses', () => {
     const { room } = setup();
     const a = new Device('a', room, ['A', 'B']), b = new Device('b', room, ['C', 'D']);
-    b.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt' } });
+    b.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt', ...FAIR } });
     expect(a.last('room')!.settings.trackId).toBe('uebungshang');
-    a.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt' } });
+    a.msg({ type: 'settings', settings: { trackId: 'felsenegg', discipline: 'abfahrt', ...FAIR } });
     expect(b.last('room')!.settings.trackId).toBe('felsenegg');
     b.msg({ type: 'ready', ready: true });
     a.msg({ type: 'start' });

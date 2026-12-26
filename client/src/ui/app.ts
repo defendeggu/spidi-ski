@@ -1,4 +1,4 @@
-import { funpark, TRACKS, trackById, type Discipline, type TrackDef } from '@spidi-ski/shared';
+import { drawConditions, funpark, TRACKS, trackById, type Conditions, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { ODI, typeCheat } from '../cheats';
 import { Game, type GameOptions, type RunResult } from '../game';
@@ -218,11 +218,12 @@ export class App {
   }
 
   /** Starts a session on a piste, whatever mode it is. */
-  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost' | 'bots' | 'single'>, onPause: () => void) {
+  runGame(opts: Pick<GameOptions, 'track' | 'mode' | 'discipline' | 'players' | 'net' | 'ghost' | 'bots' | 'single'> & { conditions?: Conditions }, onPause: () => void) {
     this.backdrop.hide();
     this.game?.dispose();
     const game = new Game(this.hudLayer, {
       ...opts,
+      conditions: drawConditions(opts.conditions ?? this.prefs, Math.random),
       best: bestTime(opts.track.id, opts.discipline),
       debug: this.debug,
       split2: this.prefs.split2,

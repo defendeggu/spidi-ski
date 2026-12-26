@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.11.0 (Meilensteine M0 bis M17)
+## Stand: Version 1.12.0 (Meilensteine M0 bis M18)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -32,6 +32,9 @@ auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die best
 
 **Funpark**: Schanzen, Rails und Boxen für 1 bis 4 Spieler. Drehungen, Saltos, Grabs und Slides geben Punkte.
 In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos, Sprungtaste halten ist ein Grab.
+
+**Wetter und Nachtrennen**: klar, Schneefall oder Nebel, bei Tag oder nachts unter Flutlicht, auf allen Pisten und im Funpark.
+Auf Wunsch entscheidet der Zufall. Die Zeiten bleiben vergleichbar, denn nur das Bild ändert sich.
 
 **Hilfe für Kinder**: Schalter pro Spieler in der Lobby, mit Lenkhilfe und ohne Stürze.
 
@@ -56,6 +59,10 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 ![Skifahrer: Grundhaltung, Hocke, Kurve, Sprung](docs/figuren.png)
 
 ![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
+
+![Nachtrennen unter Flutlicht](docs/nachtrennen.png)
+
+![Schneefall auf der Streif](docs/schneefall.png)
 
 ![Siegerehrung auf dem Podest](docs/siegerehrung.png)
 
@@ -173,7 +180,7 @@ node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf au
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0).
 
 **Release erstellen:**
 

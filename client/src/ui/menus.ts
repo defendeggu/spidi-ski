@@ -1,4 +1,4 @@
-import { BOT_LEVELS, buildTrack, DISCIPLINE_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, type BotLevel, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
+import { BOT_LEVELS, buildTrack, conditionsText, DISCIPLINE_NAMES, LIGHT_CHOICES, LIGHT_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, WEATHER_CHOICES, WEATHER_NAMES, type BotLevel, type ConditionsChoice, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import { padKindAt } from '../input/input';
@@ -50,7 +50,7 @@ const LEVEL_NAMES: Record<BotLevel, string> = { leicht: 'leicht', mittel: 'mitte
 const botsText = (app: App) => (app.prefs.bots ? `${app.prefs.bots} Computergegner (${LEVEL_NAMES[app.prefs.botLevel]})` : 'gegen die Uhr');
 
 /** What the button for a single race starts. */
-const soloText = (app: App) => `${trackById(app.prefs.track)?.name ?? TRACKS[0].name} · ${DISCIPLINE_NAMES[app.prefs.discipline]} · ${botsText(app)}`;
+const soloText = (app: App) => `${trackById(app.prefs.track)?.name ?? TRACKS[0].name} · ${DISCIPLINE_NAMES[app.prefs.discipline]} · ${botsText(app)}${conditionsText(app.prefs) && ` · ${conditionsText(app.prefs)}`}`;
 
 export function graphicsToggle(app: App) {
   return html`<div class="toggle graphics" title="Hoch: Kantenglättung, feinere Schatten · Mittel: Laptop mit 4 Spielern · Niedrig: ohne Schatten, für Handys">
@@ -126,6 +126,11 @@ const GHOSTS: { id: GhostMode; label: string }[] = [
 export const disciplineToggle = (list: readonly Discipline[], chosen: Discipline) =>
   html`<div class="toggle"><span>Disziplin:</span>${list.map((d) => html`<button class="${d === chosen ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}</div>`;
 
+/** Buttons for weather and time of day; `data-a="weather"` and `"light"`. */
+export const conditionsToggle = (c: ConditionsChoice) => html`
+  <div class="toggle"><span>Wetter:</span>${WEATHER_CHOICES.map((w) => html`<button class="${w === c.weather ? 'sel' : ''}" data-a="weather" data-id="${w}">${WEATHER_NAMES[w]}</button>`)}
+    <span>Tageszeit:</span>${LIGHT_CHOICES.map((l) => html`<button class="${l === c.light ? 'sel' : ''}" data-a="light" data-id="${l}">${LIGHT_NAMES[l]}</button>`)}</div>`;
+
 const HINTS: Record<PickMode, string> = {
   race: 'Tore (verpasst = +3 s) und Zwischenzeiten. Wer eine Torstange trifft oder schnell ins Netz fährt, stürzt. Allein ist nach drei Stürzen Schluss. Gute Zeiten kommen in die Rangliste des Servers.',
   training: 'Freie Fahrt zum Üben: Tore und Zeit laufen mit, ohne Countdown und ohne Wertung.',
@@ -164,6 +169,7 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
       ${disciplineToggle(Object.keys(DISCIPLINE_NAMES) as Discipline[], discipline)}
       ${mode === 'training' ? '' : html`<div class="toggle"><span>Computergegner:</span>${Array.from({ length: MAX_BOTS + 1 }, (_, k) => html`<button class="${k === bots ? 'sel' : ''}" data-a="bots" data-id="${k}">${k || 'keine'}</button>`)}
         ${bots ? BOT_LEVELS.map((l) => html`<button class="${l === botLevel ? 'sel' : ''}" data-a="level" data-id="${l}">${LEVEL_NAMES[l]}</button>`) : ''}</div>`}
+      ${conditionsToggle(app.prefs)}
       ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}
         ${ghost === 'own' ? html`<span class="hint">${ownRun ? `fährt mit: ${formatTime(ownRun.ms / 1000, true)}` : 'noch keiner auf dieser Piste, deine nächste Fahrt ins Ziel wird einer'}</span>` : ''}</div>` : ''}
       ${mode === 'cup' ? html`<p>${TRACKS.map((t, i) => `${i + 1}. ${t.name}`).join(' · ')}</p>` : html`<div class="tracks">
@@ -198,6 +204,8 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
     disc: choose((id) => (app.prefs.discipline = id as Discipline)),
     bots: choose((id) => (app.prefs.bots = Number(id))),
     level: choose((id) => (app.prefs.botLevel = id as BotLevel)),
+    weather: choose((id) => (app.prefs.weather = id as ConditionsChoice['weather'])),
+    light: choose((id) => (app.prefs.light = id as ConditionsChoice['light'])),
     ghost: choose((id) => (app.prefs.ghost = id as GhostMode)),
     back: () => app.showLobby(mode),
   });

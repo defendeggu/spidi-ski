@@ -67,7 +67,7 @@ ${piste ? `
   float grain = step(0.994, snowHash(cell));
   float twinkle = step(0.6, snowHash(cell + floor(toCam / dist * 16.0)));
   float sparkle = grain * twinkle * smoothstep(3.0, 7.0, dist) * smoothstep(30.0, 12.0, dist);
-  totalEmissiveRadiance += vec3(0.95, 0.98, 1.0) * sparkle * ${piste ? '0.6' : '0.9'};
+  totalEmissiveRadiance += vec3(0.95, 0.98, 1.0) * sparkle * min(1.0, diffuseColor.r * 1.3) * ${piste ? '0.6' : '0.9'};
 }`);
   };
   m.customProgramCacheKey = () => `snow-${kind}-${relief}`;

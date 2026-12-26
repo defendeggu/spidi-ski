@@ -1,5 +1,5 @@
 import {
-  HZ, NET, RACE, startLane, ticks, TRACKS,
+  drawConditions, FAIR, HZ, NET, RACE, startLane, ticks, TRACKS,
   type ClientMsg, type NetPlayer, type NetSlot, type RoomInfo, type RoomSettings, type ServerMsg,
 } from '@spidi-ski/shared';
 import { Run } from './run';
@@ -34,7 +34,7 @@ interface Race {
  */
 export class Room {
   private members = new Map<string, Member>();
-  private settings: RoomSettings = { trackId: TRACKS[0].id, discipline: TRACKS[0].disciplines[0] };
+  private settings: RoomSettings = { trackId: TRACKS[0].id, discipline: TRACKS[0].disciplines[0], ...FAIR };
   private race: Race | null = null;
   private timer: NodeJS.Timeout | null = null;
 
@@ -136,7 +136,7 @@ export class Room {
     slots.forEach((s) => (s.lane = startLane(s.idx, slots.length)));
     const startAt = this.now() + NET.startDelayMs;
     this.race = { runs: slots.map((s) => new Run(s, this.settings)), startAt, limit: ticks(RACE.maxMs) };
-    this.broadcast({ type: 'start', settings: this.settings, startAt, slots });
+    this.broadcast({ type: 'start', settings: { ...this.settings, ...drawConditions(this.settings, Math.random) }, startAt, slots });
     this.sendRoom();
     this.timer = setInterval(() => {
       // a bug in one room must not end the others

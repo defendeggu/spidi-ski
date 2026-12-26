@@ -11,6 +11,12 @@ describe('prefs', () => {
     expect(parsePrefs('{"ceremony":false}').ceremony).toBe(false);
   });
 
+  it('keeps weather and light, a clear day for anything unknown', () => {
+    expect(parsePrefs('{}')).toMatchObject({ weather: 'klar', light: 'tag' });
+    expect(parsePrefs('{"weather":"nebel","light":"zufall"}')).toMatchObject({ weather: 'nebel', light: 'zufall' });
+    expect(parsePrefs('{"weather":"hagel","light":"nacht"}')).toMatchObject({ weather: 'klar', light: 'tag' });
+  });
+
   it('falls back to the defaults for broken values', () => {
     const p = parsePrefs('{"graphics":"ultra","deadZone":3,"split2":"diagonal","names":[42,"Bea"],"volume":7}');
     expect(p.volume).toBe(0.6);

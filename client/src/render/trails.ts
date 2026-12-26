@@ -50,6 +50,11 @@ export class SkiTrail {
     this.mesh.renderOrder = 1;
   }
 
+  /** The tracks are not lit by the scene: darker at night. */
+  dim(k: number) {
+    this.mat.color.multiplyScalar(k);
+  }
+
   /** Breaks the trail (take-off, fall, restart): the next point starts a new piece. */
   lift() {
     this.last = null;

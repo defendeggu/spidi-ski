@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCourse, buildTrack, GATE_PANEL, lineOffset, placeDecor, rng, TERRAIN, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import { buildCourse, buildTrack, FAIR, GATE_PANEL, lineOffset, placeDecor, rng, TERRAIN, type Conditions, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
-import { buildMountains, buildSky, HAZE, HORIZON, sunDirection } from './landscape';
+import { atmosphere, type Atmosphere } from './atmosphere';
+import { buildMountains, buildSky, sunDirection } from './landscape';
+import { Floodlights } from './floodlights';
+import { floodLamps, floodLight } from './floodPlan';
+import { Snowfall } from './snowfall';
 import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
 import { finishLoop } from './finishPlan';
 import { Helicopter } from './helicopter';
@@ -28,6 +32,10 @@ const DYE_SIDE = 6;
 const DYE_WIDTH = 0.24;
 const DYE_DASH = 5;
 const DYE_GAP = 4;
+/** brightness at night of the mountains and of things beyond the floodlight, of snow dust and tracks */
+const MOONLIT = 0.05;
+const BEYOND = 0.22;
+const UNLIT = 0.62;
 /** the red line at the finish (m along the piste) */
 const FINISH_LINE = 2;
 
@@ -58,24 +66,29 @@ export class TrackView {
   /** the rescue helicopter waits here */
   private readonly pad: Pad;
   readonly parked = new THREE.Group();
+  readonly air: Atmosphere;
+  private readonly night: boolean;
+  private snowfall: Snowfall | null = null;
 
   constructor(
     readonly def: TrackDef,
     course?: Course,
+    readonly conditions: Conditions = FAIR,
   ) {
+    this.night = conditions.light === 'nacht';
+    const air = (this.air = atmosphere(conditions));
     this.track = buildTrack(def);
     const t = this.track;
     this.course = course ?? buildCourse(t, def.disciplines[0] ?? 'abfahrt');
     this.pad = heliPad(t, this.course);
-    this.scene.fog = new THREE.FogExp2(HORIZON, HAZE);
-    this.sunDir = sunDirection(t);
-    const sky = buildSky(this.sunDir);
+    this.scene.fog = new THREE.FogExp2(air.horizon, air.haze);
+    this.sunDir = sunDirection(t, air.sun.up);
+    const sky = buildSky(t, this.sunDir, air);
     this.scene.add(sky.mesh);
     this.own(sky.geometry, sky.material);
 
-    // warm low sun, blue light from the sky: shadows on the snow turn blue
-    this.scene.add(new THREE.HemisphereLight(0xb9d2f7, 0x9db1cf, 1.5));
-    this.sun = new THREE.DirectionalLight(0xffecd2, 3.2);
+    this.scene.add(new THREE.HemisphereLight(air.hemi.sky, air.hemi.ground, air.hemi.power));
+    this.sun = new THREE.DirectionalLight(air.sun.color, air.sun.power);
     this.sun.castShadow = graphics !== 'low';
     const sm = graphics === 'high' ? 2048 : 1024;
     this.sun.shadow.mapSize.set(sm, sm);
@@ -109,12 +122,13 @@ export class TrackView {
     this.buildKickers(t);
     this.buildFinishLine(t, this.course);
     this.buildHelicopter(t);
-    const sights = new Sights(t, this.course, this.pad);
+    const sights = new Sights(t, this.course, this.pad, this.night ? BEYOND : 1);
     this.scene.add(sights.group);
     this.own(sights);
     if (def.geo?.lift) {
       this.lift = new ChairLift(t, def.geo.lift);
       this.scene.add(this.lift.group);
+      if (this.night) this.darken(this.lift.group);
       this.own(this.lift);
     }
     if (t.landmarks.length) {
@@ -122,6 +136,38 @@ export class TrackView {
       this.scene.add(marks.group);
       this.own(marks);
     }
+    if (this.night) {
+      const lights = new Floodlights(t, floodLamps(t, this.course, this.pad), air.haze);
+      this.scene.add(lights.group);
+      this.own(lights);
+    }
+    if (air.flakes) {
+      this.snowfall = new Snowfall(new THREE.Color(0xffffff).multiplyScalar(this.unlit));
+      this.scene.add(this.snowfall.points);
+      this.own(this.snowfall);
+    }
+  }
+
+  /** brightness of what the scene does not light: snow dust, flakes, tracks */
+  get unlit() {
+    return this.night ? UNLIT : 1;
+  }
+
+  /** Things beyond the floodlight. */
+  private darken(group: THREE.Object3D) {
+    const done = new Set<THREE.Material>();
+    group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+      if (!m?.color || done.has(m)) return;
+      done.add(m);
+      m.color.multiplyScalar(BEYOND);
+    });
+  }
+
+  /** Brightness of a tree or a rock: at night the light of the lamps where it stands. */
+  private lit(x: number, z: number) {
+    const loc = this.track.locate(x, z);
+    return floodLight(this.track, this.course, loc.s, loc.d, loc.beyond);
   }
 
   private own(...items: { dispose(): void }[]) {
@@ -160,6 +206,7 @@ export class TrackView {
         // hollows a bit bluer: compare with the piste height at the same place
         const rel = h.y - t.center(h.loc.s).y;
         c.copy(shade).lerp(snow, THREE.MathUtils.clamp(0.55 + rel / 14, 0, 1));
+        if (this.night) c.multiplyScalar(floodLight(t, this.course, h.loc.s, h.loc.d, h.loc.beyond));
         col.set([c.r, c.g, c.b], k * 3);
       }
     }
@@ -204,7 +251,7 @@ export class TrackView {
     }
     this.own(g, m, tex);
 
-    const far = buildMountains(t, this.def.seed, { x0, x1: x0 + (nx - 1) * cell, z0, z1: z0 + (nz - 1) * cell });
+    const far = buildMountains(t, this.def.seed, { x0, x1: x0 + (nx - 1) * cell, z0, z1: z0 + (nz - 1) * cell }, this.night ? MOONLIT : 1);
     this.scene.add(far.mesh);
     this.own(far.geometry, far.material);
   }
@@ -212,11 +259,11 @@ export class TrackView {
   // ---------------------------------------------------------------- groomed piste
 
   private buildPiste(t: Track) {
-    const g = pisteGeometry(t);
+    const g = pisteGeometry(t, this.night ? (s, d) => floodLight(t, this.course, s, d) : undefined);
     const tex = grooveTexture();
     // uv is in metres, one tile of the texture covers 5 m
     tex.repeat.set(1 / 5, 1 / 5);
-    const m = snowMaterial('piste', { map: tex, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const m = snowMaterial('piste', { map: tex, vertexColors: this.night, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'piste';
     mesh.receiveShadow = graphics !== 'low';
@@ -322,6 +369,7 @@ export class TrackView {
     this.wildlife = new Wildlife(t, this.course, this.pad, items);
     this.scene.add(this.wildlife.group);
     this.own(this.wildlife);
+    if (this.night) this.darken(this.wildlife.group);
     const rocks = items.filter((d) => d.kind === 'rock');
     const tint = (g: THREE.BufferGeometry, hex: number) => {
       const c = new THREE.Color(hex);
@@ -372,7 +420,7 @@ export class TrackView {
     });
     const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const r = rng(this.def.seed);
+    const r = rng(this.def.seed), shade = new THREE.Color();
     // one instanced mesh per block of the map: blocks outside a camera's view (or the shadow box) are skipped
     const blocks = <T extends { x: number; z: number }>(items: T[]) => {
       const map = new Map<string, T[]>();
@@ -389,6 +437,7 @@ export class TrackView {
         sc.set(d.scale, d.scale * (0.85 + r() * 0.4), d.scale);
         mtx.compose(new THREE.Vector3(d.x, d.y - 0.2, d.z), q, sc);
         mesh.setMatrixAt(i, mtx);
+        if (this.night) mesh.setColorAt(i, shade.setScalar(this.lit(d.x, d.z)));
       });
       mesh.computeBoundingSphere();
       mesh.castShadow = graphics !== 'low';
@@ -405,6 +454,7 @@ export class TrackView {
         sc.set(d.scale * 1.3, d.scale * 0.7, d.scale);
         mtx.compose(new THREE.Vector3(d.x, d.y, d.z), q, sc);
         mesh.setMatrixAt(i, mtx);
+        if (this.night) mesh.setColorAt(i, shade.setScalar(this.lit(d.x, d.z)));
       });
       mesh.computeBoundingSphere();
       mesh.castShadow = graphics !== 'low';
@@ -602,6 +652,7 @@ export class TrackView {
   animate(dt: number, cheer = 0, near = 0, away = 0, skiers: readonly Vec3[] = []) {
     this.wildlife?.animate(dt, skiers);
     this.lift?.animate(dt);
+    this.snowfall?.update(dt);
     this.crowdTime += dt;
     this.finish?.animate(dt, cheer, near, away);
   }

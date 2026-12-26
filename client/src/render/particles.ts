@@ -34,7 +34,7 @@ export class SnowParticles {
     this.geo.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 400 } },
+      uniforms: { uScale: { value: 400 }, uLight: { value: 1 } },
       vertexShader: /* glsl */ `
         attribute float size;
         attribute float alpha;
@@ -49,11 +49,12 @@ export class SnowParticles {
         }`,
       fragmentShader: /* glsl */ `
         varying float vAlpha;
+        uniform float uLight;
         void main() {
           float d = length(gl_PointCoord - 0.5);
           float a = smoothstep(0.5, 0.1, d) * vAlpha;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(0.97, 0.98, 1.0, a);
+          gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * uLight, a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -66,6 +67,11 @@ export class SnowParticles {
   /** Point scale for a viewport of this height in pixels (called per viewport). */
   setViewportHeight(px: number) {
     this.mat.uniforms.uScale.value = px * 0.9;
+  }
+
+  /** brightness of the snow dust: it is not lit by the scene (night) */
+  setLight(k: number) {
+    this.mat.uniforms.uLight.value = k;
   }
 
   private spawn(p: Vec3, v: Vec3, life: number, size: number) {

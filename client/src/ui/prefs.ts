@@ -1,4 +1,4 @@
-import { BOT_LEVELS, MAX_BOTS, parseProfile, trackById, TRACKS, type BotLevel, type Discipline, type Profile } from '@spidi-ski/shared';
+import { BOT_LEVELS, FAIR, MAX_BOTS, parseConditions, parseProfile, trackById, TRACKS, type BotLevel, type ConditionsChoice, type Discipline, type Profile } from '@spidi-ski/shared';
 
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -23,6 +23,9 @@ export interface Prefs {
   track: string;
   bots: number;
   botLevel: BotLevel;
+  /** weather and time of day */
+  weather: ConditionsChoice['weather'];
+  light: ConditionsChoice['light'];
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
@@ -54,6 +57,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   track: TRACKS[0].id,
   bots: 3,
   botLevel: 'mittel',
+  ...FAIR,
   graphics: 'auto',
   deadZone: 0.15,
   camera: 'chase',
@@ -81,6 +85,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (typeof o.track === 'string' && trackById(o.track)) p.track = o.track;
     if (Number.isInteger(o.bots) && o.bots! >= 0 && o.bots! <= MAX_BOTS) p.bots = o.bots!;
     if (o.botLevel && BOT_LEVELS.includes(o.botLevel)) p.botLevel = o.botLevel;
+    Object.assign(p, parseConditions(o));
     if (Array.isArray(o.profiles)) p.profiles = o.profiles.map(parseProfile).filter((x) => x !== null);
     if (Array.isArray(o.seatProfile)) o.seatProfile.slice(0, 4).forEach((id, i) => (p.seatProfile[i] = p.profiles.some((x) => x.id === id) ? id : null));
     if (o.discipline === 'abfahrt' || o.discipline === 'superg' || o.discipline === 'riesenslalom') p.discipline = o.discipline;
