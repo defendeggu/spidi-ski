@@ -1,4 +1,4 @@
-import { DISCIPLINE_NAMES, distinctLooks, NET, TRACKS, trackById, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { conditionsText, DISCIPLINE_NAMES, drawConditions, distinctLooks, NET, TRACKS, trackById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
 import { desktopHost } from '../desktop';
@@ -9,7 +9,7 @@ import type { App } from './app';
 import { raceHonour } from './honours';
 import { html, type SafeHtml } from './html';
 import { formatJump, formatTime } from './hud';
-import { disciplineToggle } from './menus';
+import { conditionsToggle, disciplineToggle } from './menus';
 import { seatedPlayers } from './players';
 
 type RoomMsg = Extract<ServerMsg, { type: 'room' }>;
@@ -134,6 +134,8 @@ export class NetworkSession {
       leave: () => this.net.send({ type: 'leave' }),
       start: () => this.net.send({ type: 'start' }),
       ready: () => this.net.send({ type: 'ready', ready: !own?.ready }),
+      weather: (el) => set({ weather: el.dataset.id as ConditionsChoice['weather'] }),
+      light: (el) => set({ light: el.dataset.id as ConditionsChoice['light'] }),
       disc: (el) => set({ discipline: el.dataset.id as Discipline }),
       track: (el) => {
         const def = trackById(el.dataset.id!);
@@ -143,9 +145,10 @@ export class NetworkSession {
   }
 
   private settingsHtml(s: RoomSettings, host: boolean): SafeHtml {
-    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''} · ${DISCIPLINE_NAMES[s.discipline]}</b> <span class="hint">(wählt der Host)</span></p>`;
+    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''} · ${DISCIPLINE_NAMES[s.discipline]}${conditionsText(s) && ` · ${conditionsText(s)}`}</b> <span class="hint">(wählt der Host)</span></p>`;
     return html`<div class="toggle"><span>Piste:</span>${TRACKS.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
-      ${disciplineToggle(trackById(s.trackId)?.disciplines ?? [], s.discipline)}`;
+      ${disciplineToggle(trackById(s.trackId)?.disciplines ?? [], s.discipline)}
+      ${conditionsToggle(s)}`;
   }
 
   // ---------------------------------------------------------------- race
@@ -160,6 +163,8 @@ export class NetworkSession {
     const devices = this.players();
     this.app.runGame({
       track, mode: 'race', discipline: m.settings.discipline, net: race,
+      // drawn by the server: the same for everybody
+      conditions: drawConditions(m.settings, Math.random),
       players: race.own.map((s) => ({ name: s.name, help: s.help, look: s.look, ace: s.ace, seat: s.idx, slot: devices[s.k].slot })),
     }, () => this.showMenu());
     audio.menuOk();

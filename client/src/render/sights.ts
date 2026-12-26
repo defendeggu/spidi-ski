@@ -46,7 +46,7 @@ export class Sights {
   readonly group = new THREE.Group();
   private readonly items: { dispose(): void }[] = [];
 
-  constructor(private readonly t: Track, course: Course, pad: Pad) {
+  constructor(private readonly t: Track, course: Course, pad: Pad, private readonly light = 1) {
     this.houses(freeHouses(t, course, pad));
     if (t.def.sectionBoards) for (const x of (t.def.sections ?? []).slice(1)) {
       const b = signBoard(t, x.name.toUpperCase(), x.at * t.length + BOARD.w, '#b5121b', 0xc8202a);
@@ -56,9 +56,10 @@ export class Sights {
     for (const w of t.def.walls ?? []) this.wall(w.at * t.length, w.length, w.side);
   }
 
-  private add(parts: THREE.BufferGeometry[], color: number) {
+  private add(parts: THREE.BufferGeometry[], color: number, glow = 0) {
     if (!parts.length) return;
-    const g = mergeGeometries(parts)!, m = new THREE.MeshLambertMaterial({ color });
+    const g = mergeGeometries(parts)!, m = new THREE.MeshLambertMaterial({ color, emissive: glow });
+    m.color.multiplyScalar(this.light);
     parts.forEach((p) => p.dispose());
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = mesh.receiveShadow = graphics !== 'low';
@@ -90,7 +91,8 @@ export class Sights {
     }
     this.add(base, 0xe9e4d8);
     this.add(wood, 0x9a6438);
-    this.add(glass, 0x24303f);
+    // somebody is at home at night
+    this.add(glass, 0x24303f, this.light < 1 ? 0xffb255 : 0);
     this.add(snow, 0xf2f6fc);
   }
 

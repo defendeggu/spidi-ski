@@ -1,5 +1,6 @@
 import { DEFAULT_TUNING, DT, PARK_TUNING, raceMs, speedOf, START_S, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
 import type { Game } from '../game';
+import { FLAKES } from '../render/snowfall';
 import { html, setHtml } from './html';
 
 /**
@@ -126,6 +127,7 @@ export class DebugOverlay {
       ...this.parkLines(),
       ...this.netLines(),
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
+      `Wetter  ${this.game.opts.conditions.weather} / ${this.game.opts.conditions.light}  Dunst ${this.game.view.air.haze}  Flocken ${this.game.view.air.flakes ? FLAKES : 0}`,
       `Tiere   ${this.wild(sk.pos)}`,
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,

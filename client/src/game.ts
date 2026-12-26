@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane,
-  type BotLevel, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
+  angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane,
+  type BotLevel, type Conditions, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
@@ -63,6 +63,8 @@ export interface GameOptions {
   /** layout of two players, touch steering */
   split2: Prefs['split2'];
   touchSteer: Prefs['touchSteer'];
+  /** weather and time of day (only the picture) */
+  conditions: Conditions;
   /** network race: common clock, the skiers of the other devices, results from the server */
   net?: NetRace;
   /** replay to race against */
@@ -200,11 +202,12 @@ export class Game {
   ) {
     this.sim = this.newSim();
     this.padHere = opts.players.map((p) => p.slot.pad !== null && p.slot.keys === null);
-    this.view = new TrackView(opts.track, this.sim.course);
+    this.view = new TrackView(opts.track, this.sim.course, opts.conditions);
+    this.snow.setLight(this.view.unlit);
     const scene = this.view.scene;
     scene.add(this.snow.points);
     const n = opts.players.length;
-    const solo = n === 1;
+    const solo = n === 1, extra = conditionsText(opts.conditions);
     this.rects = viewportRects(n, opts.split2 === 'side');
     // one shadow pass per viewport: with 3–4 fields only the skiers and buildings cast shadows
     if (n >= 3 && graphics !== 'high') this.view.setTreeShadows(false);
@@ -218,7 +221,7 @@ export class Game {
       const sk = this.sim.skiers[i];
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
       if (i === 0) cam.mode = input.prefs.camera;
-      const label = `${opts.track.name} · ${opts.track.park ? 'Tricks' : opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}`;
+      const label = `${opts.track.name} · ${opts.track.park ? 'Tricks' : opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}${extra && ` · ${extra}`}`;
       const named = !solo || !!opts.net;
       const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
@@ -241,6 +244,7 @@ export class Game {
       this.others.push(bot);
     }
     if (opts.ghost) this.ghost = new Ghost(opts.ghost, new Rider(scene, this.snow, 200, GHOST_LOOK, 0, true), opts.track.id, opts.discipline);
+    if (this.view.unlit < 1) for (const r of this.riders()) r.trail.dim(this.view.unlit);
     if (n === 3) {
       const rect: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
       this.overview = new Overview(hudLayer, rect);

@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.12.0] – 2026-12-26 · M18 Wetter und Nachtrennen
+
+### Neu
+- **Wetter**: klar, Schneefall oder Nebel. Im Nebel sieht man nur die nächsten Tore, die Pfeile darüber leuchten durch.
+- **Nachtrennen** unter Flutlicht, mit Mond und Sternen, beleuchteten Tribünen und Licht in den Häusern.
+- Beides wählt man bei der Piste und im Funpark, im Netzwerk wählt der Host. «Zufall» lost vor jedem Rennen neu aus, im Weltcup also für jede Piste. Das Einzelrennen übernimmt die letzte Wahl.
+
+### Hinweise
+- Wetter und Licht ändern nur das Bild. An der Physik ändert sich nichts: Zeiten, Medaillen, Rangliste und Ghosts gelten bei jedem Wetter.
+
 ## [1.11.0] – 2026-12-26 · M17 Siegerehrung
 
 ### Neu

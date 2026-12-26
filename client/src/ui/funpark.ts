@@ -1,8 +1,9 @@
-import { funpark, PARK_MEDALS, parkMedal } from '@spidi-ski/shared';
+import { funpark, PARK_MEDALS, parkMedal, type ConditionsChoice } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import type { App } from './app';
 import { html } from './html';
+import { conditionsToggle } from './menus';
 import { formatPoints, parkRuns } from './parkRuns';
 
 const MEDAL = { 1: '🥉', 2: '🥈', 3: '🥇' } as const;
@@ -29,10 +30,20 @@ export function showFunpark(app: App) {
       <p>🥇 ${formatPoints(PARK_MEDALS[3])} · 🥈 ${formatPoints(PARK_MEDALS[2])} · 🥉 ${formatPoints(PARK_MEDALS[1])} Punkte</p>
       ${runs.length ? html`<table class="result-table ranking"><tr><th></th><th>Name</th><th>Punkte</th><th>Bester Trick</th><th>Datum</th></tr>
         ${runs.slice(0, 5).map((r, i) => html`<tr class="${i ? '' : 'winner'}"><td>${i + 1}.</td><td>${r.name}</td><td>${formatPoints(r.points)}</td><td>${r.trick}</td><td>${swiss(r.date)}</td></tr>`)}</table>` : ''}
+      ${conditionsToggle(app.prefs)}
       <div class="row start-row"><button data-a="back">Zurück</button><span class="hint">${app.seats.count > 1 ? `${app.seats.count} Spieler · Splitscreen` : '1 Spieler'}</span>
         <button class="go" data-a="play" autofocus>Los geht's ▶</button></div>
     </div>`);
-  app.bind({ back: () => app.showLobby('funpark'), play: () => app.startPark() });
+  const choose = (fn: (id: string) => void) => (el: HTMLElement) => {
+    fn(el.dataset.id!);
+    app.savePrefs();
+    showFunpark(app);
+  };
+  app.bind({
+    weather: choose((id) => (app.prefs.weather = id as ConditionsChoice['weather'])),
+    light: choose((id) => (app.prefs.light = id as ConditionsChoice['light'])),
+    back: () => app.showLobby('funpark'), play: () => app.startPark(),
+  });
 }
 
 /** Result of a run, most points first; `places`: place on the list of this device per result, 0 = none. */

@@ -1,3 +1,4 @@
+import { parseConditions, type ConditionsChoice } from './conditions';
 import { cleanName } from './names';
 import { parseLook, type Look } from './profile';
 import { MAX_REPLAY_TICKS } from './replay';
@@ -40,7 +41,8 @@ export interface NetPlayer {
   ace?: boolean;
 }
 
-export interface RoomSettings {
+/** weather and light as the host chose them; in the message `start` as they were drawn */
+export interface RoomSettings extends ConditionsChoice {
   trackId: string;
   discipline: Discipline;
 }
@@ -170,7 +172,8 @@ export function parseSettings(v: unknown): RoomSettings | null {
   const def = o && typeof o.trackId === 'string' ? trackById(o.trackId) : undefined;
   if (!o || !def) return null;
   const discipline = def.disciplines.find((d) => d === o.discipline);
-  return discipline ? { trackId: def.id, discipline } : null;
+  const conditions = parseConditions(o);
+  return discipline && conditions ? { trackId: def.id, discipline, ...conditions } : null;
 }
 
 /** Reads a message from a client; null for everything that does not follow the protocol exactly. */

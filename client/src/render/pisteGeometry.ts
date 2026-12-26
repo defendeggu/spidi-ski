@@ -17,9 +17,9 @@ function gridIndex(rows: number, cols: number) {
 
 /**
  * The groomed piste as a mesh. uv = metres across and along (for the grooves, see snowMaterial.ts),
- * `across` = unit vector to the right.
+ * `across` = unit vector to the right. `light`: brightness per place, kept in the vertex colours.
  */
-export function pisteGeometry(t: Track) {
+export function pisteGeometry(t: Track, light?: (s: number, d: number) => number) {
   // rows every 2 m, every sample on a kicker so the lip stays sharp
   // narrow kickers need a finer grid across, too
   const ds = 2, cols = t.jumps.some((j) => j.half < Infinity) ? 60 : 10;
@@ -29,7 +29,7 @@ export function pisteGeometry(t: Track) {
   for (const j of t.jumps) for (let s = Math.ceil(j.start); s <= j.end + TRACK_DS; s += TRACK_DS) rowS.push(s);
   rowS.push(t.length);
   const sorted = [...new Set(rowS.map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
-  const pos: number[] = [], uv: number[] = [], across: number[] = [];
+  const pos: number[] = [], uv: number[] = [], across: number[] = [], col: number[] = [];
   const right = new THREE.Vector3();
   for (const s of sorted) {
     const w = t.widthAt(s);
@@ -41,12 +41,14 @@ export function pisteGeometry(t: Track) {
       pos.push(p.x, p.y + PISTE_LIFT, p.z);
       uv.push(d, s);
       across.push(right.x, right.y, right.z);
+      if (light) col.push(...new Array<number>(3).fill(light(s, d)));
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('across', new THREE.Float32BufferAttribute(across, 3));
+  if (light) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(gridIndex(sorted.length, cols));
   g.computeVertexNormals();
   return g;

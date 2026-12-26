@@ -388,6 +388,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M15 Beaver Creek wie in echt | 1.9.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M16 Android-App und Update-Knopf | 1.10.0 | 🟡 umgesetzt, Test auf eigenem Android-Gerät und eigenem Windows offen |
 | M17 Siegerehrung | 1.11.0 | 🟡 umgesetzt, Freigabe des Films durch Adrian offen |
+| M18 Wetter und Nachtrennen | 1.12.0 | 🟡 umgesetzt, Sicht, Bild und Bildrate auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -524,10 +525,17 @@ Idee von Adrian vom 2026-12-23.
 - Nur Darstellung: Simulation, Zeiten und Ghosts bleiben unberührt
 **Abnahme**: Film nach Einzelrennen, Splitscreen, Weltcup und Netzwerk, überspringbar; Freigabe durch Adrian auf echter Grafikkarte.
 
+### M18 – Wetter und Nachtrennen (1.12.0)
+- Wetter klar, Schneefall oder Nebel, Tag oder Nacht, je mit «Zufall» (`shared/src/conditions.ts`). Wahl bei der Piste und im Funpark, im Netzwerk durch den Host; der Server lost aus, damit alle dasselbe sehen
+- **Nur Darstellung**: Die Simulation kennt das Wetter nicht. Sonst wären Zeiten, Medaillen, Rangliste und Ghosts nicht mehr vergleichbar
+- Alle Farben, Lichter und Sichtweiten in einer Tabelle (`client/src/render/atmosphere.ts`). Tore bleiben aus 80 m bei jedem Wetter erkennbar (Test)
+- Flutlicht: Masten hinter den Netzen (`floodPlan.ts`). Ihr Licht liegt in den Farben von Schnee, Bäumen und Felsen, denn Dutzende echte Lampen wären zu teuer; Schatten wirft eine einzige Lichtquelle
+- Schneefall: ein Würfel voller Flocken, der sich um jede Kamera wiederholt, gerechnet auf der Grafikkarte
+**Abnahme**: Alle sechs Kombinationen auf jeder Piste, im Splitscreen und Netzwerk; höchstens 10 % mehr Bildzeit; Freigabe durch Adrian auf echter Grafikkarte.
+
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
 - Funpark: Computergegner, Netzwerk und Server-Rangliste nach Punkten
-- Wetter (Schneefall, Nebel), Nachtrennen
 - Kinder-Hilfsmodus erweitert, Freischaltungen
 - WebGPU-Renderer
 

@@ -155,7 +155,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
         if (!r.finishMs || run.slot.help || run.slot.ace) continue;
         if (r.bestJump) jumps.add({ name: publicName(run.slot.name), trackId: settings.trackId, m: r.bestJump, online: true });
         board.add({
-          name: publicName(run.slot.name), ...settings, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
+          name: publicName(run.slot.name), trackId: settings.trackId, discipline: settings.discipline, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
           replay: replayOf(run.sim, 0, run.slot.lane),
         });
       }
