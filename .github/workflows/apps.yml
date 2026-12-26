@@ -128,6 +128,7 @@ jobs:
       - name: Installieren und starten
         run: |
           node server/dist/index.cjs > server.log 2>&1 &
+          curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8092/health || { cat server.log; exit 1; }
           node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092 $(ls android/release/*.apk | grep -v -- '-test.apk$' || true)
 
       - uses: actions/upload-artifact@v7

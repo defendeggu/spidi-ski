@@ -5,12 +5,14 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
@@ -52,7 +54,7 @@ public class MainActivity extends Activity {
     private static final long BACK_MS = 2_500;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable serverTimeout = this::serverFailed;
+    private final Runnable serverTimeout = () -> serverFailed("keine Antwort");
     private WebView web;
     /** origin of the server whose page is shown, null while the app's own game runs */
     private String server;
@@ -120,7 +122,7 @@ public class MainActivity extends Activity {
             }
             String origin = origin(url);
             if (origin == null) return true;
-            if (HOST.equals(url.getHost()) || origin.equals(server)) return false;
+            if (HOST.equals(url.getHost()) || isServer(url)) return false;
             // credits, GitHub, download of the APK: the normal browser
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, url));
@@ -131,8 +133,9 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onPageCommitVisible(WebView view, String url) {
-            handler.removeCallbacks(serverTimeout);
+        public void onPageStarted(WebView view, String url, Bitmap icon) {
+            // the server has answered; building the page may take its time on a slow device
+            if (isServer(Uri.parse(url))) handler.removeCallbacks(serverTimeout);
         }
 
         @Override
@@ -143,14 +146,13 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-            if (request.isForMainFrame() && !HOST.equals(request.getUrl().getHost())) serverFailed();
+            if (request.isForMainFrame() && isServer(request.getUrl())) serverFailed(error.getErrorCode() + " " + error.getDescription());
         }
 
         @Override
         public void onReceivedSslError(WebView view, SslErrorHandler ssl, SslError error) {
             ssl.cancel();
-            String origin = origin(Uri.parse(error.getUrl()));
-            if (origin != null && origin.equals(server)) serverFailed();
+            if (isServer(Uri.parse(error.getUrl()))) serverFailed("Zertifikat " + error.getPrimaryError());
         }
 
         @Override
@@ -164,7 +166,16 @@ public class MainActivity extends Activity {
     private void openHome(String query) {
         handler.removeCallbacks(serverTimeout);
         server = null;
-        web.loadUrl(HOME + query);
+        load(HOME + query);
+    }
+
+    /** Not from within a callback of the WebView, which is still busy with the old address. */
+    private void load(String url) {
+        handler.post(() -> web.loadUrl(url));
+    }
+
+    private boolean isServer(Uri url) {
+        return server != null && server.equals(origin(url));
     }
 
     private void openServer(String address) {
@@ -175,11 +186,12 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(serverTimeout);
         // the system would wait for minutes if nobody has this address
         handler.postDelayed(serverTimeout, SERVER_MS);
-        web.loadUrl(origin + "/");
+        load(origin + "/");
     }
 
-    private void serverFailed() {
+    private void serverFailed(String why) {
         if (server == null) return;
+        Log.w("SpidiSki", server + ": " + why);
         web.stopLoading();
         openHome("?server=weg");
     }

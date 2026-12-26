@@ -111,6 +111,7 @@ try {
   console.log(`FEHLER: ${e.message}`);
   try {
     shot('fehler');
+    console.log(adb('logcat', '-d', '-s', 'SpidiSki', 'chromium', 'AndroidRuntime').slice(-6000));
     console.log(adb('logcat', '-d', '-t', '300', '*:W').slice(-12_000));
   } catch {
     /* no device any more */
