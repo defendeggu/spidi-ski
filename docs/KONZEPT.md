@@ -385,6 +385,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M12 Wildtiere und Jubel | 1.6.0 | 🟡 umgesetzt, Jubel und Glocken von Adrian freigegeben; Bildrate auf echten Geräten offen |
 | M13 Chuenisbärgli wie in echt | 1.7.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M14 Funpark | 1.8.0 | 🟡 umgesetzt, Fahrgefühl der Tricks und zwei Gamepads über mehrere Rennen offen |
+| M15 Beaver Creek wie in echt | 1.9.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | Android-Version (APK) | – | ⬜ geplant |
 | Update-Knopf (Windows, Docker) | – | ⬜ geplant |
 
@@ -495,6 +496,14 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Physik der Rennpisten unverändert: Zeiten und Ghosts bleiben gültig
 - Gamepads behalten ihren Platz, wenn eines kurz ausfällt; das Spiel hält an und meldet es
 **Abnahme**: Jede Spur ist ohne Sturz fahrbar, auch in der Hocke (Test); Tricks und Fahrgefühl von Adrian freigegeben; zwei Rennen nacheinander mit PS3- und Logitech-Pad.
+
+### M15 – Beaver Creek wie in echt (1.9.0)
+- Rennlinie, Pistenrand und Marken aus dem Streckenplan des Veranstalters, eingepasst über drei Lifte (OpenStreetMap) und den Waldrand im Luftbild des USGS; oben der Flyway aus OpenStreetMap
+- 12 Stellen mit Namen, sechs Sprünge auf den Höhen des offiziellen Längsprofils. Drei Stellen, die nach heutigen Rennfahrern heissen, fehlen absichtlich
+- Fehler im Import behoben: Der Höhendienst des USGS verzerrt den Ausschnitt ohne `adjustAspectRatio=false`
+- Wald und Häuser aus OpenStreetMap, Querneigung am Talon und im Abyss, Hügel statt Gebirge im Hintergrund
+- `PHYSICS` 8: Ghosts werden ungültig, in Beaver Creek beginnen die Zeiten neu
+**Abnahme**: Länge, Höhen der Abschnitte und der Sprünge wie beim Veranstalter (Test), Bot fährt alle Disziplinen ohne Sturz und Torfehler; Fahrgefühl von Adrian freigegeben.
 
 ### Geplant (Wünsche von Adrian, 2026-12-26)
 - **Android-Version**: Der Release-Workflow baut neben dem Windows-Installer auch eine APK-Datei. Zu klären: Verpackung der Web-App, Signaturschlüssel, Adresse des Servers für Netzwerk und Rangliste

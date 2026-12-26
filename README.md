@@ -9,7 +9,7 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.7.1 (Meilensteine M0 bis M13)
+## Stand: Version 1.9.0 (Meilensteine M0 bis M15)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -132,7 +132,7 @@ npm run dist              # Installer bauen, nur unter Windows
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0).
 
 **Release erstellen:**
 
@@ -148,6 +148,7 @@ und CHANGELOG nicht zusammen, bricht er ab.
 
 - **Linien, Wald und Häuser**: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Die daraus erzeugten Daten in `shared/src/tracks/geo/` stehen ebenfalls unter der ODbL.
 - **Höhen**: swisstopo, swissALTI3D (Wengen, Adelboden) · Land Tirol, Geländemodell, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), vereinfacht (Kitzbühel) · USGS 3DEP (Beaver Creek)
+- **Beaver Creek**: Rennlinie, Sprünge und Namen nach dem Streckenplan des Veranstalters eingemessen, abgeglichen mit dem Luftbild des USGS (NAIP)
 
 ## Aufnahmen
 
