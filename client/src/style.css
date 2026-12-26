@@ -152,6 +152,8 @@ kbd { background: #eef4ff; color: #111; border-radius: 3px; padding: 1px 6px; fo
 .version { position: absolute; right: 14px; bottom: 10px; color: rgba(255, 255, 255, 0.85); font-size: 12px; text-shadow: 0 1px 2px #0a2040; }
 .credits { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 .credits-head { line-height: 1.7; }
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.update .opts { margin: 0; }
 
 /* ------------------------------------------------------------ piste choice */
 small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1px 6px; border-radius: 3px; margin-left: 8px; font-style: normal; vertical-align: 3px; }

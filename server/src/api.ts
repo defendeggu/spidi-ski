@@ -10,6 +10,7 @@ import { JumpBoard } from './jumpBoard';
 import { Leaderboard } from './leaderboard';
 import { ReplayVerifier } from './replayVerify';
 import type { Run } from './run';
+import { ServerUpdater, type UpdateOptions } from './update';
 
 /** the replays of a race (four players, three computer opponents), far longer than any real one */
 const MAX_BODY = 1024 * 1024;
@@ -21,6 +22,7 @@ export interface ApiOptions {
   dataDir: string;
   profiles: boolean;
   ip: (req: IncomingMessage) => string;
+  update?: UpdateOptions;
 }
 
 class HttpError extends Error {
@@ -30,7 +32,8 @@ class HttpError extends Error {
 }
 
 /** Permanent data under /api/: leaderboard, ghosts and profiles (concept 6.3, 6.4). */
-export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
+export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOptions) {
+  const updater = new ServerUpdater(dataDir, update);
   const board = new Leaderboard(dataDir);
   const jumps = new JumpBoard(dataDir);
   const verifier = new ReplayVerifier(board, jumps);
@@ -114,6 +117,15 @@ export function createApi({ dataDir, profiles: profilesOn, ip }: ApiOptions) {
         profiles.value = profiles.value.filter((x) => x.id !== id);
         profiles.save();
         return { ok: true };
+      }
+      case 'GET /api/update':
+        return updater.info();
+      case 'POST /api/update': {
+        const { password } = ((await change(req)) ?? {}) as { password?: unknown };
+        if (!updater.info().canUpdate) throw new HttpError(403, 'Updates über die Seite sind auf diesem Server nicht eingerichtet');
+        if (!updater.allows(password)) throw new HttpError(403, 'Das Passwort stimmt nicht');
+        updater.start();
+        return updater.info();
       }
       default:
         throw new HttpError(404, 'Nicht gefunden');

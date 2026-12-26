@@ -3,13 +3,13 @@
 Ski-Abfahrtsrennen im Browser – Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race)
 und [Spidi Run](https://github.com/defendeggu/spidi-run), im gleichen Stil und mit der gleichen Technik:
 Three.js, TypeScript, Vite, Node, Docker, Splitscreen für bis zu 4 Spieler, Netzwerk für bis zu 8, Gamepad (PlayStation & Xbox).
-Spielbar im Browser oder als [Windows-App](#windows-app).
+Spielbar im Browser, als [Windows-App](#windows-app) oder als [Android-App](#android-app).
 
 Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · [Offene Punkte](docs/OFFENE-PUNKTE.md)
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.9.1 (Meilensteine M0 bis M15)
+## Stand: Version 1.10.0 (Meilensteine M0 bis M16)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
@@ -93,7 +93,22 @@ Für Windows gibt es Spidi Ski als normale App. Spiel und Server laufen in einem
 - **Netzwerk-Rennen:** Die App ist auch der Server. Fragt die Windows-Firewall beim ersten Start, private Netzwerke zulassen.
   Die Netzwerk-Lobby zeigt die Adresse, die die anderen Geräte im Browser öffnen. Ist Port 8092 belegt, nimmt die App den nächsten freien.
 - **Rangliste, Profile und Einstellungen** liegen unter `%APPDATA%\Spidi Ski` und bleiben bei Updates und beim Deinstallieren erhalten.
-- **Update:** die neue Setup-Datei einfach darüber installieren.
+- **Update:** im Hauptmenü unter **Credits → Nach Update suchen**. Die App lädt den Installer von GitHub, prüft die Prüfsumme,
+  installiert und startet neu. Von Hand geht es auch: die neue Setup-Datei einfach darüber installieren.
+
+## Android-App
+
+Für Handys und Tablets ab Android 7. Das Spiel steckt in der App: Einzelrennen, Splitscreen, Weltcup, Funpark und Training gehen ohne Internet.
+
+1. Bei den [Releases](https://github.com/defendeggu/spidi-ski/releases) auf dem Gerät die Datei `Spidi-Ski-<Version>.apk` herunterladen und öffnen.
+2. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: erlauben und die Installation bestätigen.
+
+- **Netzwerk, Rangliste und Profile** kommen von einem eigenen Server im gleichen Netz (Windows-App oder Docker):
+  im Hauptmenü **Server** öffnen und dessen Adresse eingeben, zum Beispiel `192.168.1.20:8092`.
+- Namen, Einstellungen und Bestzeiten speichert das Gerät für die App und für jeden Server getrennt.
+- Die Zurück-Taste wirkt wie `Esc`: Pause, ein Menü zurück; im Hauptmenü zweimal drücken beendet das Spiel.
+- **Update:** Credits → Nach Update suchen. Die neue APK öffnet sich im Browser und wird darüber installiert.
+- Bleibt der Bildschirm leer, ist «Android System WebView» zu alt (ab Version 111): im Play Store aktualisieren.
 
 ## Mit Docker starten
 
@@ -107,6 +122,21 @@ Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket
 
 Rangliste, Replays und Profile liegen in `./data`. `PROFILES=off` schaltet Profile auf dem Server aus, zum Beispiel
 im Internet: Wer die Seite öffnet, sieht sonst die Namen und kann die Profile ändern.
+
+**Update aus den Credits** (Linux mit systemd): Der Container darf sich nicht selbst ersetzen und bekommt keinen Zugriff auf Docker.
+Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
+
+```bash
+scripts/update-docker.sh install   # legt Port und Passwort in .env ab und richtet einen Dienst des Benutzers ein
+docker compose up -d --build       # der Server lernt das Passwort (UPDATE_PASSWORD in .env)
+```
+
+Danach zeigt **Credits → Nach Update suchen** ein Passwortfeld. Der Helfer holt das neueste Release von GitHub, baut es
+samt Tests in einem eigenen Ordner und startet den Server neu. Startet die neue Version nicht, läuft die alte weiter.
+Ohne Passwort oder ohne Helfer ist der Knopf für den Server ausgeschaltet; er zeigt dann nur, ob es eine neue Version gibt.
+`scripts/update-docker.sh run` aktualisiert von der Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz
+unverschlüsselt über die Leitung: im Internet nur hinter HTTPS verwenden. Der Arbeitsordner selbst bleibt auf seinem Stand;
+vor einem Build von Hand `git pull`.
 
 Entwicklung (Node 22):
 
@@ -129,10 +159,18 @@ npm start                 # App lokal starten, auch unter Linux und macOS
 npm run dist              # Installer bauen, nur unter Windows
 ```
 
+Android-App (`android/`, dünne Hülle in Java ohne Bibliotheken und ohne Gradle; braucht JDK, `zip` und das Android-SDK in `ANDROID_HOME`):
+
+```bash
+npm run build                  # die App enthält client/dist
+node android/build.mjs --test  # android/release/Spidi-Ski-<Version>-test.apk mit Wegwerf-Schlüssel
+node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf auf Gerät oder Emulator, Server muss laufen
+```
+
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0).
 
 **Release erstellen:**
 
@@ -141,8 +179,18 @@ Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, 
 2. Im [CHANGELOG](CHANGELOG.md) einen Abschnitt `## [X.Y.Z]` schreiben. Er wird zum Text des Releases.
 3. Nach dem Merge den Tag pushen: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 
-Der Workflow **Windows-App** baut und testet dann den Installer und hängt ihn ans GitHub-Release. Passen Tag, Version
-und CHANGELOG nicht zusammen, bricht er ab.
+Der Workflow **Apps** baut und testet dann den Windows-Installer und die APK und erstellt damit das GitHub-Release. Passen Tag,
+Version und CHANGELOG nicht zusammen, bricht er ab.
+
+**Signaturschlüssel der APK:** Android installiert ein Update nur, wenn es mit dem gleichen Schlüssel signiert ist. Er liegt als
+Secret `ANDROID_KEYSTORE_BASE64` mit `ANDROID_KEYSTORE_PASSWORD` im GitHub-Repo, nie im Code. Eine Sicherungskopie ausserhalb von GitHub
+ist Pflicht: Geht der Schlüssel verloren, müssen alle die App deinstallieren und neu installieren. Einmalig erzeugen (Alias `spidi-ski`):
+
+```bash
+keytool -genkeypair -keystore spidi-ski.p12 -storetype PKCS12 -alias spidi-ski -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Spidi Ski"
+base64 -w0 spidi-ski.p12 | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
 
 ## Geodaten der Originalpisten
 

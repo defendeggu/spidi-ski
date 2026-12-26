@@ -11,9 +11,15 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
       # off: keine Spielerprofile auf dem Server
       PROFILES: ${PROFILES:-on}
+      # Update-Knopf in den Credits: Passwort (mind. 8 Zeichen, leer: ausgeschaltet).
+      # Braucht den Helfer auf dem Host: scripts/update-docker.sh install
+      UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}
+      UPDATE_DIR: /app/update
     volumes:
       # permanente Daten (leaderboard.json, replays/, profiles.json; git-ignoriert)
       - ./data:/app/data
+      # Stand des Updates, schreibt nur der Helfer auf dem Host
+      - ./update:/app/update:ro
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true
     tmpfs:

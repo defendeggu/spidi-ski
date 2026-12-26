@@ -7,8 +7,17 @@ data/*
 !data/*.template.json
 !data/.gitkeep
 
-# Windows-App: Build-Ergebnisse
+# Stand des Updates (schreibt scripts/update-docker.sh)
+update/*
+!update/.gitkeep
+
+# Apps: Build-Ergebnisse und Signaturschlüssel
 desktop/release
+android/build
+android/release
+*.keystore
+*.jks
+*.p12
 
 # lokale Umgebung (z. B. SPIDI_SKI_PORT für docker compose)
 .env

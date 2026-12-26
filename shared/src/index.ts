@@ -24,3 +24,4 @@ export * from './net/clock';
 export * from './net/remote';
 export * from './sim/sim';
 export * from './sim/bot';
+export * from './update';

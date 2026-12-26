@@ -65,7 +65,7 @@ export class MenuNav {
       const dir: Dir | null = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, Dir>)[e.code] ?? null;
       const el = document.activeElement;
       // text fields and sliders keep left / right, selects keep all arrows
-      const ownsSideways = el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'range');
+      const ownsSideways = el instanceof HTMLInputElement && ['text', 'password', 'range'].includes(el.type);
       if (dir && !(el instanceof HTMLSelectElement) && !(ownsSideways && (dir === 'left' || dir === 'right'))) {
         e.preventDefault();
         this.move(dir);

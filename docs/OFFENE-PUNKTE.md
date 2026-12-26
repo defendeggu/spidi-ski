@@ -132,6 +132,8 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Funpark: Fahrgefühl der Tricks, Höhe der Schanzen, Punkte für die Medaillen (Abnahme M14). Regler unter `?debug=1`.
 - [ ] Beaver Creek fahren, vor allem Talon, Golden Eagle und Red Tail (Abnahme M15).
 - [ ] Ghost «eigene Bestzeit»: Nach einer Fahrt ins Ziel fährt er im nächsten Rennen mit (Fehler vom 2026-12-26, behoben in 1.8.1).
+- [ ] Android-App auf einem eigenen Handy oder Tablet: Touch, Neigen, Gamepad, Ton, Bildrate, Verbindung zum eigenen Server (Abnahme M16). Start und Bedienung prüft GitHub Actions im Emulator.
+- [ ] Update-Knopf auf dem eigenen Windows und mit Docker (Abnahme M16). Geht erst ab der Version nach 1.10.0, weil 1.10.0 die erste mit dem Knopf ist.
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.
