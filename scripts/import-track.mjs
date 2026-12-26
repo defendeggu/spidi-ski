@@ -17,7 +17,7 @@ const AGENT = 'ski-track-import/1.0';
 const TIMEOUT_MS = 45_000;
 
 /** OSM ways in riding order; `top`/`bottom`: heights of the start and the finish of the race, the line is cut there (m a.s.l.);
- * `tail`: race line [lat, lon] that leaves the ways at its first point; `lift`: way of a chair lift that crosses the piste. */
+ * `tail`: race line [lat, lon] that leaves the ways at its first point, `tailSource`: where it comes from; `lift`: way of a chair lift that crosses the piste. */
 const PISTES = {
   streif: { ways: [1037424943, 229220048, 956695993, 229220044, 229220049, 183009202, 1472105874, 956695997, 320430167, 547439924], bottom: 805, heights: 'tirol', surroundings: true },
   lauberhorn: { ways: [52331677, 670568315, 670568314], bottom: 1287, heights: 'swisstopo' },
@@ -25,8 +25,16 @@ const PISTES = {
     ways: [1485484361, 475945568], bottom: 1310, heights: 'swisstopo', surroundings: true, lift: 148806183,
     // the map shows the way round for tourists; measured on a photo of the race with a camera fitted to the houses
     tail: [[46.480701, 7.554079], [46.480899, 7.554157], [46.481061, 7.554313], [46.48116, 7.554534], [46.481196, 7.554834], [46.481187, 7.555159], [46.481151, 7.555537], [46.481115, 7.555967], [46.481079, 7.556787], [46.48107, 7.557243], [46.481061, 7.557568]],
+    tailSource: 'Schluss nach einem Foto des Rennens eingemessen',
   },
-  'beaver-creek': { ways: [779439402, 328691359, 1560057116, 1560057120], top: 3483, bottom: 2730, heights: 'usgs' },
+  'beaver-creek': {
+    ways: [779439402], top: 3478, bottom: 2730, heights: 'usgs', surroundings: true,
+    // the start house stands at 3483 m: the ground below its ramp; above it lies the exit of the lift
+    // below the Flyway the race leaves the trails of the map: measured on the course map of the organiser, fitted
+    // to the lifts and to the edge of the forest on the aerial image of the USGS
+    tail: [[39.568012, -106.509983], [39.568153, -106.51012], [39.568324, -106.510193], [39.568493, -106.510275], [39.568655, -106.510377], [39.56882, -106.510468], [39.568985, -106.510563], [39.569148, -106.510663], [39.569314, -106.510754], [39.569485, -106.510823], [39.569661, -106.510875], [39.569833, -106.510943], [39.569989, -106.511057], [39.570131, -106.511202], [39.570279, -106.511333], [39.570447, -106.511416], [39.570625, -106.511452], [39.570805, -106.511461], [39.570983, -106.511486], [39.571162, -106.511517], [39.571338, -106.511562], [39.571487, -106.511689], [39.571584, -106.511884], [39.571645, -106.512103], [39.571699, -106.512325], [39.571771, -106.512538], [39.571885, -106.512717], [39.572039, -106.512836], [39.572209, -106.512913], [39.572378, -106.512993], [39.57254, -106.513095], [39.572694, -106.513215], [39.572838, -106.513354], [39.572978, -106.513502], [39.573132, -106.51362], [39.573309, -106.513652], [39.573483, -106.513594], [39.573659, -106.513548], [39.573833, -106.513594], [39.573984, -106.513721], [39.57411, -106.513887], [39.574223, -106.514067], [39.574339, -106.514246], [39.574469, -106.514407], [39.574621, -106.51453], [39.574792, -106.514602], [39.57497, -106.51464], [39.575144, -106.514694], [39.575276, -106.514846], [39.575335, -106.515065], [39.575372, -106.515292], [39.575444, -106.515505], [39.575564, -106.515677], [39.575712, -106.515809], [39.57587, -106.51592], [39.576024, -106.516041], [39.576155, -106.516199], [39.576232, -106.516408], [39.576251, -106.516639], [39.576238, -106.516871], [39.576199, -106.517098], [39.576133, -106.517314], [39.576055, -106.517524], [39.576021, -106.51775], [39.576082, -106.517967], [39.5762, -106.518142], [39.576336, -106.518295], [39.576459, -106.518464], [39.576568, -106.51865], [39.576685, -106.518826], [39.576774, -106.519028], [39.576831, -106.519248], [39.576895, -106.519465], [39.576981, -106.51967], [39.577089, -106.519856], [39.577222, -106.520012], [39.577378, -106.520128], [39.577545, -106.520214], [39.577716, -106.520288], [39.577877, -106.520392], [39.57804, -106.520491], [39.578208, -106.520576], [39.578382, -106.520633], [39.578561, -106.520661], [39.578741, -106.52068], [39.578918, -106.52072], [39.579087, -106.5208], [39.579253, -106.52089], [39.579423, -106.520964], [39.579588, -106.52106], [39.579743, -106.521178], [39.579885, -106.52132], [39.580013, -106.521483], [39.580129, -106.521661], [39.580246, -106.521838], [39.580391, -106.521975], [39.580565, -106.522026], [39.580745, -106.522009], [39.580923, -106.521974], [39.581101, -106.521986], [39.581263, -106.522086], [39.581401, -106.522235], [39.581541, -106.522382], [39.5817, -106.52249], [39.581873, -106.522553], [39.582051, -106.522584], [39.582231, -106.522607], [39.582404, -106.522667], [39.582549, -106.522801], [39.58266, -106.522984], [39.582757, -106.523181], [39.582859, -106.523372], [39.582983, -106.523541], [39.583131, -106.523674], [39.583291, -106.523778], [39.583455, -106.523874], [39.58362, -106.52397], [39.583784, -106.524066], [39.583948, -106.524161]],
+    tailSource: 'unterhalb des Flyway nach dem Streckenplan des Veranstalters eingemessen',
+  },
 };
 const SOURCES = {
   tirol: 'Land Tirol, Geländemodell 5 m (CC BY 4.0)',
@@ -157,6 +165,8 @@ const HEIGHTS = {
     }),
   usgs: (points) => raster(points, 86000, ([w, s, e, n], width, height) => `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?${new URLSearchParams({
     bbox: [w, s, e, n].join(','), bboxSR: '4326', imageSR: '4326', size: `${width},${height}`, format: 'tiff', pixelType: 'F32', interpolation: 'RSP_BilinearInterpolation', compression: 'None', f: 'image',
+    // otherwise the server stretches the box to the shape of the image and the heights lie in the wrong place
+    adjustAspectRatio: 'false',
   })}`),
   tirol: (points) => raster(points, 75300, (box, width, height) => `https://gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WCSServer?${new URLSearchParams({
     SERVICE: 'WCS', REQUEST: 'GetCoverage', VERSION: '1.0.0', COVERAGE: '1', CRS: 'EPSG:4326', BBOX: box.join(','), WIDTH: String(width), HEIGHT: String(height), FORMAT: 'GeoTIFF',
@@ -295,7 +305,7 @@ function relax(line) {
 const r1 = (v) => Math.round(v * 10) / 10;
 
 async function importPiste(id, geo) {
-  const { ways, heights, top = Infinity, bottom = 0, surroundings: around, tail, lift } = PISTES[id];
+  const { ways, heights, top = Infinity, bottom = 0, surroundings: around, tail, tailSource, lift } = PISTES[id];
   const missing = [...ways, ...(lift ? [lift] : [])].filter((w) => !geo.has(w));
   if (missing.length) throw new Error(`Wege fehlen in OSM: ${missing.join(', ')}`);
   const at = projection(geo.get(ways[0])[0]);
@@ -329,7 +339,7 @@ async function importPiste(id, geo) {
   const len = mid.reduce((sum, p, i) => sum + (i ? dist(p, mid[i - 1]) : 0), 0);
   const rows = chunks(h, nx).map((row) => `    ${row.join(',')},`).join('\n');
   writeFileSync(fileURLToPath(new URL(`../shared/src/tracks/geo/${id}.ts`, import.meta.url)), `// Erzeugt von scripts/import-track.mjs, nicht von Hand ändern.
-// Linie: © OpenStreetMap-Mitwirkende (ODbL 1.0), Wege ${ways.join(', ')}${tail ? '; Schluss nach einem Foto des Rennens eingemessen' : ''}
+// Linie: © OpenStreetMap-Mitwirkende (ODbL 1.0), Wege ${ways.join(', ')}${tail ? `; ${tailSource}` : ''}
 // Höhen: ${SOURCES[heights]}
 import type { GeoData } from '../../trackSchema';
 

@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.9.0] – 2026-12-26 · M15 Beaver Creek wie in echt
+
+### Neu
+- **Beaver Creek** folgt der Rennlinie der Männer-Abfahrt, eingemessen auf dem Streckenplan des Veranstalters: flacher Flyway durch den Wald, über den Brink in den Steilhang, die hängende Rechtskurve am Talon und die Senke Abyss.
+- **Die sechs Sprünge** Peregrine, Goshawk, Screech Owl, Golden Eagle, Harrier und Red Tail liegen auf den Höhen des offiziellen Längsprofils.
+- 12 Stellen mit Namen, im Rennen eingeblendet und auf Tafeln an der Piste.
+- Wald und Häuser aus OpenStreetMap, im Hintergrund bewaldete Hügelzüge statt Felszacken.
+
+### Behoben
+- **Höhen in Beaver Creek**: Der Höhendienst hatte den Kartenausschnitt verzerrt, das Gelände lag bis zu 60 m daneben. Die anderen Originalpisten sind nicht betroffen.
+
+### Hinweise
+- In Beaver Creek beginnen Bestzeiten und Rangliste neu, weil die Strecke eine andere ist.
+- Zeiten auf den anderen Pisten bleiben. Alle Ghosts werden ungültig; die nächste Fahrt ins Ziel wird der neue.
+
 ## [1.8.1] – 2026-12-26
 
 ### Behoben

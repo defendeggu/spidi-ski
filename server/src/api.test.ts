@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, parseSubmission, replaySim, roundJump, Sim, TRACKS, unpackInput, verifyRace,
+  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, parseSubmission, replaySim, roundJump, Sim, timesSince, TRACKS, unpackInput, verifyRace,
   type BoardEntry, type JumpEntry, type Replay, type Submission, type SubmitResult,
 } from '@spidi-ski/shared';
 import { createApp } from './app';
@@ -127,7 +127,7 @@ describe('leaderboard (concept 6.3)', () => {
 
   it('times from before a course was set anew stay in the file, but do not count', () => {
     const d = mkdtempSync(join(dir, 'neu-')), file = join(d, 'leaderboard.json');
-    const old = (discipline: string, id: string) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, name: 'Alt', trackId: 'chuenisbaergli', discipline, ms: 61000, splits: [], missed: 0, date: '2026-12-24', online: false, physics: PHYSICS - 1, ghost: false });
+    const old = (discipline: string, id: string) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, name: 'Alt', trackId: 'chuenisbaergli', discipline, ms: 61000, splits: [], missed: 0, date: '2026-12-24', online: false, physics: timesSince('chuenisbaergli', 'riesenslalom') - 1, ghost: false });
     writeFileSync(file, JSON.stringify({ version: 1, entries: [old('riesenslalom', '1'), old('abfahrt', '2')] }));
     const b = new Leaderboard(d);
     expect(b.top('chuenisbaergli', 'riesenslalom')).toEqual([]);
