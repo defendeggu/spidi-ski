@@ -64,7 +64,7 @@ const smooth = (t: number) => {
 };
 
 /** pitch forwards, then roll, then yaw */
-function turn(pitch: number, roll: number, yaw = 0) {
+export function turn(pitch: number, roll: number, yaw = 0) {
   const q = new THREE.Quaternion().setFromAxisAngle(Y, yaw);
   q.multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
   return q.multiply(new THREE.Quaternion().setFromAxisAngle(X, -pitch));
@@ -85,7 +85,7 @@ export function solveLimb(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: nu
 }
 
 /** orientation of a limb bone: +Y from a to b, +Z towards the bend */
-function limbQuat(a: THREE.Vector3, b: THREE.Vector3, bend: THREE.Vector3) {
+export function limbQuat(a: THREE.Vector3, b: THREE.Vector3, bend: THREE.Vector3) {
   const y = b.clone().sub(a).normalize();
   const z = bend.clone().addScaledVector(y, -bend.dot(y)).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));

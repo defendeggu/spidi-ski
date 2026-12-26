@@ -45,7 +45,7 @@ export class TrackView {
   readonly course: Course;
   private sun: THREE.DirectionalLight;
   /** direction towards the sun (for the sky, the light and the shadows) */
-  private sunDir: THREE.Vector3;
+  readonly sunDir: THREE.Vector3;
   private disposables: { dispose(): void }[] = [];
   private mapLine: THREE.Line | null = null;
   private racingLine: THREE.Line | null = null;

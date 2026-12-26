@@ -387,6 +387,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M14 Funpark | 1.8.0 | 🟡 umgesetzt, Fahrgefühl der Tricks und zwei Gamepads über mehrere Rennen offen |
 | M15 Beaver Creek wie in echt | 1.9.0 | 🟡 umgesetzt, Fahrgefühl und Bildrate auf echten Geräten offen |
 | M16 Android-App und Update-Knopf | 1.10.0 | 🟡 umgesetzt, Test auf eigenem Android-Gerät und eigenem Windows offen |
+| M17 Siegerehrung | 1.11.0 | 🟡 umgesetzt, Freigabe des Films durch Adrian offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -514,8 +515,16 @@ Wünsche von Adrian vom 2026-12-26.
 - Ein Workflow (`apps.yml`) baut und testet Installer und APK und erstellt das Release mit beiden Dateien auf einmal; «Latest» ist immer die höchste Version
 **Abnahme**: Smoke-Tests auf Windows (mit echtem Update) und im Android-Emulator grün; Update auf eigenem Windows und mit Docker; Rennen auf einem eigenen Android-Gerät.
 
+### M17 – Siegerehrung (1.11.0)
+Idee von Adrian vom 2026-12-23.
+- Kurzer Film (13 s) im Zielraum, live gerendert wie die Rettung: Eine Frau hängt dem Sieger die Medaille um und überreicht den Blumenstrauss. Weiter mit Taste, Gamepad oder Klick
+- Mehrere Fahrer: Podest mit den drei Schnellsten, wenn mindestens ein Mensch darunter ist. Allein: nur mit einer Medaillenzeit, dann mit dieser Medaille
+- Weltcup: einmal am Schluss, für die Gesamtwertung. Netzwerk: jedes Gerät zeigt den Film für sich, niemand wartet auf andere. Nicht im Training und Funpark
+- Abschaltbar unter Steuerung; unter `?debug=1` direkt abspielbar
+- Nur Darstellung: Simulation, Zeiten und Ghosts bleiben unberührt
+**Abnahme**: Film nach Einzelrennen, Splitscreen, Weltcup und Netzwerk, überspringbar; Freigabe durch Adrian auf echter Grafikkarte.
+
 ### Ausbau (später)
-- Siegerehrung nach dem Rennen: kurzer Film mit Medaille und Blumenstrauss
 - Prozedurale Pisten + „Piste der Woche“
 - Funpark: Computergegner, Netzwerk und Server-Rangliste nach Punkten
 - Wetter (Schneefall, Nebel), Nachtrennen

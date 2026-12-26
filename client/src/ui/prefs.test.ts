@@ -7,6 +7,8 @@ describe('prefs', () => {
     expect(p.names).toEqual(['Adi', ...DEFAULT_NAMES.slice(1)]);
     expect(p.graphics).toBe('low');
     expect(parsePrefs('{"volume":0}').volume).toBe(0);
+    expect(p.ceremony).toBe(true);
+    expect(parsePrefs('{"ceremony":false}').ceremony).toBe(false);
   });
 
   it('falls back to the defaults for broken values', () => {

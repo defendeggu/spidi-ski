@@ -192,13 +192,16 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .hud.sections .hud-gate { top: 52px; }
 .hud.sections .hud-limit { top: 88px; }
 .hud-falls { color: #ff9a8a; font-size: 18px; }
-.rescue { position: absolute; inset: 0; z-index: 6; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
-.rescue-top, .rescue-text { background: #05080f; min-height: 11%; }
-.rescue-text { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 10px; color: #fff; text-align: center; }
-.rescue-text b { font-family: var(--race); font-style: italic; font-size: 24px; }
-.rescue-text span { font-size: 16px; color: #dbe8fb; }
-.rescue-text small { font-size: 12px; color: var(--ice); }
-.rescue-on > :not(.rescue) { display: none !important; }
+.film { position: absolute; inset: 0; z-index: 6; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+.film-top, .film-text { background: #05080f; min-height: 11%; }
+.film-text { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 10px; color: #fff; text-align: center; }
+.film-text b { font-family: var(--race); font-style: italic; font-size: 24px; }
+.film-text span { font-size: 16px; color: #dbe8fb; }
+.film-top { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 10px; color: #fff; }
+.film-top b { font-family: var(--race); font-style: italic; font-size: 24px; color: var(--gold); }
+.film-top span { font-size: 15px; color: #dbe8fb; }
+.film-text small { font-size: 12px; color: var(--ice); }
+.film-on > :not(.film) { display: none !important; }
 .hud-msg { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 30px; color: #fff; opacity: 0; transition: opacity 0.3s; }
 .hud-msg.show { opacity: 1; }
 .hud-jump { position: absolute; left: 0; right: 0; top: 33%; text-align: center; font-family: var(--race); font-style: italic; font-size: 64px; line-height: 1; color: var(--gold); text-shadow: 3px 3px 0 #123a6b; opacity: 0; transform: scale(0.7); transition: opacity 0.2s, transform 0.2s; }

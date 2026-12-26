@@ -72,6 +72,38 @@ function loft(rings: { y: number; z: number; rx: number; rz: number }[], power =
   });
 }
 
+/** Face with nose and mouth (origin: middle of the head, −z forwards). */
+function faceGeometry(skin: THREE.Color) {
+  // face: narrower towards the jaw, chin a little forward
+  const face = new THREE.SphereGeometry(0.093, 28, 22);
+  const fp = face.getAttribute('position');
+  for (let i = 0; i < fp.count; i++) {
+    const y = fp.getY(i) / 0.093, low = Math.max(0, -y);
+    fp.setXYZ(i, fp.getX(i) * (0.9 - low * 0.16), y * 0.112 - 0.012, fp.getZ(i) * (1.02 - low * 0.06) - 0.012 - low * 0.02);
+  }
+  face.computeVertexNormals();
+  const mouth = new THREE.SphereGeometry(0.02, 14, 8).scale(1.05, 0.28, 0.4).translate(0, -0.069, -0.101);
+  const nose = new THREE.SphereGeometry(0.017, 12, 10).scale(0.8, 1.2, 1).translate(0, -0.042, -0.112);
+  return [paint(face, skin), paint(mouth, new THREE.Color(0xa85f52)), paint(nose, skin)];
+}
+
+/** Bare head of the woman who hands over the medals: face, eyes, hair and a woolly hat. */
+export function hostHeadGeometry(hair: THREE.Color, hat: THREE.Color, light: THREE.Color) {
+  const skin = new THREE.Color(0xe8b592), dark = new THREE.Color(0x2a1c18), white = new THREE.Color(0xf7f7f4);
+  const eyes = [-1, 1].flatMap((s) => [
+    paint(new THREE.SphereGeometry(0.014, 12, 8).scale(1.15, 0.8, 0.5).translate(s * 0.034, -0.008, -0.0965), white),
+    paint(new THREE.SphereGeometry(0.0085, 10, 8).scale(1, 1, 0.5).translate(s * 0.034, -0.008, -0.1025), dark),
+    paint(new THREE.BoxGeometry(0.03, 0.004, 0.006).rotateZ(s * -0.12).translate(s * 0.035, 0.014, -0.098), hair),
+  ]);
+  // hair around the back of the head, down to the shoulders and beside the face
+  const back = new THREE.SphereGeometry(0.108, 24, 16).scale(1, 1.12, 0.92).translate(0, -0.012, 0.022);
+  const locks = [-1, 1].map((s) => new THREE.SphereGeometry(0.04, 14, 12).scale(0.7, 2.3, 1.15).translate(s * 0.09, -0.075, 0.012));
+  const knit = new THREE.SphereGeometry(0.117, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.46).scale(1, 1.12, 1.04).rotateX(0.12).translate(0, 0.022, 0.006);
+  const brim = new THREE.TorusGeometry(0.111, 0.017, 10, 32).rotateX(Math.PI / 2 + 0.12).scale(1, 1.25, 1.04).translate(0, 0.034, 0.005);
+  const bobble = new THREE.SphereGeometry(0.036, 14, 10).translate(0, 0.165, 0.022);
+  return merge([...faceGeometry(skin), ...eyes, paint(back, hair), ...locks.map((l) => paint(l, hair)), paint(knit, hat), paint(brim, light), paint(bobble, light)]);
+}
+
 /** Helmet, goggles, face. Origin: middle of the head, −z forwards. */
 export function headGeometry(c: GearColors) {
   const skin = new THREE.Color(0xe2ab88);
@@ -98,16 +130,7 @@ export function headGeometry(c: GearColors) {
   );
   // ear pads close the gap between shell and jaw
   const pads = [-1, 1].map((s) => new THREE.SphereGeometry(0.04, 14, 10).scale(0.45, 1.15, 1).translate(s * 0.087, -0.052, 0.018));
-  // face: narrower towards the jaw, chin a little forward
-  const face = new THREE.SphereGeometry(0.093, 28, 22);
-  const fp = face.getAttribute('position');
-  for (let i = 0; i < fp.count; i++) {
-    const y = fp.getY(i) / 0.093, low = Math.max(0, -y);
-    fp.setXYZ(i, fp.getX(i) * (0.9 - low * 0.16), y * 0.112 - 0.012, fp.getZ(i) * (1.02 - low * 0.06) - 0.012 - low * 0.02);
-  }
-  face.computeVertexNormals();
-  const mouth = new THREE.SphereGeometry(0.02, 14, 8).scale(1.05, 0.28, 0.4).translate(0, -0.069, -0.101);
-  const nose = new THREE.SphereGeometry(0.017, 12, 10).scale(0.8, 1.2, 1).translate(0, -0.042, -0.112);
+  const face = faceGeometry(skin);
   // goggles: a curved lens in a soft frame
   const SPAN = 1.0;
   const lensAt = (u: number, v: number, k: number): [number, number, number] => {
@@ -131,7 +154,7 @@ export function headGeometry(c: GearColors) {
     return onShell(-a, 1.46 + r * 0.2, 1.025);
   });
   const matte = merge([
-    paint(edge, c.dark), ...pads.map((p) => paint(p, c.dark)), paint(face, skin), paint(mouth, new THREE.Color(0xa85f52)), paint(nose, skin), paint(frame, c.dark), paint(strap, c.light),
+    paint(edge, c.dark), ...pads.map((p) => paint(p, c.dark)), ...face, paint(frame, c.dark), paint(strap, c.light),
   ]);
   return { shell: merge([paint(shell, c.suit), paint(band, c.light)]), matte, lens: paint(lens, mid) };
 }
@@ -155,8 +178,19 @@ export function braidGeometry(hair: THREE.Color, band: THREE.Color) {
   return merge(parts);
 }
 
-/** Lower part of the boot, fixed to the ski (origin: ski sole under the foot). */
-export function footGeometry(c: GearColors, bright: THREE.Color) {
+/** Skirt of the host's coat, hanging from the hips (origin: pelvis). */
+export function coatGeometry(cloth: THREE.Color, trim: THREE.Color) {
+  const skirt = new THREE.CylinderGeometry(0.15, 0.235, 0.46, 28, 4, true).scale(1, 1, 0.84).translate(0, -0.2, 0);
+  const inside = skirt.clone().scale(0.97, 1, 0.97);
+  inside.setIndex(Array.from(inside.index!.array).reverse());
+  inside.computeVertexNormals();
+  const hem = new THREE.TorusGeometry(0.235, 0.013, 8, 36).rotateX(Math.PI / 2).scale(1, 1, 0.84).translate(0, -0.43, 0);
+  const belt = new THREE.TorusGeometry(0.15, 0.014, 8, 32).rotateX(Math.PI / 2).scale(1, 1.4, 0.82).translate(0, 0.05, 0);
+  return merge([paint(skirt, cloth), paint(inside, cloth), paint(hem, trim), paint(belt, trim)]);
+}
+
+/** Lower part of the boot, fixed to the ski (origin: ski sole under the foot); `onSki`: with the binding. */
+export function footGeometry(c: GearColors, bright: THREE.Color, onSki = true) {
   const shell = loft([
     { y: 0.05, z: -0.02, rx: 0.046, rz: 0.15 },
     { y: 0.062, z: -0.02, rx: 0.051, rz: 0.158 },
@@ -166,7 +200,7 @@ export function footGeometry(c: GearColors, bright: THREE.Color) {
     { y: 0.2, z: 0.01, rx: 0.05, rz: 0.074 },
   ]);
   const buckles = [-0.085, -0.035].map((z, i) => new RoundedBoxGeometry(0.1, 0.012, 0.02, 2, 0.005).rotateX(0.45).translate(0, 0.118 + i * 0.026, z));
-  const binding = [
+  const binding = !onSki ? [] : [
     new RoundedBoxGeometry(0.07, 0.022, 0.5, 2, 0.008).translate(0, 0.035, 0),
     new RoundedBoxGeometry(0.062, 0.05, 0.07, 3, 0.014).translate(0, 0.062, -0.2),
     new RoundedBoxGeometry(0.066, 0.065, 0.08, 3, 0.016).translate(0, 0.068, 0.165),

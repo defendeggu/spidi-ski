@@ -11,6 +11,7 @@ import { bestTime, ownGhost, saveGhost, submitTime } from './bestTimes';
 import { showBoard } from './board';
 import { showCup, type Cup } from './cup';
 import { showLobby, type LobbyMode } from './lobby';
+import { cupHonour, raceHonour } from './honours';
 import { html, setHtml, type SafeHtml } from './html';
 import { showFunpark, showParkResults } from './funpark';
 import { addParkRun } from './parkRuns';
@@ -128,6 +129,13 @@ export class App {
     const bots = ghost ? undefined : { count: this.prefs.bots, level: this.prefs.botLevel };
     const game = this.runGame({ track, mode, discipline, ghost, bots, single: mode === 'race' && !this.cup, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
     game.onFinish = (results) => this.finished(game, results);
+    game.honours = (results) => {
+      if (mode !== 'race' || !this.prefs.ceremony) return null;
+      const cup = this.cup;
+      if (!cup) return raceHonour(track, discipline, results);
+      // in the World Cup only at the very end, for the overall standings
+      return cup.races.length + 1 === TRACKS.length ? cupHonour(discipline, [...cup.races, results]) : null;
+    };
   }
 
   /** Fun park with the players of the lobby: points instead of times, nothing goes to the server. */

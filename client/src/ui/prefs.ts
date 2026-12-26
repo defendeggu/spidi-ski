@@ -32,6 +32,8 @@ export interface Prefs {
   split2: 'stacked' | 'side';
   /** phones and tablets: steering pad or tilting the device */
   touchSteer: 'pad' | 'tilt';
+  /** award ceremony after a race */
+  ceremony: boolean;
   /** volume 0 (off) .. 1 */
   volume: number;
   /** volume of the music 0 (off) .. 1 */
@@ -57,6 +59,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   camera: 'chase',
   split2: 'stacked',
   touchSteer: 'pad',
+  ceremony: true,
   volume: 0.6,
   music: 0.6,
 });
@@ -72,6 +75,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.camera === 'chase' || o.camera === 'helmet') p.camera = o.camera;
     if (o.split2 === 'stacked' || o.split2 === 'side') p.split2 = o.split2;
     if (o.touchSteer === 'pad' || o.touchSteer === 'tilt') p.touchSteer = o.touchSteer;
+    if (typeof o.ceremony === 'boolean') p.ceremony = o.ceremony;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
     if (typeof o.music === 'number' && o.music >= 0 && o.music <= 1) p.music = o.music;
     if (typeof o.track === 'string' && trackById(o.track)) p.track = o.track;

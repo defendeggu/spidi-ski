@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.11.0] – 2026-12-26 · M17 Siegerehrung
+
+### Neu
+- **Siegerehrung nach dem Rennen**: Die drei Schnellsten stehen im Zielraum auf dem Podest. Der Sieger bekommt die Medaille umgehängt und einen Blumenstrauss, dazu Konfetti und Jubel.
+  - Wer allein fährt, wird geehrt, wenn die Zeit für eine Medaille reicht.
+  - Im Weltcup gibt es sie am Schluss für die Gesamtwertung, im Netzwerk auf jedem Gerät.
+  - Eine Taste, ein Knopf am Gamepad oder ein Klick überspringt den Film. Ganz ausschalten kann man ihn unter «Steuerung».
+
+### Hinweise
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+
 ## [1.10.0] – 2026-12-26 · M16 Android-App und Update-Knopf
 
 ### Neu

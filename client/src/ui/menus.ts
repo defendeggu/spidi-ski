@@ -299,6 +299,9 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <label>Touch-Lenkung <span class="toggle">
           <button class="${p.touchSteer === 'pad' ? 'sel' : ''}" data-a="steerPad">Lenkfeld</button>
           <button class="${p.touchSteer === 'tilt' ? 'sel' : ''}" data-a="steerTilt">Neigen</button></span></label>
+        <label>Siegerehrung nach dem Rennen <span class="toggle">
+          <button class="${p.ceremony ? 'sel' : ''}" data-a="ceremonyOn">An</button>
+          <button class="${p.ceremony ? '' : 'sel'}" data-a="ceremonyOff">Aus</button></span></label>
       </div>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
@@ -312,6 +315,8 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
     back,
     deadDown: change(() => (p.deadZone = round(Math.max(0.05, p.deadZone - 0.05)))),
     deadUp: change(() => (p.deadZone = round(Math.min(0.5, p.deadZone + 0.05)))),
+    ceremonyOn: change(() => (p.ceremony = true)),
+    ceremonyOff: change(() => (p.ceremony = false)),
     steerPad: change(() => (p.touchSteer = 'pad')),
     steerTilt: () => {
       // iOS asks for the tilt permission in a tap
