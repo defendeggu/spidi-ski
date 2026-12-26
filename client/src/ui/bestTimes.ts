@@ -72,16 +72,23 @@ export function formatDiff(ms: number) {
 
 const ghostKey = (track: string, disc: Discipline) => `spidi-ski-ghost:${key(track, disc)}`;
 
-/** Keeps the replay of a new best time as the own ghost. */
-export function saveGhost(track: string, disc: Discipline, run: GhostRun, store = storage()) {
+/**
+ * Keeps a run as the own ghost if it beats the one stored. A best time from before a change of the physics has no
+ * ghost that fits: then the best run since counts, even if it is slower. Returns true for a new ghost.
+ */
+export function saveGhost(track: string, disc: Discipline, run: GhostRun, store = storage()): boolean {
+  const old = ownGhost(track, disc, store);
+  if (!store || (old && old.ms <= run.ms)) return false;
   try {
-    store?.setItem(ghostKey(track, disc), JSON.stringify({ ...run, physics: PHYSICS }));
+    store.setItem(ghostKey(track, disc), JSON.stringify({ ...run, physics: PHYSICS }));
+    return true;
   } catch {
     /* storage full: only the ghost is missing */
+    return false;
   }
 }
 
-/** The own best run, null if there is none that fits the present physics. */
+/** The own best run that can be ridden again, null if there is none that fits the present physics. */
 export function ownGhost(track: string, disc: Discipline, store = storage()): GhostRun | null {
   try {
     const g = JSON.parse(store?.getItem(ghostKey(track, disc)) ?? 'null') as (Replay & GhostRun & { physics: number }) | null;

@@ -173,7 +173,11 @@ export class App {
     let ghost = alone && this.prefs.ghost !== 'off' ? ownGhost(track.id, discipline) : null;
     if (alone && this.prefs.ghost === 'best') {
       const screen = this.ui.firstElementChild;
-      const best = await fetchBoard(track.id, discipline).then((l) => (l[0]?.ghost ? fetchGhost(l[0].id) : null)).catch(() => null);
+      const best = await fetchBoard(track.id, discipline).then((l) => {
+        // older entries have lost their replay: the fastest one that still has it
+        const first = l.find((e) => e.ghost);
+        return first ? fetchGhost(first.id) : null;
+      }).catch(() => null);
       // gone elsewhere in the meantime
       if (this.ui.firstElementChild !== screen) return;
       ghost = best ?? ghost;
@@ -237,7 +241,7 @@ export class App {
     // fastest first; a run with missed gates still counts (arcade rules: +3 s per gate)
     const order = results.map((_, i) => i).sort((a, b) => Number(results[a].dnf) - Number(results[b].dnf) || results[a].ms - results[b].ms);
     const ranked = order.map((i) => results[i]);
-    let recordSeat = -1;
+    let recordSeat = -1, newGhost = false;
     let awards: Award[] = [];
     // debug mode (tuning sliders, teleport) counts nowhere
     if (!this.debug) {
@@ -245,9 +249,9 @@ export class App {
       this.savePrefs();
       // the children's help never sets a best time
       const best = order.find((i) => counts(results[i]));
-      if (best !== undefined && submitTime(track.id, discipline, results[best])) {
-        recordSeat = results[best].seat;
-        saveGhost(track.id, discipline, g.ghostOf(best));
+      if (best !== undefined) {
+        if (submitTime(track.id, discipline, results[best])) recordSeat = results[best].seat;
+        newGhost = saveGhost(track.id, discipline, g.ghostOf(best));
       }
     }
     g.pause();
@@ -257,8 +261,8 @@ export class App {
       ? { next: { label: 'Weiter zur Weltcup-Wertung', fn: () => showCup(this, cup) } }
       : {
         again: { label: 'Nochmal', fn: () => {
-          // the new best run becomes the own ghost
-          if (recordSeat >= 0 && results.length === 1 && this.prefs.ghost === 'own') return void this.startRace(track, discipline);
+          // the new best run becomes the own ghost, or the first one to ride against
+          if (newGhost && results.length === 1 && (this.prefs.ghost === 'own' || (this.prefs.ghost === 'best' && !g.opts.ghost))) return void this.startRace(track, discipline);
           g.restart();
           // the next run compares with the (possibly new) best time
           g.opts.best = bestTime(track.id, discipline);

@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.8.1] – 2026-12-26
+
+### Behoben
+- **Ghost «eigene Bestzeit» fuhr nicht mit**, wenn die Bestzeit aus einer älteren Version stammte: Ihre Aufzeichnung passt nicht mehr zur Physik, und eine neue gab es erst mit einer neuen Bestzeit. Jetzt wird die beste Fahrt seit der Umstellung zum Ghost, auch wenn sie langsamer ist.
+- Beim Ghost aus der Rangliste fährt der Beste mit, der noch eine Aufzeichnung hat. Vorher fuhr niemand mit, wenn Platz 1 keine mehr hatte.
+
+### Geändert
+- Die Pistenwahl zeigt, mit welcher Zeit der eigene Ghost mitfährt, oder dass es noch keinen gibt.
+- Die Tests haben mehr Zeit: Auf einem ausgelasteten Rechner brach sonst der Docker-Build ab.
+
 ## [1.8.0] – 2026-12-26 · M14 Funpark
 
 ### Neu
