@@ -17,6 +17,11 @@ export const BTN = {
   draft: 2,
   /** first tick of a race: pushed too early, before the start signal (set by the simulation) */
   early: 4,
+  /** fun park, right stick: spin left / right, front flip, back flip */
+  spinL: 8,
+  spinR: 16,
+  flipF: 32,
+  flipB: 64,
 } as const;
 
 export const NO_INPUT: Readonly<SkierInput> = Object.freeze({ steer: 0, tuck: 0, brake: 0, buttons: 0 });

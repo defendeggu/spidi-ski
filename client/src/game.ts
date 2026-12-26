@@ -5,12 +5,12 @@ import {
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
-import { raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
+import { parkFeedback, raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
 import { BotSkier, draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
 import { Overview } from './game/overview';
 import { Rescue } from './game/rescue';
 import { poseOf, Rider } from './game/rider';
-import { input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
+import { gamepads, input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
 import { isTouchDevice, TouchControls } from './input/touch';
 import type { NetRace } from './net/netRace';
 import { graphics, renderer, renderViewports, setRenderScale, targetFps, type Viewport } from './renderer';
@@ -20,6 +20,7 @@ import { cssColor, suitColor } from './render/skierModel';
 import { TrackView } from './render/trackView';
 import type { BestTime } from './ui/bestTimes';
 import { DebugOverlay } from './ui/debug';
+import { formatPoints } from './ui/parkRuns';
 import { formatTime, Hud } from './ui/hud';
 import { Minimap, type MapDot } from './ui/minimap';
 import type { Prefs } from './ui/prefs';
@@ -39,7 +40,9 @@ export interface PlayerSetup {
 }
 
 /** Control hint of a player's devices for the bottom of his field. */
-function hintFor(slot: DeviceSlot, solo: boolean) {
+function hintFor(slot: DeviceSlot, solo: boolean, park = false) {
+  if (park && slot.keys === null) return 'In der Luft: Stick drehen · R2/L2 Salto · ✕ halten Grab · loslassen zum Landen';
+  if (park) return `In der Luft: ${slot.keys === 1 && !solo ? 'A/D drehen · W/S Salto · Leertaste' : '←/→ drehen · ↑/↓ Salto · Enter'} halten Grab · loslassen zum Landen`;
   if (slot.keys === 1 && !solo) return 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera';
   if (slot.keys !== null) return `←/→ lenken · ↑ Hocke · ↓ bremsen · Enter abstossen/springen · Shift rechts Kamera${solo ? ' · Esc Pause' : ''}`;
   return 'Stick lenken · R2 Hocke · L2 bremsen · ✕ abstossen/springen · △ Kamera';
@@ -86,6 +89,9 @@ export interface RunResult {
   /** computer opponent */
   bot?: boolean;
   ace?: boolean;
+  /** fun park: points and the best trick */
+  points?: number;
+  trick?: string;
 }
 
 /** side of the map at the top right: alone, and in the fields of the splitscreen (px) */
@@ -122,8 +128,13 @@ function botLook(seed: number, k: number): Look {
 interface Snap {
   pos: Vec3;
   heading: number;
+  /** turned around himself (fun park) */
+  yaw: number;
+  flip: number;
 }
-const snap = (s: SkierState): Snap => ({ pos: { ...s.pos }, heading: s.heading });
+/** Angles of the figure: a spin to the right turns it clockwise, riding backwards is half a turn. */
+const twistOf = (s: SkierState) => (s.trick ? { yaw: (s.trick.fakie ? Math.PI : 0) - s.trick.spin, flip: s.trick.flip } : { yaw: 0, flip: 0 });
+const snap = (s: SkierState): Snap => ({ pos: { ...s.pos }, heading: s.heading, ...twistOf(s) });
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface Player extends FeedbackTarget {
@@ -169,12 +180,17 @@ export class Game {
   onPause: () => void = () => {};
   /** race mode on this device: everybody is through the finish */
   onFinish: (results: RunResult[]) => void = () => {};
+  /** the gamepad of a player is gone (asleep, unplugged, out of reach) */
+  onPadLost: (name: string) => void = () => {};
+  /** per player: his gamepad was there in the last frame; whoever plays only with one is expected to have it */
+  private readonly padHere: boolean[];
 
   constructor(
     private readonly hudLayer: HTMLElement,
     readonly opts: GameOptions,
   ) {
     this.sim = this.newSim();
+    this.padHere = opts.players.map((p) => p.slot.pad !== null && p.slot.keys === null);
     this.view = new TrackView(opts.track, this.sim.course);
     const scene = this.view.scene;
     scene.add(this.snow.points);
@@ -192,9 +208,9 @@ export class Game {
       const sk = this.sim.skiers[i];
       const cam = new ChaseCamera(this.camTarget(sk, sk.pos, sk.heading));
       if (i === 0) cam.mode = input.prefs.camera;
-      const label = `${opts.track.name} · ${opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}`;
+      const label = `${opts.track.name} · ${opts.track.park ? 'Tricks' : opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}`;
       const named = !solo || !!opts.net;
-      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
+      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
       const parts = opts.track.sections;
@@ -312,6 +328,19 @@ export class Game {
     p.cam.snap(this.camTarget(sk, sk.pos, sk.heading));
   }
 
+  /** Name of a player whose gamepad has just disappeared. */
+  private lostPad() {
+    const pads = gamepads();
+    let lost: string | null = null;
+    this.players.forEach((p, i) => {
+      const { pad, allKeys } = p.setup.slot;
+      const here = pad !== null && (allKeys ? pads.some(Boolean) : !!pads[pad]);
+      if (this.padHere[i] && !here) lost = p.setup.name;
+      this.padHere[i] = here;
+    });
+    return lost;
+  }
+
   /** Input of one player for a tick. */
   private inputFor(i: number, c: Controls, tapped: boolean): SkierInput {
     const { racers, skiers, tuning } = this.sim;
@@ -325,6 +354,10 @@ export class Game {
       const seen = [...skiers.filter((_, j) => j !== i).map(draftPos), ...this.others.flatMap((o) => (o.shown ? [o.shown] : []))];
       if (seen.some((o) => inSlipstream(me, o, tuning))) buttons |= BTN.draft;
     }
+    if (this.opts.track.park) {
+      if (Math.abs(c.trickX) > 0.5) buttons |= c.trickX > 0 ? BTN.spinR : BTN.spinL;
+      if (Math.abs(c.trickY) > 0.5) buttons |= c.trickY > 0 ? BTN.flipF : BTN.flipB;
+    }
     return makeInput(c.steer, c.tuck, c.brake, buttons);
   }
 
@@ -337,6 +370,11 @@ export class Game {
       return;
     }
     if (this.rescue) return this.playRescue(this.rescue, dt);
+    const lost = this.lostPad();
+    if (lost !== null) {
+      this.onPadLost(lost);
+      if (this.paused) return;
+    }
     const controls = this.players.map((p) => input.controls(p.setup.slot, dt));
     // Esc pauses also when nobody plays on the keyboard
     if (controls.some((c) => c.pause) || input.consume(PAUSE_KEYS)) {
@@ -372,7 +410,7 @@ export class Game {
     const now = performance.now();
     for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha, alpha);
     this.ghost?.update(dt, sim.raceTick, alpha);
-    const order = standings([...sim.racers.slice(0, n), ...this.others.map((o) => o.racer)], [...sim.skiers.slice(0, n), ...this.others].map((s) => s.s));
+    const order = this.opts.track.park ? this.byPoints() : standings([...sim.racers.slice(0, n), ...this.others.map((o) => o.racer)], [...sim.skiers.slice(0, n), ...this.others].map((s) => s.s));
     this.overview?.update(sim, order, this.players.map((p) => ({ name: p.setup.name, color: p.color })), dt);
     this.snow.update(dt);
     // a new best time of a player on this device brings the house down
@@ -411,6 +449,12 @@ export class Game {
       }
     }
     this.render();
+  }
+
+  /** Fun park: who has the most points leads. */
+  private byPoints() {
+    const p = this.sim.skiers.map((s) => s.trick?.score ?? 0);
+    return p.map((_, i) => i).sort((a, b) => p[b] - p[a] || a - b);
   }
 
   /** Third fall in a single race: the parked helicopter comes and takes the player away. */
@@ -458,7 +502,7 @@ export class Game {
     while (this.bots.length && !this.sim.done) this.sim.step([...this.players.map(() => makeInput(0, 0, 1)), ...this.botInputs()]);
     const own = this.players.map((p, i) => {
       const r = this.sim.racers[i];
-      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace };
+      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace, points: this.sim.skiers[i].trick?.score, trick: this.sim.skiers[i].trick?.best?.name };
     });
     const bots = this.bots.map((b, k) => {
       const r = this.sim.racers[b.idx];
@@ -500,12 +544,14 @@ export class Game {
     const sim = this.sim, sk = sim.skiers[i], r = sim.racers[i];
     const pos = { x: mix(p.prev.pos.x, sk.pos.x, alpha), y: mix(p.prev.pos.y, sk.pos.y, alpha), z: mix(p.prev.pos.z, sk.pos.z, alpha) };
     const heading = p.prev.heading + angleDiff(p.prev.heading, sk.heading) * alpha;
-    p.rider.update(dt, sim.track, poseOf(sk, pos, heading, sim.tuning.crashMs), {
+    const nowAt = twistOf(sk), turned = (a: number, b: number) => a + angleDiff(a, b) * alpha;
+    const twist = sk.trick ? { yaw: turned(p.prev.yaw, nowAt.yaw), flip: turned(p.prev.flip, nowAt.flip), grab: sk.trick.grabbing } : {};
+    p.rider.update(dt, sim.track, { ...poseOf(sk, pos, heading, sim.tuning.crashMs), ...twist }, {
       push: !!(ev & EV.push), land: ev & EV.land ? sk.lastImpact : undefined, crash: !!(ev & EV.crash), restart: !!(ev & EV.restart),
     });
     p.cam.update(dt, this.camTarget(sk, pos, heading), (x, z) => sim.track.heightAt(x, z, sk.hint).y);
     const speed = speedOf(sk);
-    p.hud.update(speed * 3.6, formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
+    p.hud.update(speed * 3.6, sk.trick ? `${formatPoints(sk.trick.score)} P` : formatTime(raceMs(r, sim.tick, DT) / 1000), sk.s / sim.course.finishS, now);
     p.hud.setTimeLeft(r.finishMs || r.dnf ? Infinity : (sim.dnfTick - sim.tick) / HZ);
     p.hud.setPlace(order.indexOf(i) + 1, order.length);
     p.hud.setDraft(sk.draft > 0.3);
@@ -518,6 +564,7 @@ export class Game {
     raceFeedback(p, r, sim.course.gates.length, this.opts.best, raceEv, now, tail, sim.hurt(i));
     if (sim.opts.maxCrashes) p.hud.setFalls(r.crashes, sim.opts.maxCrashes);
     skierFeedback(p, sk, ev, speed, now, r.bestJump);
+    if (sk.trick) parkFeedback(p, sk.trick, ev, !!(raceEv & RACE_EV.finish), now);
     if (ev & EV.start) p.hud.message(sim.raceTick <= PERFECT_START ? 'Perfekter Start!' : 'Guter Start!', now, 1.2);
     else if (raceEv & RACE_EV.go && sim.startedEarly(i)) p.hud.message('Zu früh abgestossen', now, 1.2);
   }

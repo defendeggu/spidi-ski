@@ -28,9 +28,18 @@ export interface TiltKey {
 
 export type TrackFeature =
   /** jump ramp (kicker) with its lip at `at`: height and run-up length in metres */
-  | { type: 'jump'; at: number; height: number; length: number }
+  | { type: 'jump'; at: number; height: number; length: number; /** only this wide, around this lateral offset (m); default: the whole piste */ width?: number; offset?: number }
   /** rolling waves between `from` and `to`: amplitude in metres, wave length in metres */
   | { type: 'waves'; from: number; to: number; amp: number; length?: number };
+
+/** Rail (narrow tube) or box (wide) to slide on, beginning at `at` (fun park); sizes in metres, `offset` right positive. */
+export interface RailDef {
+  kind: 'rail' | 'box';
+  at: number;
+  length: number;
+  height: number;
+  offset: number;
+}
 
 export interface GateDef {
   at: number;
@@ -71,6 +80,8 @@ export interface TrackDecor {
   /** parts of the piste [from, to] where most of the trees are larches, bare and brown in winter */
   larches?: [number, number][];
   spectators?: 'ziel' | 'keine';
+  /** the land around: mountains (default) or the wooded ridges of the foothills */
+  scenery?: 'berge' | 'huegel';
   time: 'tag' | 'nacht';
 }
 
@@ -124,6 +135,9 @@ export interface TrackDef {
   bank?: BankKey[];
   tilt?: TiltKey[];
   features?: TrackFeature[];
+  /** fun park: tricks for points instead of a race */
+  park?: boolean;
+  rails?: RailDef[];
   landmarks?: Landmark[];
   /** well-known parts of a real piste, shown in the HUD */
   sections?: Section[];

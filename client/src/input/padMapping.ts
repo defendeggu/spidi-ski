@@ -26,7 +26,7 @@ export interface PadState {
   /** left stick or d-pad: x right, y up, each −1..1 after the dead zone */
   moveX: number;
   moveY: number;
-  /** right stick: x right, y up (tricks, later) */
+  /** right stick: x right, y up (tricks in the fun park) */
   camX: number;
   camY: number;
   /** R2 / RT analog 0..1: tuck (deeper = faster) */
@@ -144,7 +144,8 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
   // the d-pad moves digitally (diagonals normalised)
   if (dpad.x || dpad.y) {
     const n = Math.hypot(dpad.x, dpad.y);
-    [moveX, moveY] = [dpad.x / n, dpad.y / n];
+    // up or down alone must not block steering with the stick
+    [moveX, moveY] = [dpad.x ? dpad.x / n : moveX, dpad.y / n];
   }
   const [camX, camY] = applyDeadZone(axes[2], axes[3], dead);
 

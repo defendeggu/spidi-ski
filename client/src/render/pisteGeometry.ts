@@ -21,7 +21,8 @@ function gridIndex(rows: number, cols: number) {
  */
 export function pisteGeometry(t: Track) {
   // rows every 2 m, every sample on a kicker so the lip stays sharp
-  const ds = 2, cols = 10;
+  // narrow kickers need a finer grid across, too
+  const ds = 2, cols = t.jumps.some((j) => j.half < Infinity) ? 60 : 10;
   const rowS: number[] = [];
   // no row right before the last one: triangles without area
   for (let s = 0; s < t.length - TRACK_DS; s += ds) rowS.push(s);
@@ -51,13 +52,13 @@ export function pisteGeometry(t: Track) {
   return g;
 }
 
-/** A strip of dye across the whole piste from s to s + len. */
-export function crossStrip(t: Track, s: number, len: number) {
+/** A strip of dye from s to s + len: across the whole piste, or `half` metres to both sides of `d`. */
+export function crossStrip(t: Track, s: number, len: number, d = 0, half = Infinity) {
   const cols = 10;
   const pos: number[] = [];
   for (const ds of [0, len])
     for (let k = 0; k <= cols; k++) {
-      const p = t.pointAt(s + ds, (k / cols - 0.5) * t.widthAt(s));
+      const p = t.pointAt(s + ds, d + (k / cols - 0.5) * Math.min(2 * half, t.widthAt(s)));
       pos.push(p.x, p.y + 0.05, p.z);
     }
   const g = new THREE.BufferGeometry();

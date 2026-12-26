@@ -1,7 +1,8 @@
-import { EV, RACE, RACE_EV, type RacerState, type SkierState } from '@spidi-ski/shared';
+import { EV, RACE, RACE_EV, type RacerState, type SkierState, type TrickState } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { rumble } from '../input/input';
 import { formatDiff, type BestTime } from '../ui/bestTimes';
+import { formatPoints } from '../ui/parkRuns';
 import { formatTime, type Hud } from '../ui/hud';
 
 /** What the feedback of one player needs to know. */
@@ -46,6 +47,20 @@ export function raceFeedback(p: FeedbackTarget, r: RacerState, gates: number, be
     const diff = best ? `  ${formatDiff(r.finishMs - best.ms)}` : '';
     p.hud.message(`Im Ziel! ${formatTime(r.finishMs / 1000, true)}${diff}${tail}`, now, 0);
   }
+}
+
+/** Fun park: scored tricks, rails and the points at the finish. */
+export function parkFeedback(p: FeedbackTarget, k: TrickState, ev: number, finish: boolean, now: number) {
+  if (ev & EV.rail) {
+    audio.brush();
+    rumble(p.pad, 0.2, 0.4, 150);
+  }
+  if (ev & EV.trick && k.last) {
+    p.hud.showTrick(formatPoints(k.last.points), k.last.clean ? k.last.name : `${k.last.name} · wacklig`, now);
+    // a plain jump is no reason to celebrate
+    if (k.last.points >= 100) audio.split();
+  }
+  if (finish) p.hud.message(`Im Ziel! ${formatPoints(k.score)} Punkte`, now, 0);
 }
 
 /** Sounds, vibration and messages from the skier physics. `best`: longest jump of this run so far (m). */

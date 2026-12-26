@@ -16,6 +16,10 @@ export interface RiderPose {
   grounded: boolean;
   /** progress of a fall 0..1, 0 = riding */
   crash: number;
+  /** fun park: see SkierPose */
+  yaw?: number;
+  flip?: number;
+  grab?: boolean;
 }
 
 /** What happened since the last frame. */
@@ -53,6 +57,7 @@ export class Rider {
   readonly trail = new SkiTrail();
   private pushAge = 9;
   private absorb = 0;
+  private grab = 0;
   private hint = -1;
   private last: RiderPose | null = null;
 
@@ -74,9 +79,12 @@ export class Rider {
     this.pushAge = ev.push ? 0 : this.pushAge + dt;
     this.absorb = Math.max(0, this.absorb - dt * ABSORB_DECAY);
     if (ev.land !== undefined) this.absorb = Math.max(this.absorb, Math.min(1, ev.land / 7));
+    this.grab += ((pose.grab ? 1 : 0) - this.grab) * Math.min(1, dt * 12);
+    // knees up for a grab and in a flip
+    const balled = pose.grounded ? 0 : Math.max(this.grab * 0.9, Math.min(0.8, Math.abs(Math.sin((pose.flip ?? 0) / 2))));
     this.hint = track.locate(pose.pos.x, pose.pos.z, this.hint).i;
     this.model.update(pose.pos, pose.heading, track.normalAt(pose.pos.x, pose.pos.z, this.hint), {
-      ...pose, push: this.pushAge < PUSH_S ? this.pushAge / PUSH_S : 0, absorb: this.absorb,
+      ...pose, push: this.pushAge < PUSH_S ? this.pushAge / PUSH_S : 0, absorb: Math.max(this.absorb, balled), grab: this.grab > 0.02 ? this.grab : 0,
     });
     this.last = pose;
     if (!this.ghost) this.marks(dt, track, pose, ev);
@@ -113,7 +121,7 @@ export class Rider {
   reset() {
     this.trail.clear();
     this.pushAge = 9;
-    this.absorb = 0;
+    this.absorb = this.grab = 0;
     this.last = null;
   }
 

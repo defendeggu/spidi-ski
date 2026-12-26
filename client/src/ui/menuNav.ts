@@ -93,6 +93,7 @@ export class MenuNav {
 
   private syncHeld() {
     gamepads().forEach((pad, i) => {
+      if (!pad) return;
       const s = readPad(pad, 0.5);
       const st = this.held.get(i) ?? { dir: null, next: 0, ok: false, back: false };
       st.ok = s.push;
@@ -104,6 +105,7 @@ export class MenuNav {
   private poll(now: number) {
     const pads = gamepads();
     pads.forEach((pad, i) => {
+      if (!pad) return;
       const s = readPad(pad, 0.5);
       const dir: Dir | null =
         s.dpadY > 0 || s.moveY > 0.5 ? 'up' : s.dpadY < 0 || s.moveY < -0.5 ? 'down' : s.dpadX < 0 || s.moveX < -0.5 ? 'left' : s.dpadX > 0 || s.moveX > 0.5 ? 'right' : null;

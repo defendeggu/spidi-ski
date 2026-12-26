@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, DT, raceMs, speedOf, START_S, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
+import { DEFAULT_TUNING, DT, PARK_TUNING, raceMs, speedOf, START_S, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
 import type { Game } from '../game';
 import { html, setHtml } from './html';
 
@@ -72,7 +72,7 @@ export class DebugOverlay {
       });
     });
     on('reset', () => {
-      Object.assign(this.game.sim.tuning, DEFAULT_TUNING);
+      Object.assign(this.game.sim.tuning, DEFAULT_TUNING, this.game.opts.track.park ? PARK_TUNING : {});
       this.renderPanel();
     });
     on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
@@ -116,12 +116,23 @@ export class DebugOverlay {
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
       `Quer    ${(Math.atan(-sim.track.bankSlope[Math.min(sim.track.n - 1, Math.round(sk.s))]) * 180 / Math.PI).toFixed(1)}° (+ = fällt nach rechts)`,
       `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,
+      ...this.parkLines(),
       ...this.netLines(),
       `Limit   ${sim.dnfTick < Infinity ? `${((sim.dnfTick - sim.tick) * DT).toFixed(0)} s` : '–'}`,
       `Tiere   ${this.wild(sk.pos)}`,
       `Effekte Schnee ${this.game.snow.live}  Spur ${this.game.players[0].rider.trail.points} Punkte`,
       `Pos ${f(sk.pos.x, 1)} ${f(sk.pos.y, 1)} ${f(sk.pos.z, 1)}`,
     ].join('\n');
+  }
+
+  private parkLines() {
+    const k = this.game.sim.skiers[0].trick;
+    if (!k) return [];
+    const deg = (a: number) => `${((a * 180) / Math.PI).toFixed(0)}°`;
+    return [
+      `Trick   Drehung ${deg(k.spin)}  Salto ${deg(k.flip)}  Luft ${k.air}  Grab ${k.grab}${k.fakie ? '  rückwärts' : ''}`,
+      `Rail    ${k.rail < 0 ? '–' : `${k.rail + 1}  ${k.railM.toFixed(1)} m, quer ${k.railCross.toFixed(1)} m`}  Punkte ${k.score}`,
+    ];
   }
 
   private lastHit() {

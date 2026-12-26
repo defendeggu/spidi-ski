@@ -205,6 +205,13 @@ export class Hud {
     this.jumpUntil = now + 2500;
   }
 
+  /** A scored trick of the fun park. */
+  showTrick(points: string, name: string, now: number) {
+    setHtml(this.jump, html`+${points}<small>${name}</small>`);
+    this.jump.classList.add('show');
+    this.jumpUntil = now + 2000;
+  }
+
   /** Split time with the difference to the best run (green = faster). */
   showSplit(time: string, diff: string | null, faster: boolean, now: number) {
     this.split.textContent = diff ? `${time}  ${diff}` : time;

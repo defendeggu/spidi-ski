@@ -14,6 +14,10 @@ export interface SkierPose {
   crash: number;
   /** 0..1 knees absorbing a landing (decays quickly) */
   absorb?: number;
+  /** fun park: turned around himself (radians): to the left, and forwards; 0..1 a hand at the ski */
+  yaw?: number;
+  flip?: number;
+  grab?: number;
 }
 
 /** Bones of the body. Limb bones: local +Y runs down the limb, +Z points to the outside of the joint (knee, elbow). */
@@ -142,6 +146,7 @@ export function poseSkier(p: SkierPose, bind = false): Rig {
     hand.y += side * -p.lean * 0.06;
     if (fall > 0) hand.lerp(v(side * 0.5, 0.18 + Math.sin(p.crash * 40 + side) * 0.2, -0.2 + Math.cos(p.crash * 34) * 0.25), fall);
     hand.add(mid);
+    if (p.grab && side < 0) hand.lerp(v(-0.24, 0.22, -0.02), p.grab);
     const bend = v(side * mix(0.55, 0.45, tuck), mix(-0.8, -1, tuck) + pull * 0.8, mix(0.55, 0.1, tuck) + pull * 0.6).normalize();
     const { mid: elbow, end } = solveLimb(shoulder, hand, BODY.upperArm, BODY.forearm, bend);
     const forearm: Joint = { pos: elbow, quat: limbQuat(elbow, end, bend) };

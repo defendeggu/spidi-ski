@@ -24,7 +24,7 @@ describe('lobby seats (concept 5.4)', () => {
   });
 
   it('every player chooses his controls; a device in use is swapped', () => {
-    const s = new Seats(), all = availableDevices(1, false);
+    const s = new Seats(), all = availableDevices([0], false);
     s.join({ kind: 'keys', index: 0 });
     s.join({ kind: 'keys', index: 1 });
     // player 1 takes the gamepad, player 2 the arrow keys that became free
@@ -43,7 +43,7 @@ describe('lobby seats (concept 5.4)', () => {
   });
 
   it('only devices that are there can be chosen', () => {
-    const all = availableDevices(2, true);
+    const all = availableDevices([0, 1], true);
     expect(all.map(deviceKey)).toEqual(['keys:0', 'keys:1', 'pad:0', 'pad:1', 'touch']);
     expect(deviceOf('pad:1', all)).toEqual({ kind: 'pad', index: 1 });
     expect(deviceOf('pad:2', all)).toBeNull();

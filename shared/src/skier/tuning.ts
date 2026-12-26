@@ -96,6 +96,19 @@ export interface Tuning {
   draftMinSpeed: number;
   /** how fast it builds up and fades (1/s) */
   draftRate: number;
+  /** fun park: turning speed of spins and flips (rad/s), and how fast they settle for the landing when let go */
+  spinRate: number;
+  flipRate: number;
+  trickSettle: number;
+  /** landing this far from straight (degrees) is not clean any more, further is a fall */
+  trickCleanDeg: number;
+  trickFallDeg: number;
+  /** … but not after a hop shorter than this (ms) */
+  trickMinMs: number;
+  /** a rail catches a skier this far beside it (m); its friction; jump off it (m/s) */
+  railCatch: number;
+  railFriction: number;
+  railPop: number;
 }
 
 export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
@@ -155,7 +168,20 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   draftWidth: 1.8,
   draftMinSpeed: 30,
   draftRate: 3,
+  spinRate: 7.5,
+  flipRate: 7,
+  trickSettle: 5.5,
+  trickCleanDeg: 20,
+  trickFallDeg: 50,
+  trickMinMs: 500,
+  railCatch: 0.8,
+  railFriction: 0.06,
+  railPop: 3.2,
 });
+
+/** Other values in the fun park: higher hops, softer landings. */
+export const PARK_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ hopSpeed: 3.4, crashImpact: 17 });
+
 
 /** Children's help mode (concept 1 and 3.3), a switch per player in the lobby: no falls, 40 % pull to the racing line. */
 export const HELP_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ crashes: 0, assist: 0.4 });
@@ -203,6 +229,11 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'assist', label: 'Lenkhilfe (Kinder)', min: 0, max: 1, step: 0.05 },
   { key: 'draftDrag', label: 'Windschatten', min: 0, max: 0.8, step: 0.05 },
   { key: 'draftLength', label: 'Windschatten Länge m', min: 0, max: 40, step: 1 },
+  { key: 'spinRate', label: 'Trick: Drehen rad/s', min: 2, max: 14, step: 0.1 },
+  { key: 'flipRate', label: 'Trick: Salto rad/s', min: 2, max: 14, step: 0.1 },
+  { key: 'trickSettle', label: 'Trick: Ausrichten rad/s', min: 0, max: 12, step: 0.1 },
+  { key: 'trickFallDeg', label: 'Sturz: Tricklandung °', min: 10, max: 90, step: 1 },
+  { key: 'railCatch', label: 'Rail fängt m', min: 0, max: 2, step: 0.05 },
 ];
 
 export const KMH = 1 / 3.6;

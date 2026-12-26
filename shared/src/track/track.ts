@@ -1,5 +1,5 @@
 import { clamp, type Vec3 } from '../math';
-import type { Landmark, BankKey, HeightField, TrackDef, WidthKey } from '../trackSchema';
+import type { Landmark, BankKey, HeightField, RailDef, TrackDef, WidthKey } from '../trackSchema';
 import { centripetalCatmullRom } from './spline';
 import { valueNoise2 } from './noise';
 
@@ -7,6 +7,30 @@ import { valueNoise2 } from './noise';
 export const TRACK_DS = 1;
 /** length of the knoll behind a kicker's lip per metre of kicker height */
 const KICK_KNOLL = 3;
+/** a narrow kicker falls off to its sides over this width (m) */
+const KICK_FLANK = 1.6;
+/** half width of a rail and of a box (m) */
+const RAIL_HALF = { rail: 0.06, box: 0.3 } as const;
+
+/** Rail or box in metres along the piste. */
+export interface Rail {
+  kind: RailDef['kind'];
+  start: number;
+  end: number;
+  d: number;
+  height: number;
+  half: number;
+}
+
+export interface Jump {
+  start: number;
+  lip: number;
+  end: number;
+  height: number;
+  /** middle and half width across the piste (m); a kicker over the whole piste: Infinity */
+  d: number;
+  half: number;
+}
 
 /**
  * Shape of the terrain beside the piste (concept 4.1: deep snow, hills, forest, softly blended in).
@@ -124,7 +148,10 @@ export class Track {
   readonly landmarks: { type: Landmark['type']; s: number; length: number }[];
   /** distance of the nets from the edge */
   private readonly gap: Float64Array;
-  readonly jumps: { start: number; lip: number; end: number; height: number }[] = [];
+  readonly jumps: Jump[] = [];
+  /** the ones that cover only a part of the width */
+  private readonly narrow: Jump[] = [];
+  readonly rails: Rail[];
   /** height of the kickers on the piste (fades out beside it, so the forest stays untouched) */
   readonly kick: Float64Array;
 
@@ -227,26 +254,43 @@ export class Track {
       // the lip sits on a sample
       const lip = Math.round((f.at * this.length) / TRACK_DS) * TRACK_DS, start = lip - f.length;
       const end = lip + Math.max(2, f.height * KICK_KNOLL);
-      this.jumps.push({ start, lip, end, height: f.height });
+      const jump: Jump = { start, lip, end, height: f.height, d: f.offset ?? 0, half: f.width ? f.width / 2 : Infinity };
+      this.jumps.push(jump);
+      if (f.width) {
+        this.narrow.push(jump);
+        continue;
+      }
       for (let i = 0; i < n; i++) {
         const s = i * TRACK_DS;
         if (s > start && s <= lip) this.kick[i] += f.height * ((s - start) / f.length) ** 2;
         else if (s > lip && s < end) this.kick[i] += f.height * smoothstep(end, lip, s);
       }
     }
+    this.rails = (def.rails ?? []).map((r) => ({ kind: r.kind, start: r.at * this.length, end: r.at * this.length + r.length, d: r.offset, height: r.height, half: RAIL_HALF[r.kind] }));
   }
 
   /**
    * Did a skier leave a kicker's lip between two positions? The edge lies half a normal step before the
    * lip, where the ground starts to fall away.
    */
-  lipCrossed(from: number, to: number) {
-    return this.jumps.some((j) => from < j.lip - 0.5 && to >= j.lip - 0.5 && to < j.lip + 2);
+  lipCrossed(from: number, to: number, d = 0) {
+    return this.jumps.some((j) => Math.abs(d - j.d) <= j.half + 0.2 && from < j.lip - 0.5 && to >= j.lip - 0.5 && to < j.lip + 2);
   }
 
   /** Is the lip of a kicker between s and s + dist? */
-  lipAhead(s: number, dist: number) {
-    return this.jumps.some((j) => j.lip >= s - 0.5 && j.lip <= s + dist);
+  lipAhead(s: number, dist: number, d = 0) {
+    return this.jumps.some((j) => Math.abs(d - j.d) <= j.half + 0.2 && j.lip >= s - 0.5 && j.lip <= s + dist);
+  }
+
+  /** Height of the narrow kickers at a place on the piste. */
+  narrowKick(s: number, d: number) {
+    let y = 0;
+    for (const j of this.narrow) {
+      if (s <= j.start || s >= j.end) continue;
+      const side = smoothstep(j.half + KICK_FLANK, j.half, Math.abs(d - j.d));
+      if (side) y += j.height * side * (s <= j.lip ? ((s - j.start) / (j.lip - j.start)) ** 2 : smoothstep(j.end, j.lip, s));
+    }
+    return y;
   }
 
   /** Is s on a kicker (ramp or knoll), or this far behind it? */
@@ -353,6 +397,7 @@ export class Track {
     const out = !real || !beyond ? e : beyond > 0 ? this.outside(d, beyond, half) : Math.hypot(beyond, Math.max(0, e));
     const k = lerp(this.kick);
     if (k) y += k * (e > 0 ? smoothstep(TERRAIN.bermWidth, 0, e) : 1);
+    if (this.narrow.length) y += this.narrowKick(s, d);
     if (e > 0) y -= this.gully(s, e - lerp(this.gap));
     if (e > 0) {
       y += TERRAIN.bermHeight * smoothstep(0, TERRAIN.bermWidth, e) + TERRAIN.outerGrade * Math.max(0, e - TERRAIN.bermWidth);

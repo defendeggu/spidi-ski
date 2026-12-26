@@ -117,17 +117,19 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Neigungssteuerung auf iPhone und Android über HTTPS.
 - [ ] Netzwerk-Rennen mit 2 echten Geräten × 2 Spielern im LAN (Abnahme M5). Geprüft sind bisher zwei Browser-Fenster auf einem Rechner.
 - [ ] Rangliste in Safari (iPhone, iPad oder Mac): Ein Rennen fahren, die Zeit muss einen Rang bekommen (Abnahme M6).
-- [ ] Stimmung im Ziel und Musik anhören und freigeben (Abnahme M8). Die Musik ist selbst erzeugt und wurde nur technisch geprüft, nicht gehört.
+- [x] Stimmung im Ziel und Musik (Abnahme M8), freigegeben am 2026-12-26.
 - [ ] Bildzeit von Tribüne und Fahnen auf „Mittel“, höchstens 10 % (Abnahme M8). Mit Software-Rendering gemessen: 9 bis 11 %, mit starker Streuung, also an der Grenze. Mit der runden Tribüne (1.3.0) sind es dort rund 22 %, also über der Grenze. Auf einer echten Grafikkarte nachmessen; wenn nötig, auf „Mittel“ weniger Zuschauer.
 - [ ] Fahrgefühl: Startrampe und Abstossen, Sturzgrenzen an Toren und Netzen, Stärke der Computergegner.
 - [ ] Originalpisten (Abnahme M9): Fahrgefühl der vier Strecken, Bildrate und Ladezeit, vor allem am Lauberhorn.
-- [ ] Klang im Zielstadion und des Helikopters anhören (Abnahme M10). Der Jubel war in 1.4.0 zu leise und liegt seit 1.4.1 bei der Einfahrt rund 16 dB statt 8 dB über dem Fahrtwind (gemessen).
+- [x] Klang im Zielstadion und des Helikopters (Abnahme M10), freigegeben am 2026-12-26. Der Jubel war in 1.4.0 zu leise und liegt seit 1.4.1 bei der Einfahrt rund 16 dB statt 8 dB über dem Fahrtwind (gemessen).
 - [ ] Lauberhorn: Fahrgefühl über die Brücke und durch die Unterführung, Bildrate auf „Mittel“ (Abnahme M10).
 - [x] Streif: Strecke und Klang der echten Kuhglocken (Abnahme M11).
 - [ ] Streif: Bildrate auf „Mittel“.
 - [x] Jubel im Ziel (Abnahme M12).
 - [ ] Bildrate mit Gämsen und Steinböcken (Abnahme M12).
 - [ ] Chuenisbärgli fahren, vor allem Giisbrunni und Zielhang; ruhigere Tiere ansehen; Bild auf dem iPhone nach dem Drehen (Abnahme M13).
+- [ ] Zwei Gamepads (PS3 und Logitech) über mehrere Rennen: Beim Test am 2026-12-25 nahmen sie im zweiten Rennen keine Befehle mehr an. Seit 1.8.0 behält jedes Gamepad seinen Platz, geprüft mit simulierten Gamepads.
+- [ ] Funpark: Fahrgefühl der Tricks, Höhe der Schanzen, Punkte für die Medaillen (Abnahme M14). Regler unter `?debug=1`.
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

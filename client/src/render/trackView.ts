@@ -11,6 +11,7 @@ import { Landmarks } from './landmarks';
 import { ChairLift } from './chairLift';
 import { Sights } from './sights';
 import { Wildlife } from './wildlife';
+import { ParkRails } from './parkRails';
 import { crossStrip, pisteGeometry } from './pisteGeometry';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
@@ -93,7 +94,12 @@ export class TrackView {
     this.buildDecor(t);
     this.buildArches(t);
     this.buildGates(t, this.course);
-    this.buildDyeLines(t, this.course);
+    if (!def.park) this.buildDyeLines(t, this.course);
+    if (t.rails.length) {
+      const rails = new ParkRails(t);
+      this.scene.add(rails.group);
+      this.own(rails);
+    }
     if (def.decor.spectators !== 'keine') {
       this.finish = new FinishArea(t, this.course, def.seed);
       this.scene.add(this.finish.group);
@@ -146,7 +152,8 @@ export class TrackView {
         pos[k * 3] = x;
         // under the groomed piste the coarse ground stays out of the way
         const under = !h.loc.beyond && Math.abs(h.loc.d) < t.widthAt(h.loc.s) / 2 - cell * 1.5;
-        pos[k * 3 + 1] = under ? h.y - 0.5 : h.y;
+        // … a kicker that covers only a part of the width is not in it: between two points it would stick out
+        pos[k * 3 + 1] = under ? h.y - t.narrowKick(h.loc.s, h.loc.d) - 0.5 : h.y;
         pos[k * 3 + 2] = z;
         uv[k * 2] = x / 14;
         uv[k * 2 + 1] = z / 14;
@@ -648,10 +655,10 @@ export class TrackView {
     if (t.jumps.length === 0) return;
     const mat = new THREE.MeshBasicMaterial({ color: 0x2a62d8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const geos: THREE.BufferGeometry[] = [];
-    const strip = (s: number, len: number) => geos.push(crossStrip(t, s, len));
+    const strip = (s: number, len: number, d: number, half: number) => geos.push(crossStrip(t, s, len, d, half));
     for (const j of t.jumps) {
-      strip(j.start, 0.5);
-      strip(j.lip - 0.6, 0.55);
+      strip(j.start, 0.5, j.d, j.half);
+      strip(j.lip - 0.6, 0.55, j.d, j.half);
     }
     for (const g of geos) {
       const mesh = new THREE.Mesh(g, mat);

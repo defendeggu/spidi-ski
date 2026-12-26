@@ -1,5 +1,6 @@
 import { loadPrefs } from '../ui/prefs';
 import { isPlayStation, readPad, type PadKind, type PadState } from './padMapping';
+import { PadSlots } from './padSlots';
 import { rampSteer } from './keyRamp';
 import type { TouchControls } from './touch';
 
@@ -31,9 +32,12 @@ export interface Controls {
   pause: boolean;
   /** keyboard vs. gamepad (for hints) */
   usesPad: boolean;
+  /** right stick: tricks in the fun park, x right, y up */
+  trickX: number;
+  trickY: number;
 }
 
-/** Which devices drive a skier: a keyboard layout (0, 1), a gamepad (connection order) and/or the touch controls. */
+/** Which devices drive a skier: a keyboard layout (0, 1), a gamepad (its fixed place, see padSlots.ts) and/or the touch controls. */
 export interface DeviceSlot {
   keys: number | null;
   /** a single player: both keyboard layouts at once */
@@ -93,6 +97,7 @@ class InputManager {
   syncPads() {
     this.padHeld.clear();
     gamepads().forEach((p, i) => {
+      if (!p) return;
       const s = readPad(p, this.prefs.deadZone);
       for (const k of ['push', 'back', 'pause', 'camera'] as const) if (s[k]) this.padHeld.add(`${i}:${k}`);
     });
@@ -114,7 +119,7 @@ class InputManager {
 
   /** Reads the devices of one skier for a frame of `dt` seconds. */
   controls(slot: DeviceSlot, dt = 1 / 60): Controls {
-    let steer = 0, tuck = 0, brake = 0, push = false, camera = false, pause = false, usesPad = false;
+    let steer = 0, tuck = 0, brake = 0, trickX = 0, trickY = 0, push = false, camera = false, pause = false, usesPad = false;
     const id = `${slot.keys}:${slot.pad}`;
     if (slot.keys !== null) {
       const sets = slot.allKeys ? KEYS : [KEYS[slot.keys]];
@@ -129,15 +134,18 @@ class InputManager {
       pause = this.consume(PAUSE_KEYS);
     }
     if (slot.pad !== null) {
-      const p = padState(slot.pad, this.prefs.deadZone);
+      // alone: whichever gamepad is there, if the own one is missing
+      const pad = slot.allKeys && !gamepads()[slot.pad] ? Math.max(0, gamepads().findIndex(Boolean)) : slot.pad;
+      const p = padState(pad, this.prefs.deadZone);
       if (p) {
         if (p.moveX) steer = p.moveX;
         tuck = Math.max(tuck, p.tuck);
         brake = Math.max(brake, p.brake);
         push ||= p.push;
-        if (this.consumePad(slot.pad, 'push')) this.latched.add(id);
-        if (this.consumePad(slot.pad, 'camera')) camera = true;
-        if (this.consumePad(slot.pad, 'pause')) pause = true;
+        [trickX, trickY] = [p.camX, p.camY];
+        if (this.consumePad(pad, 'push')) this.latched.add(id);
+        if (this.consumePad(pad, 'camera')) camera = true;
+        if (this.consumePad(pad, 'pause')) pause = true;
         usesPad = !!(p.moveX || p.tuck || p.brake || p.push) || slot.keys === null;
       }
     }
@@ -151,7 +159,7 @@ class InputManager {
       if (t.consume('camera')) camera = true;
       if (t.consume('pause')) pause = true;
     }
-    return { steer, tuck, brake, push, pushTapped: this.latched.has(id), camera, pause, usesPad };
+    return { steer, tuck, brake, push, pushTapped: this.latched.has(id), camera, pause, usesPad, trickX, trickY };
   }
 
   /** The simulation consumed the latched presses. */
@@ -162,12 +170,13 @@ class InputManager {
 }
 
 /**
- * Real gamepads in connection order. Skips sensor-only devices such as the
+ * Real gamepads, each at its fixed place (null: gone at the moment). Skips sensor-only devices such as the
  * "Motion Sensors" node the Linux hid-sony driver creates for PS3/PS4 pads.
  */
-export function gamepads(): Gamepad[] {
+const slots = new PadSlots();
+export function gamepads(): (Gamepad | null)[] {
   const list = navigator.getGamepads?.() ?? [];
-  return list.filter((p): p is Gamepad => !!p && p.connected && p.buttons.length >= 8 && !/motion sensors/i.test(p.id));
+  return slots.update(list.filter((p): p is Gamepad => !!p && p.connected && p.buttons.length >= 8 && !/motion sensors/i.test(p.id)));
 }
 
 export function padState(slot: number, deadZone = 0.15): PadState | null {
@@ -186,6 +195,6 @@ export function padKindAt(slot: number): PadKind | null {
 /** Vibration (landing, drift, crash; concept 5.2), if the pad supports it. */
 export function rumble(pad: number | null, strong: number, weak: number, ms: number) {
   if (pad === null) return;
-  const g = gamepads()[pad] as Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } };
+  const g = gamepads()[pad] as (Gamepad | null) & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } };
   g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {});
 }

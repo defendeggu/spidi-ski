@@ -31,6 +31,7 @@ export function showMain(app: App, notice = '') {
       <button class="big" data-a="solo" autofocus>Einzelrennen<small>${soloText(app)}</small></button>
       <button class="big" data-a="race">Rennen</button>
       <button class="big" data-a="cup">Weltcup</button>
+      <button class="big" data-a="funpark">Funpark</button>
       <button class="big" data-a="network">Netzwerk</button>
       <button class="big" data-a="training">Training</button>
       <div class="toggle main-more"><button data-a="board">Rangliste</button><button data-a="profiles">Profile</button><button data-a="controls">Steuerung</button><button data-a="credits">Credits</button></div>
@@ -40,7 +41,7 @@ export function showMain(app: App, notice = '') {
       ${app.debug ? html`<div class="notice">Debug-Modus aktiv</div>` : ''}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
-  bindMain(app, { solo: () => app.startSolo(), race: () => app.showLobby('race'), training: () => app.showLobby('training'), network: () => app.showLobby('network'), cup: () => app.showLobby('cup'), board: () => app.showBoard(), profiles: () => app.showProfiles() });
+  bindMain(app, { solo: () => app.startSolo(), race: () => app.showLobby('race'), training: () => app.showLobby('training'), network: () => app.showLobby('network'), cup: () => app.showLobby('cup'), funpark: () => app.showLobby('funpark'), board: () => app.showBoard(), profiles: () => app.showProfiles() });
 }
 
 const LEVEL_NAMES: Record<BotLevel, string> = { leicht: 'leicht', mittel: 'mittel', stark: 'stark' };
@@ -284,6 +285,7 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
         <tr><td>Ton aus / an</td><td colspan="2">${k('M')}</td><td colspan="2">im Menü und in der Pause</td></tr>
       </table>
       <p class="hint">Wer allein spielt, kann beide Seiten der Tastatur benutzen. Am Start genau beim Startsignal abstossen gibt am meisten Tempo, zu früh gibt keines.</p>
+      <p class="hint">Funpark: In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos (am Gamepad auch der rechte Stick), Sprungtaste halten ist ein Grab. Auf dem Rail rutscht man mit Lenken quer.</p>
       <p class="hint">Handy und Tablet (quer halten): links lenken, rechts Hocke, Bremse und Sprung. Mehrere Spieler: im Rennen- oder Trainingsmenü
       drückt jeder seine Taste zum Beitreten – bis zu 4 im Splitscreen, Spieler 3 und 4 mit Gamepad.</p>
       <p class="hint">${pad ? `Gamepad erkannt (${pad === 'playstation' ? 'PlayStation' : 'Xbox / Standard'}).` : 'Kein Gamepad erkannt – eine Taste am Gamepad drücken, dann erscheint es hier.'}

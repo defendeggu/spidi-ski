@@ -30,6 +30,12 @@ export function validateTrack(def: TrackDef): string[] {
     const ats = f.type === 'jump' ? [f.at] : [f.from, f.to];
     if (ats.some((a) => a < 0 || a > 1)) err.push(`features[${i}] (${f.type}): ausserhalb 0..1`);
   }
+  const over = (offset: number, half: number) => Math.abs(offset) + half > Math.min(...def.width.map((k) => k.w)) / 2;
+  for (const [i, f] of (def.features ?? []).entries()) if (f.type === 'jump' && f.width && over(f.offset ?? 0, f.width / 2)) err.push(`features[${i}]: Schanze ragt über den Pistenrand`);
+  for (const [i, r] of (def.rails ?? []).entries()) {
+    if (r.at <= 0 || r.at >= 1 || r.length < 4 || r.height <= 0 || r.height > 1) err.push(`rails[${i}]: Masse ungültig`);
+    if (over(r.offset, 1)) err.push(`rails[${i}]: ragt über den Pistenrand`);
+  }
   sorted(def.landmarks, 'landmarks');
   sorted(def.sections, 'sections');
   sorted(def.walls, 'walls');
