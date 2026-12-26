@@ -7,6 +7,8 @@ import { audio } from './audio/audio';
 import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { parkFeedback, raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
 import { BotSkier, draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
+import { Ceremony, type Honour } from './game/ceremony';
+import type { Film } from './game/film';
 import { Overview } from './game/overview';
 import { Rescue } from './game/rescue';
 import { poseOf, Rider } from './game/rider';
@@ -74,6 +76,8 @@ export interface GameOptions {
 /** Result of one player's run. */
 export interface RunResult {
   name: string;
+  look: Look;
+  /** start number minus one */
   seat: number;
   color: number;
   profile?: string;
@@ -168,7 +172,10 @@ export class Game {
   /** performance.now() when everybody had finished (result screen follows) */
   private doneAt = 0;
   private readonly rects: [number, number, number, number][];
-  private rescue: Rescue | null = null;
+  /** short scene after the race, and what follows it */
+  private film: { scene: Film; then: () => void } | null = null;
+  /** suits as worn here, players first, then the opponents */
+  private readonly looks: Look[];
   private cheered = false;
   private overview: Overview | null = null;
   private touch: TouchControls | null = null;
@@ -180,6 +187,8 @@ export class Game {
   onPause: () => void = () => {};
   /** race mode on this device: everybody is through the finish */
   onFinish: (results: RunResult[]) => void = () => {};
+  /** race mode on this device: who gets an award ceremony before the results */
+  honours: (results: RunResult[]) => Honour | null = () => null;
   /** the gamepad of a player is gone (asleep, unplugged, out of reach) */
   onPadLost: (name: string) => void = () => {};
   /** per player: his gamepad was there in the last frame; whoever plays only with one is expected to have it */
@@ -202,6 +211,7 @@ export class Game {
     // everybody recognisable: a suit colour appears only once
     const net = opts.net;
     const looks = net ? distinctLooks(net.slots.map((s) => s.look)) : distinctLooks([...opts.players.map((p) => p.look), ...Array.from({ length: this.botCount }, (_, k) => botLook(this.botSeed, k))]);
+    this.looks = net ? net.own.map((s) => looks[s.idx]) : looks;
     this.players = opts.players.map((setup, i) => {
       const look = net ? looks[setup.seat] : looks[i];
       const color = suitColor(look);
@@ -300,7 +310,7 @@ export class Game {
   /** Back to the start with a fresh simulation (keeps the live tuning of the debug overlay). */
   restart() {
     this.botSeed++;
-    this.endRescue();
+    this.endFilm();
     this.cheered = false;
     this.sim = this.newSim();
     this.doneAt = 0;
@@ -365,11 +375,11 @@ export class Game {
     this.debug?.frame(dt);
     const scale = this.renderScale.frame(dt);
     if (scale !== null) setRenderScale(scale);
+    if (this.film) return this.playFilm(this.film, dt);
     if (this.paused) {
       this.render();
       return;
     }
-    if (this.rescue) return this.playRescue(this.rescue, dt);
     const lost = this.lostPad();
     if (lost !== null) {
       this.onPadLost(lost);
@@ -445,7 +455,8 @@ export class Game {
       else if (sim.hurt(0) && now - this.doneAt > RESCUE_DELAY) this.startRescue();
       else if (now - this.doneAt > RESULT_DELAY) {
         this.doneAt = Infinity;
-        this.onFinish(this.results());
+        const results = this.results();
+        this.celebrate(this.honours(results), () => this.onFinish(results));
       }
     }
     this.render();
@@ -464,28 +475,51 @@ export class Game {
     this.players[0].rider.model.group.visible = false;
     audio.stopRide();
     input.clearPressed();
-    this.rescue = new Rescue(this.view.scene, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color);
+    audio.helicopter(true);
+    this.film = { scene: new Rescue(this.view.scene, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color), then: () => this.onFinish(this.results()) };
   }
 
-  private playRescue(film: Rescue, dt: number) {
-    audio.helicopter(true);
-    this.view.animate(dt);
-    if (film.update(dt, input.anyPressed())) {
-      this.endRescue();
-      this.onFinish(this.results());
+  /** Award ceremony, then `then`; nobody to honour: straight on. */
+  celebrate(honour: Honour | null, then: () => void) {
+    if (!honour) return then();
+    this.endFilm();
+    input.clearPressed();
+    audio.music.play('finish');
+    audio.cheerUp();
+    this.film = { scene: new Ceremony(this.view.scene, this.hudLayer, this.sim.track, honour, this.view.sunDir), then };
+  }
+
+  private playFilm({ scene, then }: { scene: Film; then: () => void }, dt: number) {
+    const step = this.paused ? 0 : dt;
+    this.view.animate(step, scene.cheer, 0);
+    if (scene.cheer) {
+      audio.ride(0, 0, true);
+      audio.crowd(scene.cheer, step);
+    }
+    if (scene.update(step, !this.paused && input.anyPressed())) {
+      this.endFilm();
+      then();
       return;
     }
-    renderViewports(this.view.scene, [{ camera: film.camera, rect: [0, 0, 1, 1], before: () => {
-      this.view.update(film.focus);
-      this.view.showNextGate(null, film.camera.position);
-      this.players[0].rider.model.group.visible = false;
+    renderViewports(this.view.scene, [{ camera: scene.camera, rect: [0, 0, 1, 1], before: () => {
+      this.view.update(scene.focus);
+      this.view.showNextGate(null, scene.camera.position);
+      this.hideRiders(scene instanceof Rescue ? [this.players[0].rider] : this.riders());
     } }]);
   }
 
-  private endRescue() {
-    if (!this.rescue) return;
-    this.rescue.dispose();
-    this.rescue = null;
+  private hideRiders(list: Rider[]) {
+    for (const r of list) r.model.group.visible = false;
+  }
+
+  private riders() {
+    return [...this.players.map((p) => p.rider), ...this.others.map((o) => o.rider), ...(this.ghost ? [this.ghost.rider] : [])];
+  }
+
+  private endFilm() {
+    if (!this.film) return;
+    this.film.scene.dispose();
+    this.film = null;
     this.view.parked.visible = true;
     audio.helicopter(false);
     input.clearPressed();
@@ -502,11 +536,11 @@ export class Game {
     while (this.bots.length && !this.sim.done) this.sim.step([...this.players.map(() => makeInput(0, 0, 1)), ...this.botInputs()]);
     const own = this.players.map((p, i) => {
       const r = this.sim.racers[i];
-      return { name: p.setup.name, seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace, points: this.sim.skiers[i].trick?.score, trick: this.sim.skiers[i].trick?.best?.name };
+      return { name: p.setup.name, look: this.looks[i], seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace, points: this.sim.skiers[i].trick?.score, trick: this.sim.skiers[i].trick?.best?.name };
     });
     const bots = this.bots.map((b, k) => {
       const r = this.sim.racers[b.idx];
-      return { name: b.name, seat: BOT_SEAT + k, color: b.color, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: false, bot: true };
+      return { name: b.name, look: this.looks[b.idx], seat: BOT_SEAT + k, color: b.color, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: false, bot: true };
     });
     return [...own, ...bots];
   }
@@ -590,7 +624,7 @@ export class Game {
   onPrefsChanged: () => void = () => {};
 
   private render() {
-    const riders = [...this.players.map((p) => p.rider), ...this.others.map((o) => o.rider), ...(this.ghost ? [this.ghost.rider] : [])];
+    const riders = this.riders();
     const seen = this.others.map((o) => o.shown !== null);
     /** everybody visible except `own` in the helmet view; others close to the camera turn see-through */
     const show = (own: Rider | null, helmet: boolean, eye: THREE.Vector3 | null) =>
@@ -637,7 +671,7 @@ export class Game {
 
   dispose() {
     cancelAnimationFrame(this.raf);
-    this.endRescue();
+    this.endFilm();
     audio.stopRide();
     input.inGame = false;
     setRenderScale(1);

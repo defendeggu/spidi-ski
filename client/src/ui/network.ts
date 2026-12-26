@@ -6,6 +6,7 @@ import { Net } from '../net/net';
 import { NetRace } from '../net/netRace';
 import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
+import { raceHonour } from './honours';
 import { html, type SafeHtml } from './html';
 import { formatJump, formatTime } from './hud';
 import { disciplineToggle } from './menus';
@@ -71,7 +72,7 @@ export class NetworkSession {
         break;
       case 'end':
         this.results = m.results;
-        this.resultTimer = window.setTimeout(() => this.showResults(), RESULT_DELAY);
+        this.resultTimer = window.setTimeout(() => this.celebrate(), RESULT_DELAY);
         break;
     }
   }
@@ -190,6 +191,15 @@ export class NetworkSession {
         this.net.send({ type: 'leave' });
       },
     });
+  }
+
+  /** Award ceremony on this device, unless its menu is open. */
+  private celebrate() {
+    const g = this.app.game, slots = g?.opts.net?.slots, track = g?.opts.track;
+    if (!g || !slots || !track || !this.results || !this.app.prefs.ceremony || this.app.screen !== 'game') return this.showResults();
+    const looks = distinctLooks(slots.map((s) => s.look));
+    const list = this.results.map((r) => ({ name: r.name, look: looks[r.idx], seat: r.idx, ms: r.ms, dnf: r.dnf, help: slots[r.idx].help }));
+    g.celebrate(raceHonour(track, g.opts.discipline, list), () => this.showResults());
   }
 
   private showResults() {

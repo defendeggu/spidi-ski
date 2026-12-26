@@ -35,7 +35,7 @@ export class DebugOverlay {
       <pre class="debug-stats" data-d="stats"></pre>
       <label class="debug-check"><input type="checkbox" data-d="line" ${this.line ? html`checked` : ''} /> Ideallinie (durch die Tore)</label>
       ${this.game.opts.track.geo ? html`<label class="debug-check"><input type="checkbox" data-d="map" ${this.map ? html`checked` : ''} /> Linie aus OpenStreetMap</label>` : ''}
-      ${net ? '' : html`<div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}</div>
+      ${net ? '' : html`<div><button data-d="start">Zum Start</button><button data-d="mid">Zur Mitte</button><button data-d="end">Vor das Ziel</button>${this.game.sim.track.jumps.length ? html`<button data-d="kicker">Vor die Schanze</button>` : ''}${this.game.opts.track.park ? '' : html`<button data-d="award">Siegerehrung</button>`}</div>
       <details open>
         <summary>Fahrgefühl (tuning.ts)</summary>
         ${TUNING_SLIDERS.map((s) => html`
@@ -64,6 +64,7 @@ export class DebugOverlay {
     on('end', () => this.game.teleport(len - 120));
     const jump = this.game.sim.track.jumps[0];
     if (jump) on('kicker', () => this.game.teleport(jump.start - 60));
+    if (!this.game.opts.track.park) on('award', () => this.award());
     this.root.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((el) => {
       el.addEventListener('input', () => {
         const key = el.dataset.k as keyof Tuning;
@@ -76,6 +77,12 @@ export class DebugOverlay {
       this.renderPanel();
     });
     on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
+  }
+
+  /** The film after the race with everybody who plays, without having to win first; then the race goes on. */
+  private award() {
+    const people = this.game.players.slice(0, 3).map(({ setup }, i) => ({ name: setup.name, look: setup.look, number: i + 1 }));
+    this.game.celebrate({ title: this.game.opts.track.name, text: `${people[0].name} gewinnt!`, medal: 3, people }, () => {});
   }
 
   /** How many animals live here and how far the nearest one is. */

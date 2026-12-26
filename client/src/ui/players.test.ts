@@ -29,7 +29,7 @@ describe('players and profiles', () => {
   it('keeps the best medal and unlocks gear once', () => {
     const list = [profile('aaaaaaaa1')];
     const def = TRACKS[0], t = medalTimes(def, 'abfahrt');
-    const run = (ms: number, help = false) => award(list, def, 'abfahrt', { name: '', seat: 0, color: 0, profile: 'aaaaaaaa1', ms, dnf: false, splits: [], missed: 0, crashes: 0, jump: 0, help } as RunResult);
+    const run = (ms: number, help = false) => award(list, def, 'abfahrt', { name: '', look: seatLook(0), seat: 0, color: 0, profile: 'aaaaaaaa1', ms, dnf: false, splits: [], missed: 0, crashes: 0, jump: 0, help } as RunResult);
     expect(run(t[1], true)).toEqual({ medal: 1, unlocked: [] });
     const silver = run(t[2]);
     expect(silver.medal).toBe(2);

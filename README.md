@@ -9,12 +9,13 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.10.0 (Meilensteine M0 bis M16)
+## Stand: Version 1.11.0 (Meilensteine M0 bis M17)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
 Im Ziel warten eine runde Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
 Wer im Einzelrennen dreimal stürzt, scheidet aus und wird vom Rettungshelikopter ausgeflogen.
+Nach dem Rennen folgt die **Siegerehrung**: Die drei Schnellsten stehen auf dem Podest, der Sieger bekommt Medaille und Blumenstrauss.
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten
 und wählt seine Steuerung: Pfeiltasten, WASD, ein Gamepad oder Touch. Eine Karte oben rechts zeigt, wo alle fahren. Dazu kommen Countdown, Richtungstore (verpasst = +3 s),
@@ -55,6 +56,8 @@ Entwickler-Hilfen: `?debug=1` (Fahrgefühl-Regler, Ideallinie, Zustand), `?track
 ![Skifahrer: Grundhaltung, Hocke, Kurve, Sprung](docs/figuren.png)
 
 ![Starthäuschen der Abfahrt Felsenegg](docs/starthaus.png)
+
+![Siegerehrung auf dem Podest](docs/siegerehrung.png)
 
 ![Funpark: quer über das Rail](docs/funpark.png)
 
@@ -170,7 +173,7 @@ node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf au
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0).
 
 **Release erstellen:**
 

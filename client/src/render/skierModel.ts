@@ -3,8 +3,9 @@ import { GEAR, seatLook, type Look, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
-import { braidGeometry, cuffGeometry, footGeometry, headGeometry, poleGeometry, skiGeometry, type GearColors } from './skierGear';
-import { BODY, BONES, poseSkier, type Joint, type SkierPose } from './skierPose';
+import { braidGeometry, coatGeometry, cuffGeometry, footGeometry, headGeometry, hostHeadGeometry, poleGeometry, skiGeometry, type GearColors } from './skierGear';
+import { BODY, BONES, poseSkier, type BoneName, type Joint, type Rig, type SkierPose } from './skierPose';
+import { poseStanding, type StandPose } from './standPose';
 import { bibTexture } from './textures';
 
 export type { SkierPose } from './skierPose';
@@ -50,7 +51,7 @@ vec3 cheese(vec3 suit, vec3 at) {
 }`;
 
 /** Race suit: colours are cut out per pixel from the paint fields of the body, so their borders are crisp. */
-function suitMaterial(c: GearColors, bib: THREE.Texture, pattern?: 'cheese') {
+function suitMaterial(c: GearColors, bib: THREE.Texture | null, pattern?: 'cheese') {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSuit: { value: c.suit }, uDark: { value: c.dark }, uLight: { value: c.light }, uBib: { value: bib } });
@@ -70,21 +71,24 @@ float area(float f) { float w = max(fwidth(f), 1e-4); return smoothstep(-w, w, f
   vec3 col = ${pattern ? 'cheese(uSuit, vChest)' : 'uSuit'};
   col = mix(col, uDark, area(vPaint.y));
   col = mix(col, uLight, area(vPaint.x));
-  // start number on chest and back
+  ${bib ? `// start number on chest and back
   vec2 uv = vec2(0.5 + (vChest.z < 0.0 ? -vChest.x : vChest.x) / 0.3, (vChest.y + 0.085) / 0.3);
   vec3 bib = texture2D(uBib, clamp(uv, 0.0, 1.0)).rgb;
   // seam along the edge of the bib
   bib = mix(uSuit, bib, area(vPaint.w - 0.009));
-  col = mix(col, bib, area(vPaint.w));
+  col = mix(col, bib, area(vPaint.w));` : ''}
   col = mix(col, uDark, area(vPaint.z));
   diffuseColor.rgb = col;
 }`)
       // light scattered by the snow all around: keeps the suit colour readable against the sun
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.1;');
   };
-  m.customProgramCacheKey = () => `skier-suit-${pattern ?? ''}`;
+  m.customProgramCacheKey = () => `skier-suit-${pattern ?? ''}-${bib ? 'bib' : ''}`;
   return m;
 }
+
+/** race: on skis with poles; podium: on foot; host: the woman with the medals, coat and hat instead of number and helmet */
+export type Outfit = 'race' | 'podium' | 'host';
 
 /**
  * Skier figure (decided 2026-12-21: own figures, no rigged models): one smooth body that bends with its
@@ -104,9 +108,9 @@ export class SkierModel {
   private skeleton: THREE.Skeleton;
   private geos: THREE.BufferGeometry[] = [];
   private mats: THREE.Material[] = [];
-  private bib: THREE.Texture;
+  private bib: THREE.Texture | null;
 
-  constructor(look: Look = seatLook(0), number = 1) {
+  constructor(look: Look = seatLook(0), number = 1, outfit: Outfit = 'race') {
     const color = suitColor(look);
     const suit = new THREE.Color(color);
     const colors: GearColors = { suit, dark: new THREE.Color(0x161b28), light: new THREE.Color(0xf4f6fa) };
@@ -126,7 +130,8 @@ export class SkierModel {
     };
 
     // ---- body
-    this.bib = bibTexture(number, color);
+    const host = outfit === 'host';
+    this.bib = host ? null : bibTexture(number, color);
     const { geometry, inverses } = sharedBody(look.female);
     const skin = new THREE.SkinnedMesh(geometry, own(suitMaterial(colors, this.bib, GEAR.suit[look.suit].pattern)));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
@@ -142,21 +147,29 @@ export class SkierModel {
     // no environment map: the lens glows a little in its own colours instead of mirroring the sky
     const lens = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, emissive: 0x2a1220, side: THREE.DoubleSide }));
     const bone = (n: (typeof BONES)[number]) => this.bones[BONES.indexOf(n)];
-    const head = headGeometry(helmet);
-    add(bone('head'), head.shell, glossy);
-    add(bone('head'), head.matte, gear);
-    add(bone('head'), head.lens, lens);
-    if (look.female) {
+    if (host) {
+      add(bone('head'), hostHeadGeometry(new THREE.Color(HAIR[0]), helmet.suit, colors.light), gear);
+      // the coat ends above the knees
+      add(bone('pelvis'), coatGeometry(suit, colors.light), gear);
+    } else {
+      const head = headGeometry(helmet);
+      add(bone('head'), head.shell, glossy);
+      add(bone('head'), head.matte, gear);
+      add(bone('head'), head.lens, lens);
+    }
+    if (look.female && !host) {
       add(this.braid, braidGeometry(new THREE.Color(HAIR[(number + look.helmet) % HAIR.length]), helmet.suit), gear);
       bone('head').add(this.braid);
     }
     for (const side of ['L', 'R'] as const) {
       add(bone(`shin${side}`), cuffGeometry(colors, boot, BODY.shin), glossy);
       const ski = new THREE.Group();
-      add(ski, footGeometry(colors, boot), glossy);
-      add(ski, skiGeometry(skis), glossy);
+      add(ski, footGeometry(colors, boot, outfit === 'race'), glossy);
       const pole = new THREE.Group();
-      add(pole, poleGeometry(colors), gear);
+      if (outfit === 'race') {
+        add(ski, skiGeometry(skis), glossy);
+        add(pole, poleGeometry(colors), gear);
+      }
       this.skis.push(ski);
       this.poles.push(pole);
       this.figure.add(ski, pole);
@@ -175,7 +188,29 @@ export class SkierModel {
     // on top of the piste mesh and its straight pieces between two rows
     this.group.position.set(pos.x, pos.y, pos.z).addScaledVector(n, PISTE_LIFT + 0.015);
 
-    const rig = poseSkier(pose);
+    this.apply(poseSkier(pose));
+    this.braid.position.set(0, -0.06, 0.1).applyEuler(_e.set(-pose.tuck * BRAID_TUCK, 0, pose.lean * 0.3)).negate().add(_c.set(0, -0.06, 0.1));
+    this.braid.rotation.copy(_e);
+    this.figure.position.set(0, 0, 0);
+    this.figure.quaternion.identity();
+    if (pose.crash > 0) this.tumble(pose.crash);
+    else if (pose.yaw || pose.flip) this.twist(pose.yaw ?? 0, pose.flip ?? 0);
+  }
+
+  /** On foot (award ceremony): soles at `pos`, looking along `heading`. */
+  stand(pos: THREE.Vector3, heading: number, pose: StandPose) {
+    this.group.position.copy(pos);
+    this.group.rotation.set(0, heading, 0);
+    this.apply(poseStanding(pose));
+    this.group.updateWorldMatrix(true, true);
+  }
+
+  /** World position of a point given in the frame of a bone; the pose of this frame must be set. */
+  point(bone: BoneName, at: THREE.Vector3) {
+    return at.clone().applyMatrix4(this.bones[BONES.indexOf(bone)].matrixWorld);
+  }
+
+  private apply(rig: Rig) {
     const put = (o: THREE.Object3D, j: Joint) => {
       o.position.copy(j.pos);
       o.quaternion.copy(j.quat);
@@ -183,12 +218,6 @@ export class SkierModel {
     BONES.forEach((name, i) => put(this.bones[i], rig.bones[name]));
     this.skis.forEach((s, i) => put(s, rig.skis[i]));
     this.poles.forEach((s, i) => put(s, rig.poles[i]));
-    this.braid.position.set(0, -0.06, 0.1).applyEuler(_e.set(-pose.tuck * BRAID_TUCK, 0, pose.lean * 0.3)).negate().add(_c.set(0, -0.06, 0.1));
-    this.braid.rotation.copy(_e);
-    this.figure.position.set(0, 0, 0);
-    this.figure.quaternion.identity();
-    if (pose.crash > 0) this.tumble(pose.crash);
-    else if (pose.yaw || pose.flip) this.twist(pose.yaw ?? 0, pose.flip ?? 0);
   }
 
   /**
@@ -236,6 +265,6 @@ export class SkierModel {
     this.geos.forEach((g) => g.dispose());
     this.mats.forEach((m) => m.dispose());
     this.skeleton.dispose();
-    this.bib.dispose();
+    this.bib?.dispose();
   }
 }
