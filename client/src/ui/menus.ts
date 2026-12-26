@@ -5,7 +5,7 @@ import { padKindAt } from '../input/input';
 import { requestTilt } from '../input/touch';
 import { audio } from '../audio/audio';
 import type { App } from './app';
-import { bestTime, formatDiff, type BestTime } from './bestTimes';
+import { bestTime, formatDiff, ownGhost, type BestTime } from './bestTimes';
 import { html } from './html';
 import { formatJump, formatTime } from './hud';
 import type { Award } from './players';
@@ -117,7 +117,7 @@ export function bindMain(app: App, more: Record<string, (el: HTMLElement) => voi
 const GHOSTS: { id: GhostMode; label: string }[] = [
   { id: 'off', label: 'aus' },
   { id: 'own', label: 'eigene Bestzeit' },
-  { id: 'best', label: 'Rangliste Platz 1' },
+  { id: 'best', label: 'Bester der Rangliste' },
 ];
 
 /** Buttons for the discipline; `data-a="disc"`. */
@@ -153,6 +153,7 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
   const race = mode === 'race';
   const { bots, botLevel } = app.prefs;
   const chosen = trackById(app.prefs.track) ?? TRACKS[0];
+  const ownRun = race ? ownGhost(chosen.id, discipline) : null;
   app.backdrop.show();
   app.setScreen('tracks', html`
     <div class="menu panel wide">
@@ -161,7 +162,8 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
       ${disciplineToggle(Object.keys(DISCIPLINE_NAMES) as Discipline[], discipline)}
       ${mode === 'training' ? '' : html`<div class="toggle"><span>Computergegner:</span>${Array.from({ length: MAX_BOTS + 1 }, (_, k) => html`<button class="${k === bots ? 'sel' : ''}" data-a="bots" data-id="${k}">${k || 'keine'}</button>`)}
         ${bots ? BOT_LEVELS.map((l) => html`<button class="${l === botLevel ? 'sel' : ''}" data-a="level" data-id="${l}">${LEVEL_NAMES[l]}</button>`) : ''}</div>`}
-      ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}</div>` : ''}
+      ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}
+        ${ghost === 'own' ? html`<span class="hint">${ownRun ? `fährt mit: ${formatTime(ownRun.ms / 1000, true)}` : 'noch keiner auf dieser Piste, deine nächste Fahrt ins Ziel wird einer'}</span>` : ''}</div>` : ''}
       ${mode === 'cup' ? html`<p>${TRACKS.map((t, i) => `${i + 1}. ${t.name}`).join(' · ')}</p>` : html`<div class="tracks">
         ${TRACKS.map((t) => {
           const { length, drop } = sizeOf(t), sel = t === chosen;
