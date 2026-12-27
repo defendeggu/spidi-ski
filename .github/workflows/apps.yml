@@ -125,7 +125,9 @@ jobs:
           kill -0 $! || { cat emulator.log; exit 1; }
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
 
+      # usually 3 minutes; smoke.mjs limits every adb call itself
       - name: Installieren und starten
+        timeout-minutes: 15
         run: |
           node server/dist/index.cjs > server.log 2>&1 &
           curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8092/health || { cat server.log; exit 1; }

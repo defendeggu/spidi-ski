@@ -16,12 +16,25 @@ const out = join(import.meta.dirname, 'build');
 mkdirSync(out, { recursive: true });
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const shot = (name) => writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
+/** adb sometimes never comes back (seen with the releases 1.15.0 and 1.16.0); usually it takes a few seconds */
+const ADB_LIMIT = 120_000;
+/** the error of a call that took too long */
+class Hung extends Error {}
+function run(args, encoding) {
+  try {
+    return execFileSync('adb', args, { encoding, maxBuffer: 64 * 1024 * 1024, timeout: ADB_LIMIT, killSignal: 'SIGKILL' });
+  } catch (e) {
+    if (e.code === 'ETIMEDOUT') throw new Hung(`adb ${args.join(' ')}: nach ${ADB_LIMIT / 1000} s abgebrochen`);
+    throw e;
+  }
+}
+const adb = (...args) => run(args, 'utf8');
+const shot = (name) => writeFileSync(join(out, `${name}.png`), run(['exec-out', 'screencap', '-p']));
 const pid = () => {
   try {
     return adb('shell', 'pidof', APP).trim();
-  } catch {
+  } catch (e) {
+    if (e instanceof Hung) throw e;
     return '';
   }
 };
@@ -52,6 +65,16 @@ async function evaluate(expression) {
   }
 }
 
+/** The signed app in place of the test build, which has another key. */
+async function tryRelease() {
+  if (adb('shell', 'pm', 'list', 'packages', APP).includes(APP)) adb('uninstall', APP);
+  adb('install', releaseApk);
+  start();
+  await pause(15_000);
+  if (!pid()) throw new Error('Die fertige App läuft nicht');
+  shot('release');
+}
+
 /** Repeats the expression until it is true. */
 async function until(what, expression, seconds = 60) {
   let last = '';
@@ -61,6 +84,7 @@ async function until(what, expression, seconds = 60) {
       if (value === true) return console.log(`✔ ${what}`);
       last = JSON.stringify(value);
     } catch (e) {
+      if (e instanceof Hung) throw e;
       last = e.message;
     }
   }
@@ -99,12 +123,15 @@ try {
   shot('server');
 
   if (releaseApk) {
-    adb('uninstall', APP);
-    adb('install', releaseApk);
-    start();
-    await pause(15_000);
-    if (!pid()) throw new Error('Die fertige App läuft nicht');
-    shot('release');
+    try {
+      await tryRelease();
+    } catch (e) {
+      // only a hanging adb gets a second chance, an app that does not run stays an error
+      if (!(e instanceof Hung)) throw e;
+      console.log(`WARNUNG: ${e.message}; zweiter Versuch`);
+      adb('kill-server');
+      await tryRelease();
+    }
     console.log('✔ Fertige App läuft');
   }
 } catch (e) {

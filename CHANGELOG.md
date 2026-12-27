@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+- Release-Bau: Der Probelauf der Android-App blieb manchmal im Emulator hängen und hielt den Release auf. Jeder Aufruf hat jetzt ein Zeitlimit, die Installation der fertigen App einen zweiten Versuch.
+
 ## [1.16.0] – 2026-12-27 · M22 Neuer Rettungshelikopter
 
 ### Neu
