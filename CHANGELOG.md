@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.16.0] – 2026-12-27 · M22 Neuer Rettungshelikopter
+
+### Neu
+- **Helikopter aus [Spidi Flight](https://github.com/defendeggu/spidi-flight)**: runde Kabine mit durchsichtigen Scheiben, zwei Piloten, ummantelter Heckrotor, Winde, Türen und Aufschrift «RETTUNG». Er steht auf jeder Piste am Rand und fliegt nach drei Stürzen den Patienten aus. In der Luft blinken die Lichter.
+
+### Geändert
+- Im Rettungsfilm fliegt der Helikopter vom Landeplatz selbst, statt dass ein zweiter gebaut wird.
+
+### Hinweise
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig. Der Klang ist gleich.
+
 ## [1.15.0] – 2026-12-27 · M21 Funpark-Ausbau
 
 ### Neu
