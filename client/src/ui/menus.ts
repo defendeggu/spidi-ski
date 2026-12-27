@@ -348,7 +348,7 @@ export function showCredits(app: App) {
       <h2>Credits</h2>
       <p class="credits-head">
         <b>Spidi Ski</b> · Version ${__APP_VERSION__} <small>(${link('https://semver.org/lang/de/', 'SemVer')})</small><br />
-        Created by <b>Adrian S.</b> and <b>Anthropic Claude</b> – Schwesterprojekt von ${link('https://github.com/defendeggu/spidi-race', 'Spidi Race')} und ${link('https://github.com/defendeggu/spidi-run', 'Spidi Run')}<br />
+        Created by <b>Adrian S.</b> and <b>Anthropic Claude</b> – Schwesterprojekt von ${link('https://github.com/defendeggu/spidi-race', 'Spidi Race')}, ${link('https://github.com/defendeggu/spidi-run', 'Spidi Run')} und ${link('https://github.com/defendeggu/spidi-flight', 'Spidi Flight')}<br />
         Code unter MIT-Lizenz
       </p>
       ${updateBox()}

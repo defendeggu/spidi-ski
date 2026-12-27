@@ -393,6 +393,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M19 Nur im Heimnetz | 1.13.0 | 🟡 umgesetzt, Test mit einem zweiten Gerät im LAN offen |
 | M20 Fans aus Spidi Run | 1.14.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M21 Funpark-Ausbau | 1.15.0 | 🟡 umgesetzt, Stärke der Gegner und Test mit zwei Geräten im LAN offen |
+| M22 Neuer Rettungshelikopter | 1.16.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -470,7 +471,7 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 - Bauwerke als Pistendaten (`TrackDef.landmarks`): Brücke im Brüggli-S über einen Graben mit Bach, Unterführung der Bergbahn bei der Wasserstation. Lage aus OpenStreetMap, Aussehen nach Fotos nachempfunden
 - Stellen der Strecke (`TrackDef.sections`) mit Namen beim Fortschrittsbalken, wenn jemand allein fährt
 - Einzelrennen endet nach dem dritten Sturz (`RACE.maxCrashes`), dann ein kurzer, live gerenderter Film mit dem Rettungshelikopter; nicht im Weltcup, Splitscreen oder Netzwerk
-- Geparkter Rettungshelikopter auf jeder Piste, rot-weiss, ohne Schriftzug und Logo (Regel zu Marken)
+- Geparkter Rettungshelikopter auf jeder Piste, rot-weiss, ohne Namen und Logo einer Organisation (Regel zu Marken); seit M22 mit neuem Modell und der Aufschrift «RETTUNG»
 - Rote Ziellinie, Jubel und Kuhglocken bei der Einfahrt ins Stadion
 **Abnahme**: Bot fährt das Lauberhorn in allen Disziplinen fehlerfrei; Test für die drei Stürze; jede Piste hat einen Landeplatz hinter dem Netz (Test); Klang von Adrian freigegeben.
 
@@ -556,6 +557,13 @@ Idee von Adrian vom 2026-12-26.
 - Rangfolge überall gleich (`parkOrder`): im Ziel nach Punkten, danach alle, die nicht ins Ziel kommen. Hinter der Ziellinie zählt nichts mehr
 - Eine Siegerehrung gibt es im Funpark weiterhin nicht
 **Abnahme**: Alle Stufen kommen ins Ziel, stärkere holen mehr Punkte (Test); Server und Gerät kommen auf die gleichen Punkte (Test); Freigabe der Stärke durch Adrian, Lauf mit zwei Geräten im LAN.
+
+### M22 – Neuer Rettungshelikopter (1.16.0)
+- Modell aus Spidi Flight (`client/src/render/helicopter.ts`), Rumpf aus Querschnitten (`loft.ts`), Bemalung mit ausgeschnittenen Fenstern (`hullKit.ts`). Übernommen ist nur, was der Helikopter braucht
+- Gegenüber der Vorlage berichtigt: Flächen der Heckflosse zeigten nach innen, der Kabinenboden schaute unter der Nase heraus
+- Lack und Scheiben spiegeln einen einfachen Himmel passend zu Wetter und Tageszeit. Die Spiegelung gilt nur für den Helikopter, Schnee und Fahrer sehen aus wie vorher
+- Der Film leiht sich den Helikopter vom Landeplatz und stellt ihn danach zurück. 21 520 Dreiecke in 18 Meshes
+**Abnahme**: Kufen am Boden, Rotor über dem Landeplatz, höchstens 25 000 Dreiecke (Test); Freigabe des Aussehens durch Adrian.
 
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“

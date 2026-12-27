@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Track, Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
-import { Helicopter } from '../render/helicopter';
+import type { Helicopter } from '../render/helicopter';
 import { html } from '../ui/html';
 import { ease, FilmFrame, type Film } from './film';
 
@@ -24,7 +24,7 @@ export function rescueFlight(t: number) {
 }
 
 /**
- * The end of a single race after three falls: the helicopter lifts the patient off the snow and flies away
+ * The end of a single race after three falls: the parked helicopter comes, lifts the patient off the snow and flies away
  * with him on the rope. A short film, drawn live in the scene of the race.
  */
 export class Rescue implements Film {
@@ -32,7 +32,8 @@ export class Rescue implements Film {
   /** what the shadow box follows */
   readonly focus = new THREE.Vector3();
   readonly cheer = 0;
-  private readonly heli = new Helicopter();
+  /** where the helicopter is parked */
+  private readonly home: { at: THREE.Vector3; turn: THREE.Euler };
   private readonly patient = new THREE.Group();
   private readonly rope: THREE.Mesh;
   private readonly items: { dispose(): void }[] = [];
@@ -43,7 +44,7 @@ export class Rescue implements Film {
   private readonly look = new THREE.Vector3();
   private time = 0;
 
-  constructor(private readonly scene: THREE.Scene, parent: HTMLElement, private readonly t: Track, at: { pos: Vec3; s: number; d: number; hint: number }, suit: number) {
+  constructor(private readonly scene: THREE.Scene, private readonly heli: Helicopter, parent: HTMLElement, private readonly t: Track, at: { pos: Vec3; s: number; d: number; hint: number }, suit: number) {
     const tg = t.tangent(at.s), side = at.d > 0 ? -1 : 1;
     this.from = new THREE.Vector3(at.pos.x, t.heightAt(at.pos.x, at.pos.z, at.hint).y + 0.35, at.pos.z);
     this.dir = new THREE.Vector3(tg.x, 0, tg.z);
@@ -52,7 +53,8 @@ export class Rescue implements Film {
     this.eye.y = this.from.y + CAM.up;
     this.rope = this.build(suit);
     this.patient.scale.setScalar(PATIENT);
-    scene.add(this.heli.group, this.patient, this.rope);
+    this.home = { at: heli.group.position.clone(), turn: heli.group.rotation.clone() };
+    scene.add(this.patient, this.rope);
     this.frame = new FilmFrame(parent, html`<b>Drei Stürze – das Rennen ist vorbei</b><span>Die Rettung fliegt dich ins Spital. Gute Besserung!</span><small>Weiter mit Taste oder Klick</small>`);
     this.update(0, false);
   }
@@ -109,8 +111,11 @@ export class Rescue implements Film {
   }
 
   dispose() {
-    this.scene.remove(this.heli.group, this.patient, this.rope);
-    this.heli.dispose();
+    this.scene.remove(this.patient, this.rope);
+    // back to its pad
+    this.heli.group.position.copy(this.home.at);
+    this.heli.group.rotation.copy(this.home.turn);
+    this.heli.update(0, 0);
     this.items.forEach((x) => x.dispose());
     this.frame.dispose();
   }

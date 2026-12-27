@@ -476,12 +476,11 @@ export class Game {
   /** Third fall in a single race: the parked helicopter comes and takes the player away. */
   private startRescue() {
     this.doneAt = Infinity;
-    this.view.parked.visible = false;
     this.players[0].rider.model.group.visible = false;
     audio.stopRide();
     input.clearPressed();
     audio.helicopter(true);
-    this.film = { scene: new Rescue(this.view.scene, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color), then: () => this.onFinish(this.results()) };
+    this.film = { scene: new Rescue(this.view.scene, this.view.heli, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color), then: () => this.onFinish(this.results()) };
   }
 
   /** Award ceremony, then `then`; nobody to honour: straight on. */
@@ -525,7 +524,6 @@ export class Game {
     if (!this.film) return;
     this.film.scene.dispose();
     this.film = null;
-    this.view.parked.visible = true;
     audio.helicopter(false);
     input.clearPressed();
   }

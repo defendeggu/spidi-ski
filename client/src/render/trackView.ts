@@ -65,9 +65,9 @@ export class TrackView {
   private lift: ChairLift | null = null;
   private house: StartHouse | null = null;
   private crowdTime = 0;
-  /** the rescue helicopter waits here */
+  /** the rescue helicopter waits here; the film with the rescue borrows it */
   private readonly pad: Pad;
-  readonly parked = new THREE.Group();
+  readonly heli: Helicopter;
   readonly air: Atmosphere;
   private readonly night: boolean;
   private snowfall: Snowfall | null = null;
@@ -126,7 +126,7 @@ export class TrackView {
     }
     this.buildKickers(t);
     this.buildFinishLine(t, this.course);
-    this.buildHelicopter(t);
+    this.heli = this.buildHelicopter(t);
     const sights = new Sights(t, this.course, this.pad, this.night ? BEYOND : 1);
     this.scene.add(sights.group);
     this.own(sights);
@@ -687,10 +687,9 @@ export class TrackView {
 
   /** Rescue helicopter on a pad of packed snow beside the piste. */
   private buildHelicopter(t: Track) {
-    const p = this.pad, heli = new Helicopter(), tg = t.tangent(p.s);
-    this.parked.add(heli.group);
+    const p = this.pad, heli = new Helicopter(this.air), tg = t.tangent(p.s);
     // shows its side to those who come down
-    this.parked.position.set(p.x, p.y, p.z);
+    heli.group.position.set(p.x, p.y, p.z);
     heli.group.rotation.y = Math.atan2(-tg.x, -tg.z) + p.side * 1.15;
     const h = p.y - p.low + 1.5;
     const base = new THREE.CylinderGeometry(PAD_RADIUS, PAD_RADIUS + h * 0.55, h, 32).translate(p.x, p.y - h / 2 - 0.02, p.z);
@@ -701,8 +700,9 @@ export class TrackView {
       mesh.receiveShadow = graphics !== 'low';
       this.scene.add(mesh);
     }
-    this.scene.add(this.parked);
+    this.scene.add(heli.group);
     this.own(heli, base, ring, snow, paint);
+    return heli;
   }
 
   // ---------------------------------------------------------------- kickers
