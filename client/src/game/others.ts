@@ -1,5 +1,5 @@
 import {
-  angleDiff, decodeInputs, DEFAULT_TUNING, makeInput, replaySim, speedOf, unpackInput,
+  angleDiff, decodeInputs, DEFAULT_TUNING, makeInput, replaySim, speedOf, twistOf, unpackInput,
   type Discipline, type DraftPos, type RacerState, type Replay, type Sim, type Track, type Vec3,
 } from '@spidi-ski/shared';
 import type { NetRace } from '../net/netRace';
@@ -14,6 +14,8 @@ export interface OtherSkier {
   readonly racer: Pick<RacerState, 'finishMs' | 'dnf'>;
   /** position for the standings (m along the piste, without the delay of the connection) */
   readonly s: number;
+  /** fun park */
+  readonly points: number;
   /** where he is shown (slipstream); null: not yet seen */
   readonly shown: DraftPos | null;
   /** raceTick with fraction; alpha: the fraction alone */
@@ -23,6 +25,7 @@ export interface OtherSkier {
 /** Skier of another device: states from the server, shown where he is by now, so contacts look right (concept 6.2). */
 export class NetOther implements OtherSkier {
   s = 0;
+  points = 0;
   shown: DraftPos | null = null;
   racer = { finishMs: 0, dnf: false };
 
@@ -47,6 +50,7 @@ export class NetOther implements OtherSkier {
     this.rider.updateSeen(dt, track, poseOfNet(n, DEFAULT_TUNING.crashMs));
     this.shown = { s: n.s, d: n.d, speed };
     this.s = n.s;
+    this.points = latest.points;
     this.racer = { finishMs: latest.finishMs, dnf: latest.dnf };
   }
 }
@@ -55,7 +59,7 @@ export const draftPos = (sk: Parameters<typeof speedOf>[0] & { s: number; d: num
 
 /** Computer opponent: rides in the simulation of this device. */
 export class BotSkier implements OtherSkier {
-  private prev: { pos: Vec3; heading: number };
+  private prev: { pos: Vec3; heading: number; yaw: number; flip: number };
 
   constructor(
     readonly name: string,
@@ -69,14 +73,17 @@ export class BotSkier implements OtherSkier {
   }
 
   private now() {
-    const sk = this.sim().skiers[this.idx];
-    return { pos: { ...sk.pos }, heading: sk.heading };
+    const sk = this.sim().skiers[this.idx], { yaw, flip } = twistOf(sk);
+    return { pos: { ...sk.pos }, heading: sk.heading, yaw, flip };
   }
   get racer() {
     return this.sim().racers[this.idx];
   }
   get s() {
     return this.sim().skiers[this.idx].s;
+  }
+  get points() {
+    return this.sim().skiers[this.idx].trick?.score ?? 0;
   }
   get shown() {
     return draftPos(this.sim().skiers[this.idx]);
@@ -88,10 +95,13 @@ export class BotSkier implements OtherSkier {
   }
 
   update(dt: number, track: Track, _raceTick: number, alpha: number) {
-    const sim = this.sim(), sk = sim.skiers[this.idx], p = this.prev;
+    const sim = this.sim(), sk = sim.skiers[this.idx], p = this.prev, now = twistOf(sk);
+    const turned = (a: number, b: number) => a + angleDiff(a, b) * alpha;
     const mix = (a: number, b: number) => a + (b - a) * alpha;
     const pos = { x: mix(p.pos.x, sk.pos.x), y: mix(p.pos.y, sk.pos.y), z: mix(p.pos.z, sk.pos.z) };
-    this.rider.updateSeen(dt, track, poseOf(sk, pos, p.heading + angleDiff(p.heading, sk.heading) * alpha, sim.tuning.crashMs));
+    this.rider.updateSeen(dt, track, {
+      ...poseOf(sk, pos, turned(p.heading, sk.heading), sim.tuning.crashMs), yaw: turned(p.yaw, now.yaw), flip: turned(p.flip, now.flip), grab: now.grab,
+    });
   }
 
   restart() {

@@ -32,6 +32,7 @@ auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die best
 
 **Funpark**: Schanzen, Rails und Boxen für 1 bis 4 Spieler. Drehungen, Saltos, Grabs und Slides geben Punkte.
 In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos, Sprungtaste halten ist ein Grab.
+Auf Wunsch gegen bis zu drei Computergegner oder im Netzwerk, mit eigener Rangliste nach Punkten.
 
 **Wetter und Nachtrennen**: klar, Schneefall oder Nebel, bei Tag oder nachts unter Flutlicht, auf allen Pisten und im Funpark.
 Auf Wunsch entscheidet der Zufall. Die Zeiten bleiben vergleichbar, denn nur das Bild ändert sich.
@@ -71,6 +72,8 @@ Murmeli, Lotti und Flöckli aus Spidi Run jubeln im Ziel:
 ![Flöckli, Lotti und Murmeli in der Ziel-Arena](docs/ziel-fans.png)
 
 ![Funpark: quer über das Rail](docs/funpark.png)
+
+![Funpark: Computergegner in der Luft](docs/funpark-gegner.png)
 
 ![Zielraum mit runder Tribüne](docs/zielarena.png)
 

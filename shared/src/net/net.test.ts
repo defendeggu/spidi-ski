@@ -4,6 +4,7 @@ import { DEFAULT_LOOK } from '../profile';
 import { packSkier, parseClientMsg, unpackSkier, type NetSkier } from '../protocol';
 import { Sim } from '../sim/sim';
 import { TRACKS } from '../tracks/index';
+import { funpark } from '../tracks/funpark';
 import { ClockSync } from './clock';
 import { RemoteSkier } from './remote';
 
@@ -23,6 +24,7 @@ describe('clock sync (concept 6.2)', () => {
 describe('skiers of other devices', () => {
   const state = (tick: number): NetSkier => ({
     tick, x: tick, y: 0, z: 0, vx: 60, vy: 0, vz: 0, heading: 0, s: tick, d: 0, tuck: 0, brake: 0, lean: 0, slip: 0, crash: 0, grounded: true, out: false, finishMs: 0, dnf: false,
+    yaw: 0, flip: 0, grab: false, points: 0,
   });
 
   it('moves smoothly and never backwards with jitter', () => {
@@ -69,10 +71,33 @@ describe('skiers of other devices', () => {
   });
 });
 
+describe('skiers of other devices in the fun park', () => {
+  it('turn, hold their ski and have their points', () => {
+    const sim = new Sim(funpark), k = sim.skiers[0].trick!;
+    Object.assign(k, { spin: 1.2, flip: -2.5, grabbing: true, score: 1250 });
+    const n = unpackSkier(packSkier(sim.skiers[0], sim.racers[0], 3));
+    expect(n).toMatchObject({ yaw: -1.2, flip: -2.5, grab: true, points: 1250, grounded: true, dnf: false });
+    k.fakie = true;
+    expect(unpackSkier(packSkier(sim.skiers[0], sim.racers[0], 3)).yaw).toBeCloseTo(Math.PI - 1.2, 1);
+    // nothing more on the wire in a race
+    expect(packSkier(new Sim(TRACKS[0]).skiers[0], sim.racers[0], 3)).toHaveLength(17);
+  });
+
+  it('turn on smoothly through half a turn', () => {
+    const r = new RemoteSkier(), sim = new Sim(funpark);
+    const at = (tick: number, yaw: number) => ({ ...unpackSkier(packSkier(sim.skiers[0], sim.racers[0], tick)), yaw });
+    r.push(at(10, 3.1), 10);
+    r.push(at(12, -3.1), 12);
+    // halfway between two states, the short way round
+    expect(Math.abs(r.sample(17)!.yaw)).toBeGreaterThan(3.1);
+  });
+});
+
 describe('messages from clients', () => {
   it('accepts valid ones and cleans names', () => {
     expect(parseClientMsg('{"type":"join","room":null,"players":[{"name":"  <b>Mia\\u0000</b> ","help":true}]}')).toEqual({ type: 'join', room: null, players: [{ name: 'bMia/b', help: true, look: DEFAULT_LOOK }] });
     expect(parseClientMsg('{"type":"settings","settings":{"trackId":"uebungshang","discipline":"abfahrt"}}')).not.toBeNull();
+    expect(parseClientMsg('{"type":"settings","settings":{"trackId":"funpark","discipline":"abfahrt"}}')).not.toBeNull();
     expect(cleanName('x'.repeat(100))).toHaveLength(16);
   });
 
@@ -81,7 +106,7 @@ describe('messages from clients', () => {
       '', 'null', '[]', '42', '"x"', '{', '{}', '{"type":"nonsense"}', '{"type":"__proto__"}',
       '{"type":"join"}', '{"type":"join","room":null,"players":[]}', '{"type":"join","room":null,"players":[null]}', '{"type":"join","room":"../x","players":[{}]}',
       '{"type":"join","room":null,"players":[{},{},{}]}', '{"type":"settings"}', '{"type":"settings","settings":{"trackId":"nix","discipline":"abfahrt"}}',
-      '{"type":"settings","settings":{"trackId":"uebungshang","discipline":"funpark"}}', '{"type":"ready","ready":1}', '{"type":"ping","t":"1"}',
+      '{"type":"settings","settings":{"trackId":"uebungshang","discipline":"funpark"}}', '{"type":"settings","settings":{"trackId":"funpark","discipline":"superg"}}', '{"type":"ready","ready":1}', '{"type":"ping","t":"1"}',
       '{"type":"input","k":2,"from":1,"data":""}', '{"type":"input","k":0,"from":0,"data":""}', '{"type":"input","k":0,"from":1.5,"data":""}', '{"type":"input","k":0,"from":1}',
     ]) expect(parseClientMsg(bad), bad).toBeNull();
   });

@@ -1,6 +1,7 @@
-import { replayOf, startLane, TIME_TOLERANCE, verifyRace, type CleanSubmission, type Sim, type SubmitResult } from '@spidi-ski/shared';
+import { funpark, replayOf, startLane, TIME_TOLERANCE, verifyRace, type CleanSubmission, type Sim, type SubmitResult } from '@spidi-ski/shared';
 import type { JumpBoard } from './jumpBoard';
 import type { Leaderboard } from './leaderboard';
+import type { ParkBoard } from './parkBoard';
 
 /** races waiting to be checked; more are refused */
 const MAX_QUEUE = 10;
@@ -16,6 +17,7 @@ export class ReplayVerifier {
   constructor(
     private readonly board: Leaderboard,
     private readonly jumps: JumpBoard,
+    private readonly park: ParkBoard,
   ) {}
 
   get busy() {
@@ -38,8 +40,9 @@ export class ReplayVerifier {
 
   private enter(sub: CleanSubmission, sim: Sim): SubmitResult[] {
     const results: SubmitResult[] = [];
-    // fastest first: the place must still be right when the others are entered
-    const order = sub.runs.map((_, i) => i).sort((a, b) => sim.racers[a].finishMs - sim.racers[b].finishMs);
+    const inPark = sub.trackId === funpark.id;
+    // best first: the place must still be right when the others are entered
+    const order = sub.runs.map((_, i) => i).sort((a, b) => (inPark ? sim.skiers[b].trick!.score - sim.skiers[a].trick!.score : sim.racers[a].finishMs - sim.racers[b].finishMs));
     for (const i of order) results[i] = this.enterOne(sub, sim, i);
     return results;
   }
@@ -51,6 +54,8 @@ export class ReplayVerifier {
     if (run.help) return none('Mit Hilfe gefahren');
     if (!r.finishMs) return none('Nicht im Ziel');
     if (Math.abs(r.finishMs - run.ms) > TIME_TOLERANCE) return none('Die Zeit passt nicht zur Fahrt');
+    const k = sim.skiers[i].trick;
+    if (k) return this.park.add({ name: run.name, points: k.score, trick: k.best?.name, online: false });
     const entry = this.board.add({
       name: run.name, trackId: sub.trackId, discipline: sub.discipline, ms: r.finishMs, splits: r.splits, missed: r.missed, online: false,
       // the log of the simulation: with the slipstream and the bumps it really had, cut at the finish

@@ -6,7 +6,7 @@ import { decodeInputs, encodeInputs } from './replay';
 import { MAX_HITS, type Hit } from './skier/contact';
 import { NO_INPUT, unpackInput } from './skier/input';
 import type { Discipline } from './trackSchema';
-import { trackById } from './tracks/index';
+import { trackById, venueById } from './tracks/index';
 
 /**
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
@@ -50,6 +50,19 @@ export interface JumpEntry {
   /** ISO date */
   date: string;
   online: boolean;
+}
+
+/** Best run of a player in the fun park. */
+export interface ParkEntry {
+  id: string;
+  name: string;
+  points: number;
+  /** best trick of the run */
+  trick: string;
+  /** ISO date */
+  date: string;
+  online: boolean;
+  physics: number;
 }
 
 /** Jump length as shown and stored: tenths of a metre. */
@@ -98,7 +111,7 @@ const MAX_PLAYERS = 4;
 export function parseSubmission(v: unknown): CleanSubmission | null {
   const o = v as Partial<Submission> | null;
   if (!o || typeof o !== 'object' || o.physics !== PHYSICS || typeof o.trackId !== 'string') return null;
-  const discipline = trackById(o.trackId)?.disciplines.find((d) => d === o.discipline);
+  const discipline = venueById(o.trackId)?.disciplines.find((d) => d === o.discipline);
   if (!discipline || !Array.isArray(o.runs) || o.runs.length < 1 || o.runs.length > MAX_PLAYERS + MAX_BOTS) return null;
   const runs = o.runs.map((r) => {
     if (!r || typeof r !== 'object' || typeof r.ms !== 'number' || !Number.isFinite(r.ms)) return null;
@@ -115,7 +128,7 @@ export function parseSubmission(v: unknown): CleanSubmission | null {
  * other things in between: yields every `slice` ticks.
  */
 export function* verifyRace(sub: CleanSubmission, slice = 400): Generator<void, Sim> {
-  const sim = new Sim(trackById(sub.trackId)!, sub.runs.length, undefined, { discipline: sub.discipline, help: sub.runs.map((r) => r.help) });
+  const sim = new Sim(venueById(sub.trackId)!, sub.runs.length, undefined, { discipline: sub.discipline, help: sub.runs.map((r) => r.help) });
   const length = Math.max(...sub.runs.map((r) => r.log.length));
   while (sim.tick < length && !sim.done) {
     sim.step(sub.runs.map((r) => (sim.tick < r.log.length ? unpackInput(r.log[sim.tick]) : NO_INPUT)));

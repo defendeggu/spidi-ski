@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.15.0] – 2026-12-27 · M21 Funpark-Ausbau
+
+### Neu
+- **Computergegner im Funpark**: bis zu drei, leicht, mittel oder stark. Sie zeigen Drehungen, Saltos, Grabs und Slides, wählen je nach Flugzeit einen Trick und stürzen auch einmal.
+- **Funpark im Netzwerk**: Der Host wählt ihn wie eine Piste, bis zu 8 Fahrer. Tricks und Punkte der anderen sieht man auf jedem Gerät, gezählt werden sie auf dem Server.
+- **Rangliste für den Funpark** auf dem Server: der beste Lauf pro Name mit dem besten Trick. Der Server fährt jeden Lauf nach. Zu finden unter «Rangliste» und am Eingang des Funparks.
+
+### Geändert
+- Punkte zählen nur noch bis zur Ziellinie.
+- Wer im Funpark nicht ins Ziel kommt, steht am Schluss hinter allen anderen.
+- Das vierte Feld bei 3 Spielern zeigt im Funpark die Punkte.
+
+### Behoben
+- Bei 3 Spielern mit Computergegnern blieb das Bild stehen.
+
+### Hinweise
+- An der Physik ändert sich nichts, Zeiten und Ghosts bleiben gültig. Die Bestenliste auf dem Gerät bleibt bestehen.
+
 ## [1.14.0] – 2026-12-26 · M20 Fans aus Spidi Run
 
 ### Neu

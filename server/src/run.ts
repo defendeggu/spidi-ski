@@ -1,5 +1,5 @@
 import {
-  bodyOf, BTN, contact, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, trackById, unpackInput,
+  bodyOf, BTN, contact, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, unpackInput, venueById,
   type Body, type DraftPos, type Hit, type NetResult, type NetSlot, type RoomSettings,
 } from '@spidi-ski/shared';
 
@@ -35,7 +35,7 @@ export class Run {
     readonly slot: NetSlot,
     settings: RoomSettings,
   ) {
-    this.sim = new Sim(trackById(settings.trackId)!, 1, undefined, {
+    this.sim = new Sim(venueById(settings.trackId)!, 1, undefined, {
       discipline: settings.discipline, lanes: [slot.lane], help: [slot.help], ace: [slot.ace === true], draftFromInput: true,
     });
   }
@@ -136,7 +136,7 @@ export class Run {
   }
 
   result(): NetResult {
-    const r = this.racer;
-    return { idx: this.slot.idx, name: this.slot.name, ms: r.finishMs, dnf: !r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: roundJump(r.bestJump) };
+    const r = this.racer, k = this.sim.skiers[0].trick;
+    return { idx: this.slot.idx, name: this.slot.name, ms: r.finishMs, dnf: !r.finishMs, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: roundJump(r.bestJump), ...(k ? { points: k.score, trick: k.best?.name } : {}) };
   }
 }

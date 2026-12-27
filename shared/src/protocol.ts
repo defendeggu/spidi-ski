@@ -4,8 +4,9 @@ import { parseLook, type Look } from './profile';
 import { MAX_REPLAY_TICKS } from './replay';
 import type { RacerState } from './race/race';
 import type { SkierState } from './skier/skier';
+import { twistOf } from './skier/tricks';
 import type { Discipline } from './trackSchema';
-import { trackById } from './tracks/index';
+import { venueById } from './tracks/index';
 
 /**
  * Port of the game server. Spidi Race uses 8090 and Spidi Run 8091, so all three games can run side by side.
@@ -113,6 +114,11 @@ export interface NetSkier {
   out: boolean;
   finishMs: number;
   dnf: boolean;
+  /** fun park: turned around himself (twistOf) and points; 0 on the pistes */
+  yaw: number;
+  flip: number;
+  grab: boolean;
+  points: number;
 }
 
 export interface NetResult {
@@ -125,6 +131,9 @@ export interface NetResult {
   crashes: number;
   /** longest landed jump (m), 0 = none */
   jump: number;
+  /** fun park: points and the best trick */
+  points?: number;
+  trick?: string;
 }
 
 export type ServerMsg =
@@ -148,17 +157,19 @@ const r = (v: number, f: number) => Math.round(v * f) / f;
 
 /** Snapshot row of a skier (plain numbers, short on the wire). */
 export function packSkier(sk: SkierState, racer: RacerState, tick: number): number[] {
-  const flags = (sk.grounded ? 1 : 0) | (racer.finishMs || racer.dnf ? 2 : 0) | (racer.dnf ? 4 : 0);
+  const { yaw, flip, grab } = twistOf(sk);
+  const flags = (sk.grounded ? 1 : 0) | (racer.finishMs || racer.dnf ? 2 : 0) | (racer.dnf ? 4 : 0) | (grab ? 8 : 0);
   return [
     tick, r(sk.pos.x, 100), r(sk.pos.y, 100), r(sk.pos.z, 100), r(sk.vel.x, 100), r(sk.vel.y, 100), r(sk.vel.z, 100),
     r(sk.heading, 1000), r(sk.s, 10), r(sk.d, 100), r(sk.tuck, 100), r(sk.brake, 100), r(sk.lean, 100), r(sk.slip, 100),
     sk.crashTicks, flags, r(racer.finishMs, 100),
+    ...(sk.trick ? [r(yaw, 100), r(flip, 100), sk.trick.score] : []),
   ];
 }
 
 export function unpackSkier(a: readonly number[]): NetSkier {
-  const [tick, x, y, z, vx, vy, vz, heading, s, d, tuck, brake, lean, slip, crash, flags, finishMs] = a;
-  return { tick, x, y, z, vx, vy, vz, heading, s, d, tuck, brake, lean, slip, crash, grounded: !!(flags & 1), out: !!(flags & 2), dnf: !!(flags & 4), finishMs };
+  const [tick, x, y, z, vx, vy, vz, heading, s, d, tuck, brake, lean, slip, crash, flags, finishMs, yaw = 0, flip = 0, points = 0] = a;
+  return { tick, x, y, z, vx, vy, vz, heading, s, d, tuck, brake, lean, slip, crash, grounded: !!(flags & 1), out: !!(flags & 2), dnf: !!(flags & 4), finishMs, yaw, flip, grab: !!(flags & 8), points };
 }
 
 // ---------------------------------------------------------------- checking what clients send
@@ -166,10 +177,10 @@ export function unpackSkier(a: readonly number[]): NetSkier {
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 
-/** A piste that exists with a discipline that is raced there, or null. */
+/** A piste (or the fun park) that exists with a discipline that is raced there, or null. */
 export function parseSettings(v: unknown): RoomSettings | null {
   const o = obj(v);
-  const def = o && typeof o.trackId === 'string' ? trackById(o.trackId) : undefined;
+  const def = o && typeof o.trackId === 'string' ? venueById(o.trackId) : undefined;
   if (!o || !def) return null;
   const discipline = def.disciplines.find((d) => d === o.discipline);
   const conditions = parseConditions(o);

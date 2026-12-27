@@ -1,4 +1,4 @@
-import { conditionsText, DISCIPLINE_NAMES, drawConditions, distinctLooks, NET, TRACKS, trackById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { conditionsText, DISCIPLINE_NAMES, drawConditions, distinctLooks, NET, RACE, VENUES, venueById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
 import { desktopHost } from '../desktop';
@@ -9,6 +9,7 @@ import type { App } from './app';
 import { raceHonour } from './honours';
 import { html, type SafeHtml } from './html';
 import { formatJump, formatTime } from './hud';
+import { formatPoints } from './parkRuns';
 import { conditionsToggle, disciplineToggle } from './menus';
 import { seatedPlayers } from './players';
 
@@ -97,7 +98,7 @@ export class NetworkSession {
         <div class="tracks">
           <button class="track-pick" data-a="new" autofocus><b>+ Neuer Raum</b><span>Du wählst die Piste und startest das Rennen.</span></button>
           ${this.rooms.map((r) => html`<button class="track-pick" data-a="join" data-id="${r.id}">
-            <b>Raum ${r.id}</b><span>von ${r.host} · ${trackById(r.trackId)?.name ?? ''}</span>
+            <b>Raum ${r.id}</b><span>von ${r.host} · ${venueById(r.trackId)?.name ?? ''}</span>
             <small>${r.skiers} / ${NET.maxSkiers} Fahrer${r.phase === 'race' ? ' · Rennen läuft' : ''}</small></button>`)}
         </div>
         <div class="row"><button data-a="back">Zurück</button></div>
@@ -138,23 +139,24 @@ export class NetworkSession {
       light: (el) => set({ light: el.dataset.id as ConditionsChoice['light'] }),
       disc: (el) => set({ discipline: el.dataset.id as Discipline }),
       track: (el) => {
-        const def = trackById(el.dataset.id!);
+        const def = venueById(el.dataset.id!);
         if (def) set({ trackId: def.id, discipline: def.disciplines.includes(m.settings.discipline) ? m.settings.discipline : def.disciplines[0] });
       },
     });
   }
 
   private settingsHtml(s: RoomSettings, host: boolean): SafeHtml {
-    if (!host) return html`<p>Piste: <b>${trackById(s.trackId)?.name ?? ''} · ${DISCIPLINE_NAMES[s.discipline]}${conditionsText(s) && ` · ${conditionsText(s)}`}</b> <span class="hint">(wählt der Host)</span></p>`;
-    return html`<div class="toggle"><span>Piste:</span>${TRACKS.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
-      ${disciplineToggle(trackById(s.trackId)?.disciplines ?? [], s.discipline)}
+    const def = venueById(s.trackId), kind = def?.park ? 'Tricks' : DISCIPLINE_NAMES[s.discipline];
+    if (!host) return html`<p>Piste: <b>${def?.name ?? ''} · ${kind}${conditionsText(s) && ` · ${conditionsText(s)}`}</b> <span class="hint">(wählt der Host)</span></p>`;
+    return html`<div class="toggle"><span>Piste:</span>${VENUES.map((t) => html`<button class="${t.id === s.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
+      ${def?.park ? html`<p class="hint">Tricks geben Punkte, die Zeit zählt nicht. Wer nach dem Ersten nicht innert ${RACE.dnfAfterFirstMs / 1000} Sekunden im Ziel ist, fällt ans Ende.</p>` : disciplineToggle(def?.disciplines ?? [], s.discipline)}
       ${conditionsToggle(s)}`;
   }
 
   // ---------------------------------------------------------------- race
 
   private startRace(m: Extract<ServerMsg, { type: 'start' }>) {
-    const track = trackById(m.settings.trackId);
+    const track = venueById(m.settings.trackId);
     const race = new NetRace(this.net, m);
     // joined while the race was starting
     if (!track || !race.own.length) return race.dispose();
@@ -201,7 +203,7 @@ export class NetworkSession {
   /** Award ceremony on this device, unless its menu is open. */
   private celebrate() {
     const g = this.app.game, slots = g?.opts.net?.slots, track = g?.opts.track;
-    if (!g || !slots || !track || !this.results || !this.app.prefs.ceremony || this.app.screen !== 'game') return this.showResults();
+    if (!g || !slots || !track || !this.results || track.park || !this.app.prefs.ceremony || this.app.screen !== 'game') return this.showResults();
     const looks = distinctLooks(slots.map((s) => s.look));
     const list = this.results.map((r) => ({ name: r.name, look: looks[r.idx], seat: r.idx, ms: r.ms, dnf: r.dnf, help: slots[r.idx].help }));
     g.celebrate(raceHonour(track, g.opts.discipline, list), () => this.showResults());
@@ -215,16 +217,20 @@ export class NetworkSession {
     const own = new Set(g.opts.net?.own.map((s) => s.idx));
     const looks = distinctLooks(slots.map((s) => s.look));
     const t = (ms: number) => formatTime(ms / 1000, true);
+    const dot = (r: NetResult) => html`<i class="dot" style="background:${cssColor(suitColor(looks[r.idx]))}"></i>`;
     this.app.setScreen('net-results', html`
       <div class="menu panel overlay results">
         <h2>${g.opts.track.name} · Ziel</h2>
-        <table class="result-table ranking">
+        ${g.opts.track.park ? html`<table class="result-table ranking"><tr><th></th><th>Name</th><th>Punkte</th><th>Bester Trick</th><th>Stürze</th></tr>
+          ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
+            <td>${k + 1}.</td><td>${dot(r)}${r.name}</td><td>${formatPoints(r.points ?? 0)}${r.dnf ? html` <small>nicht im Ziel</small>` : ''}</td><td>${r.trick ?? '–'}</td><td>${r.crashes}</td></tr>`)}
+        </table>` : html`<table class="result-table ranking">
           <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th><th>Sprung</th></tr>
           ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
-            <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(suitColor(looks[r.idx]))}"></i>${r.name}</td>
+            <td>${k + 1}.</td><td>${dot(r)}${r.name}</td>
             <td>${r.dnf ? 'nicht im Ziel' : t(r.ms)}</td><td>${k && !r.dnf ? `+${((r.ms - list[0].ms) / 1000).toFixed(2)}` : ''}</td>
             <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td><td>${r.jump ? formatJump(r.jump) : '–'}</td></tr>`)}
-        </table>
+        </table>`}
         <button class="big" data-a="room" autofocus>Zurück zum Raum</button>
       </div>`);
     this.app.ui.classList.add('dim');

@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  BOARD_SIZE, botInput, decodeInputs, encodeInputs, GHOSTS_KEPT, PHYSICS, parseSubmission, replaySim, roundJump, Sim, timesSince, TRACKS, unpackInput, verifyRace,
-  type BoardEntry, type JumpEntry, type Replay, type Submission, type SubmitResult,
+  BOARD_SIZE, botInput, decodeInputs, encodeInputs, funpark, GHOSTS_KEPT, parkInput, PHYSICS, parseSubmission, replaySim, roundJump, Sim, timesSince, TRACKS, unpackInput, verifyRace,
+  type BoardEntry, type JumpEntry, type ParkEntry, type Replay, type Submission, type SubmitResult,
 } from '@spidi-ski/shared';
 import { createApp } from './app';
 import { JumpBoard } from './jumpBoard';
 import { Leaderboard } from './leaderboard';
+import { ParkBoard } from './parkBoard';
 
 let dir = '', base = '', n = 0;
 let app: ReturnType<typeof createApp>;
@@ -143,6 +144,56 @@ describe('leaderboard (concept 6.3)', () => {
     writeFileSync(join(d, 'leaderboard.json'), '{"entries":[');
     expect(new Leaderboard(d).top('felsenegg', 'superg')).toEqual([]);
     expect(readFileSync(join(d, 'leaderboard.json.defekt'), 'utf8')).toBe('{"entries":[');
+  });
+});
+
+describe('leaderboard of the fun park (concept M21)', () => {
+  const list = async () => ((await (await fetch(`${base}/api/park`)).json()) as { entries: ParkEntry[] }).entries;
+  /** two players and an opponent, as the game submits them */
+  function tricks(names: [string, string], help = false): { sub: Submission; points: number[] } {
+    const sim = new Sim(funpark, 3, undefined, { countdownMs: 3000, timeLimit: true, bots: 1, help: [help, false, false] });
+    while (!sim.done) sim.step([parkInput(sim, 0, 'mittel', 4), parkInput(sim, 1, 'stark', 5), parkInput(sim, 2, 'leicht', 6)]);
+    const run = (name: string, i: number) => ({ name, help: help && i === 0, ms: sim.racers[i].finishMs, inputs: encodeInputs(sim.logs[i]), ...(i === 2 ? { bot: true } : {}) });
+    return { sub: { trackId: 'funpark', discipline: 'abfahrt', physics: PHYSICS, runs: [...names, 'Flocke'].map(run) }, points: sim.skiers.map((s) => s.trick!.score) };
+  }
+  const post = async (sub: Submission) => ((await (await send('/api/runs', sub)).json()) as { results: SubmitResult[] }).results;
+
+  it('counts the points itself, best run per name, no opponents, nothing on the lists of the pistes', async () => {
+    const { sub, points } = tricks(['Mia', 'Leo']);
+    const results = await post(sub);
+    expect(points[0]).not.toBe(points[1]);
+    expect(results.map((r) => r.rank)).toEqual(points[0] > points[1] ? [1, 2, 0] : [2, 1, 0]);
+    const now = await list();
+    expect(now.map((e) => e.points)).toEqual(points.slice(0, 2).sort((a, b) => b - a));
+    expect(now.every((e) => e.trick.length > 1 && !e.online)).toBe(true);
+    // the same run again is no improvement
+    expect((await post(sub)).every((r) => r.rank === 0 && r.error)).toBe(true);
+    expect(await list()).toEqual(now);
+    expect((await fetch(`${base}/api/leaderboard?track=funpark&discipline=abfahrt`)).status).toBe(400);
+    expect((await fetch(`${base}/api/jumps?track=funpark`)).status).toBe(400);
+  });
+
+  it('refuses help and a run that was changed', async () => {
+    const before = await list();
+    const { sub } = tricks(['Kind', 'Zoe'], true);
+    sub.runs[1].ms -= 500;
+    expect((await post(sub)).map((r) => r.rank)).toEqual([0, 0, 0]);
+    expect(await list()).toEqual(before);
+  });
+
+  it('stays sorted, short and across restarts; broken entries are left out', () => {
+    const d = mkdtempSync(join(dir, 'park-'));
+    const b = new ParkBoard(d);
+    for (let i = 0; i < BOARD_SIZE + 5; i++) b.add({ name: `F${i}`, points: 1000 + i * 10, trick: '360', online: false });
+    expect(b.add({ name: 'wenig', points: 20, online: false }).rank).toBe(0);
+    expect(b.add({ name: 'nichts', points: 0, online: false })).toMatchObject({ rank: 0, error: 'Keine Punkte' });
+    expect(b.add({ name: 'f9', points: 9000, trick: 'Backflip', online: true }).rank).toBe(1);
+    expect(b.top()).toHaveLength(BOARD_SIZE);
+    b.flush();
+    const file = join(d, 'park.json');
+    expect(new ParkBoard(d).top()).toEqual(b.top());
+    writeFileSync(file, JSON.stringify({ entries: [null, 3, { id: 'x', name: 'A', points: 'viel' }, { id: 'y', name: 'B', points: 50 }] }));
+    expect(new ParkBoard(d).top()).toMatchObject([{ name: 'B', points: 50, trick: '–' }]);
   });
 });
 

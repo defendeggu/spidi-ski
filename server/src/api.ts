@@ -8,6 +8,7 @@ import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
 import { JumpBoard } from './jumpBoard';
 import { Leaderboard } from './leaderboard';
+import { ParkBoard } from './parkBoard';
 import { ReplayVerifier } from './replayVerify';
 import type { Run } from './run';
 import { ServerUpdater, type UpdateOptions } from './update';
@@ -36,7 +37,8 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
   const updater = new ServerUpdater(dataDir, update);
   const board = new Leaderboard(dataDir);
   const jumps = new JumpBoard(dataDir);
-  const verifier = new ReplayVerifier(board, jumps);
+  const park = new ParkBoard(dataDir);
+  const verifier = new ReplayVerifier(board, jumps, park);
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
 
   /** changes left per address and when they were counted */
@@ -87,6 +89,8 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
         if (!def) throw new HttpError(400, 'Unbekannte Piste');
         return { entries: jumps.top(def.id) };
       }
+      case 'GET /api/park':
+        return { entries: park.top() };
       case 'GET /api/ghost': {
         const g = board.ghost(url.searchParams.get('id') ?? '');
         if (!g) throw new HttpError(404, 'Kein Ghost vorhanden');
@@ -153,6 +157,11 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
       for (const run of runs) {
         const r = run.racer;
         if (!r.finishMs || run.slot.help || run.slot.ace) continue;
+        const k = run.sim.skiers[0].trick;
+        if (k) {
+          park.add({ name: publicName(run.slot.name), points: k.score, trick: k.best?.name, online: true });
+          continue;
+        }
         if (r.bestJump) jumps.add({ name: publicName(run.slot.name), trackId: settings.trackId, m: r.bestJump, online: true });
         board.add({
           name: publicName(run.slot.name), trackId: settings.trackId, discipline: settings.discipline, ms: r.finishMs, splits: r.splits, missed: r.missed, online: true,
@@ -164,6 +173,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
     flushSync() {
       board.flush();
       jumps.flush();
+      park.flush();
       profiles.flush();
     },
   };

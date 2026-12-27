@@ -74,6 +74,8 @@ export class RemoteSkier {
       // a fall that starts or ends between two states does not blend
       crash: a.crash > 0 && c.crash > 0 ? mix('crash') : a.crash,
       heading: a.heading + angleDiff(a.heading, c.heading) * u,
+      yaw: a.yaw + angleDiff(a.yaw, c.yaw) * u,
+      flip: a.flip + angleDiff(a.flip, c.flip) * u,
     };
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane,
+  angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, parkInput, parkOrder, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane, twistOf,
   type BotLevel, type Conditions, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
@@ -138,9 +138,10 @@ interface Snap {
   yaw: number;
   flip: number;
 }
-/** Angles of the figure: a spin to the right turns it clockwise, riding backwards is half a turn. */
-const twistOf = (s: SkierState) => (s.trick ? { yaw: (s.trick.fakie ? Math.PI : 0) - s.trick.spin, flip: s.trick.flip } : { yaw: 0, flip: 0 });
-const snap = (s: SkierState): Snap => ({ pos: { ...s.pos }, heading: s.heading, ...twistOf(s) });
+const snap = (s: SkierState): Snap => {
+  const { yaw, flip } = twistOf(s);
+  return { pos: { ...s.pos }, heading: s.heading, yaw, flip };
+};
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface Player extends FeedbackTarget {
@@ -425,7 +426,7 @@ export class Game {
     for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha, alpha);
     this.ghost?.update(dt, sim.raceTick, alpha);
     const order = this.opts.track.park ? this.byPoints() : standings([...sim.racers.slice(0, n), ...this.others.map((o) => o.racer)], [...sim.skiers.slice(0, n), ...this.others].map((s) => s.s));
-    this.overview?.update(sim, order, this.players.map((p) => ({ name: p.setup.name, color: p.color })), dt);
+    this.overview?.update(sim, order, [...this.players.map((p) => ({ name: p.setup.name, color: p.color })), ...this.others], dt);
     this.snow.update(dt);
     // a new best time of a player on this device brings the house down
     const best = this.opts.best;
@@ -468,8 +469,8 @@ export class Game {
 
   /** Fun park: who has the most points leads. */
   private byPoints() {
-    const p = this.sim.skiers.map((s) => s.trick?.score ?? 0);
-    return p.map((_, i) => i).sort((a, b) => p[b] - p[a] || a - b);
+    const own = this.players.map((_, i) => ({ points: this.sim.skiers[i].trick?.score ?? 0, dnf: this.sim.racers[i].dnf }));
+    return parkOrder([...own, ...this.others.map((o) => ({ points: o.points, dnf: o.racer.dnf }))]);
   }
 
   /** Third fall in a single race: the parked helicopter comes and takes the player away. */
@@ -530,8 +531,8 @@ export class Game {
   }
 
   private botInputs() {
-    const { sim, opts } = this;
-    return this.bots.map((b) => (b.racer.finishMs || b.racer.dnf ? makeInput(0, 0, 1) : opponentInput(sim, b.idx, opts.bots!.level, this.botSeed)));
+    const { sim, opts } = this, steer = opts.track.park ? parkInput : opponentInput;
+    return this.bots.map((b) => (b.racer.finishMs || b.racer.dnf ? makeInput(0, 0, 1) : steer(sim, b.idx, opts.bots!.level, this.botSeed)));
   }
 
   /** Players first, then the computer opponents. */
@@ -543,8 +544,8 @@ export class Game {
       return { name: p.setup.name, look: this.looks[i], seat: p.setup.seat, color: p.color, profile: p.setup.profile, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: p.setup.help, ace: p.setup.ace, points: this.sim.skiers[i].trick?.score, trick: this.sim.skiers[i].trick?.best?.name };
     });
     const bots = this.bots.map((b, k) => {
-      const r = this.sim.racers[b.idx];
-      return { name: b.name, look: this.looks[b.idx], seat: BOT_SEAT + k, color: b.color, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: false, bot: true };
+      const r = this.sim.racers[b.idx], trick = this.sim.skiers[b.idx].trick;
+      return { name: b.name, look: this.looks[b.idx], seat: BOT_SEAT + k, color: b.color, ms: r.finishMs, dnf: r.dnf, splits: r.splits, missed: r.missed, crashes: r.crashes, jump: r.bestJump, help: false, bot: true, points: trick?.score, trick: trick?.best?.name };
     });
     return [...own, ...bots];
   }
@@ -583,7 +584,7 @@ export class Game {
     const pos = { x: mix(p.prev.pos.x, sk.pos.x, alpha), y: mix(p.prev.pos.y, sk.pos.y, alpha), z: mix(p.prev.pos.z, sk.pos.z, alpha) };
     const heading = p.prev.heading + angleDiff(p.prev.heading, sk.heading) * alpha;
     const nowAt = twistOf(sk), turned = (a: number, b: number) => a + angleDiff(a, b) * alpha;
-    const twist = sk.trick ? { yaw: turned(p.prev.yaw, nowAt.yaw), flip: turned(p.prev.flip, nowAt.flip), grab: sk.trick.grabbing } : {};
+    const twist = sk.trick ? { yaw: turned(p.prev.yaw, nowAt.yaw), flip: turned(p.prev.flip, nowAt.flip), grab: nowAt.grab } : {};
     p.rider.update(dt, sim.track, { ...poseOf(sk, pos, heading, sim.tuning.crashMs), ...twist }, {
       push: !!(ev & EV.push), land: ev & EV.land ? sk.lastImpact : undefined, crash: !!(ev & EV.crash), restart: !!(ev & EV.restart),
     });

@@ -45,7 +45,7 @@ const SPREAD = 0.45;
 const SPREAD_BEND = 90;
 
 /** Room for another skier: how far to move aside (m, right positive), and whether to slow down behind him. */
-function giveWay(sim: Sim, i: number) {
+export function giveWay(sim: Sim, i: number) {
   const me = sim.skiers[i], v = speedOf(me);
   let aside = 0, brake = 0;
   sim.skiers.forEach((o, j) => {
@@ -88,7 +88,7 @@ function tooFast(sim: Sim, s: number, speed: number, dare: number) {
 }
 
 /** Repeatable random number 0..1 from three integers. */
-function chance(a: number, b: number, c: number) {
+export function chance(a: number, b: number, c: number) {
   let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 1, 0x85ebca6b) ^ Math.imul(c + 1, 0xc2b2ae35);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;

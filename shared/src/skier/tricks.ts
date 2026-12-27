@@ -44,6 +44,10 @@ export const createTricks = (): TrickState => ({
   rail: -1, railM: 0, railCross: 0, score: 0, done: {}, last: null, best: null,
 });
 
+/** Angles of the figure: a spin to the right turns it clockwise, riding backwards is half a turn. */
+export const twistOf = (sk: Pick<SkierState, 'trick'>) =>
+  sk.trick ? { yaw: (sk.trick.fakie ? Math.PI : 0) - sk.trick.spin, flip: sk.trick.flip, grab: sk.trick.grabbing } : { yaw: 0, flip: 0, grab: false };
+
 /** Points of the fun park. */
 export const TRICK_POINTS = {
   /** spin of n half turns: n·(n+1)·this; flips: n·(n+1)·this */
@@ -87,7 +91,9 @@ export function judge(k: TrickState, dt: number, jumpM = 0): { name: string; poi
   return { name, points: air + sum * (1 + (parts - 1) * TRICK_POINTS.combo + (k.tookOffFakie ? TRICK_POINTS.switch : 0)) };
 }
 
-function score(sk: SkierState, k: TrickState, name: string, points: number, clean = true) {
+function score(sk: SkierState, k: TrickState, counts: boolean, name: string, points: number, clean = true) {
+  // the run is over at the finish line
+  if (!counts) return;
   const p = Math.round(points / 10) * 10;
   k.last = { name, points: p, clean };
   if (p > (k.best?.points ?? 0)) k.best = { name, points: p };
@@ -96,7 +102,7 @@ function score(sk: SkierState, k: TrickState, name: string, points: number, clea
 }
 
 /** The jump is over: counts it, or the skier falls. `rail`: he landed on one, there the skis may stand across. */
-function touchDown(sk: SkierState, k: TrickState, t: Tuning, dt: number, rail: boolean) {
+function touchDown(sk: SkierState, k: TrickState, t: Tuning, dt: number, rail: boolean, counts: boolean) {
   const spinOff = k.spin - near(k.spin, HALF), flipOff = k.flip - near(k.flip, FULL);
   const off = Math.max(rail ? 0 : Math.abs(spinOff), Math.abs(flipOff)) / DEG;
   // a small hop, such as off the end of a rail, leaves no time to finish a turn
@@ -111,7 +117,7 @@ function touchDown(sk: SkierState, k: TrickState, t: Tuning, dt: number, rail: b
     const key = shown.name, n = k.done[key] ?? 0;
     k.done[key] = n + 1;
     const again = key === 'Sprung' ? 1 : TRICK_POINTS.repeat[Math.min(n, TRICK_POINTS.repeat.length - 1)];
-    score(sk, k, shown.name, shown.points * again * (clean ? 1 : TRICK_POINTS.sketchy), clean);
+    score(sk, k, counts, shown.name, shown.points * again * (clean ? 1 : TRICK_POINTS.sketchy), clean);
   }
   if (Math.round(Math.abs(k.spin) / HALF) % 2) k.fakie = !k.fakie;
   k.spin = spinOff;
@@ -174,10 +180,10 @@ function railAt(sk: SkierState, from: number, track: Track, t: Tuning) {
   });
 }
 
-function leaveRail(sk: SkierState, k: TrickState, inp: SkierInput) {
+function leaveRail(sk: SkierState, k: TrickState, inp: SkierInput, counts: boolean) {
   if (k.railM >= TRICK_POINTS.railMin) {
     const across = k.railCross > k.railM / 2;
-    score(sk, k, `${across ? 'Slide' : 'Grind'} ${Math.round(k.railM)} m`, (k.railM - k.railCross) * TRICK_POINTS.rail + k.railCross * TRICK_POINTS.slide);
+    score(sk, k, counts, `${across ? 'Slide' : 'Grind'} ${Math.round(k.railM)} m`, (k.railM - k.railCross) * TRICK_POINTS.rail + k.railCross * TRICK_POINTS.slide);
   }
   k.rail = -1;
   k.railM = k.railCross = 0;
@@ -187,7 +193,7 @@ function leaveRail(sk: SkierState, k: TrickState, inp: SkierInput) {
 }
 
 /** One tick on a rail: he slides along it, held steers across, the jump button jumps off. */
-function stepRail(sk: SkierState, k: TrickState, inp: SkierInput, track: Track, t: Tuning, dt: number) {
+function stepRail(sk: SkierState, k: TrickState, inp: SkierInput, track: Track, t: Tuning, dt: number, counts: boolean) {
   const r = track.rails[k.rail], pressed = inp.buttons & ~sk.prevButtons;
   sk.events = 0;
   sk.prevButtons = inp.buttons;
@@ -215,7 +221,7 @@ function stepRail(sk: SkierState, k: TrickState, inp: SkierInput, track: Track, 
   k.railM += speed * dt;
   if (Math.abs(k.spin) > 50 * DEG) k.railCross += speed * dt;
   if (sk.s >= r.end || pressed & BTN.push) {
-    leaveRail(sk, k, inp);
+    leaveRail(sk, k, inp, counts);
     if (pressed & BTN.push) {
       sk.vel.y += t.railPop;
       sk.events |= EV.hop;
@@ -228,7 +234,7 @@ export function stepPark(sk: SkierState, inp: SkierInput, track: Track, t: Tunin
   const k = sk.trick!;
   if (k.rail >= 0) {
     if (sk.crashTicks > 0) lose(k);
-    else return stepRail(sk, k, inp, track, t, dt);
+    else return stepRail(sk, k, inp, track, t, dt, counts);
   }
   const from = { s: sk.s, d: sk.d }, flying = !sk.grounded && !sk.crashTicks;
   // in the air the controls turn the skier around himself, not the flight
@@ -239,7 +245,7 @@ export function stepPark(sk: SkierState, inp: SkierInput, track: Track, t: Tunin
     if (counts) turn(k, inp, t, dt);
     if (Math.hypot(sk.vel.x, sk.vel.z) > 3) sk.heading += angleDiff(sk.heading, headingOf(sk.vel.x, sk.vel.z)) * Math.min(1, 10 * dt);
   } else if (sk.events & EV.land) {
-    if (!touchDown(sk, k, t, dt, false)) return lose(k);
+    if (!touchDown(sk, k, t, dt, false, counts)) return lose(k);
   } else {
     const rest = 1 - Math.min(1, 12 * dt);
     k.spin *= rest;
@@ -247,7 +253,7 @@ export function stepPark(sk: SkierState, inp: SkierInput, track: Track, t: Tunin
   }
   const i = railAt(sk, from.s, track, t);
   if (i >= 0) {
-    if (flying && !(sk.events & EV.land) && !touchDown(sk, k, t, dt, true)) return lose(k);
+    if (flying && !(sk.events & EV.land) && !touchDown(sk, k, t, dt, true, counts)) return lose(k);
     k.rail = i;
     k.railM = k.railCross = 0;
     sk.grounded = false;

@@ -4,8 +4,8 @@ import { makeInput, BTN, type SkierInput } from '../skier/input';
 import { EV, speedOf, type SkierState } from '../skier/skier';
 import { TRICK_POINTS } from '../skier/tricks';
 import { validateTrack } from '../track/validate';
-import { trackById } from './index';
-import { funpark, parkMedal } from './funpark';
+import { trackById, venueById } from './index';
+import { funpark, parkMedal, parkOrder } from './funpark';
 
 type Pilot = (sk: SkierState, sim: Sim) => SkierInput;
 const steer = (sk: SkierState, sim: Sim, d: number) => {
@@ -30,9 +30,10 @@ function run(fly: Pilot, help = false) {
 }
 
 describe('fun park', () => {
-  it('is a valid piste of its own, outside of cup, network and leaderboard', () => {
+  it('is a valid piste of its own, outside of the cup and the lists of times', () => {
     expect(validateTrack(funpark)).toEqual([]);
     expect(trackById('funpark')).toBeUndefined();
+    expect(venueById('funpark')).toBe(funpark);
   });
 
   it.each([-12, 0, 12])('lane %i: straight down over all kickers and rails without a fall, in a tuck, too', (lane) => {
@@ -91,6 +92,29 @@ describe('fun park', () => {
     const a = run(fly), b = run(fly);
     expect(a.sim.hash()).toBe(b.sim.hash());
     expect(a.k.score).toBe(b.k.score);
+  });
+
+  it('nothing counts any more behind the finish line', () => {
+    const sim = new Sim(funpark, 1);
+    const jump = () => {
+      sim.place(0, sim.course.finishS - 25);
+      sim.skiers[0].vel = { x: 0, y: -4, z: -14 };
+      let tricks = 0;
+      // hops at once and holds the ski
+      for (let n = 0; n < 60; n++) {
+        sim.step([makeInput(0, 0, 0, n ? BTN.push : 0)]);
+        if (sim.skiers[0].events & EV.trick) tricks++;
+      }
+      return tricks;
+    };
+    expect(jump()).toBe(1);
+    sim.racers[0].finishMs = 1;
+    expect(jump()).toBe(0);
+    expect(sim.skiers[0].trick!.score).toBe(0);
+  });
+
+  it('most points first, whoever is not in the finish comes last', () => {
+    expect(parkOrder([{ points: 100, dnf: false }, { points: 900, dnf: true }, { points: 500, dnf: false }, { points: 500, dnf: false }])).toEqual([2, 3, 0, 1]);
   });
 
   it('medals by points, with help bronze at most', () => {
