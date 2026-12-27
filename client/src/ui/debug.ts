@@ -142,6 +142,7 @@ export class DebugOverlay {
     return [
       `Trick   Drehung ${deg(k.spin)}  Salto ${deg(k.flip)}  Luft ${k.air}  Grab ${k.grab}${k.fakie ? '  rückwärts' : ''}`,
       `Rail    ${k.rail < 0 ? '–' : `${k.rail + 1}  ${k.railM.toFixed(1)} m, quer ${k.railCross.toFixed(1)} m`}  Punkte ${k.score}`,
+      ...(this.game.others.length ? [`Punkte der anderen  ${this.game.others.map((o) => o.points).join(' / ')}`] : []),
     ];
   }
 

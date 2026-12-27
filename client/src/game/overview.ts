@@ -3,6 +3,7 @@ import type { Sim } from '@spidi-ski/shared';
 import { cssColor } from '../render/skierModel';
 import { html, setHtml } from '../ui/html';
 import { formatTime } from '../ui/hud';
+import { formatPoints } from '../ui/parkRuns';
 
 /** metres behind, above and ahead of the leader */
 const BACK = 28;
@@ -23,7 +24,8 @@ export class Overview {
     parent.appendChild(this.panel);
   }
 
-  update(sim: Sim, order: readonly number[], players: readonly { name: string; color: number }[], dt: number) {
+  /** `riders`: everybody in the simulation, the opponents too, in its order */
+  update(sim: Sim, order: readonly number[], riders: readonly { name: string; color: number }[], dt: number) {
     // high behind the leader along the piste, looking a little ahead of him
     const lead = sim.skiers[order[0]];
     const tg = sim.track.tangent(lead.s);
@@ -36,8 +38,9 @@ export class Overview {
     this.camera.lookAt(lead.pos.x + tg.x * AHEAD, lead.pos.y, lead.pos.z + tg.z * AHEAD);
     const rows = order.map((i, k) => {
       const r = sim.racers[i];
-      const info = r.dnf ? 'nicht im Ziel' : r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
-      return html`<li>${k + 1}. <i style="background:${cssColor(players[i].color)}"></i>${players[i].name}<span>${info}</span></li>`;
+      const trick = sim.skiers[i].trick;
+      const info = r.dnf ? 'nicht im Ziel' : trick ? `${formatPoints(trick.score)} P` : r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
+      return html`<li>${k + 1}. <i style="background:${cssColor(riders[i].color)}"></i>${riders[i].name}<span>${info}</span></li>`;
     });
     setHtml(this.panel, html`<h3>Stand</h3><ol>${rows}</ol>`);
   }

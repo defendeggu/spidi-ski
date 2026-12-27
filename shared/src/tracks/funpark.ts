@@ -3,7 +3,7 @@ import type { TrackDef } from '../trackSchema';
 /**
  * Fun park (concept M14): six rows of kickers and rails, always three lines side by side: easy on the left,
  * hard on the right. Whoever just goes straight down the middle meets something in every row.
- * Not part of TRACKS: here points count, not times, so there is no cup, network race or leaderboard.
+ * Not part of TRACKS: here points count, not times, so there is no cup and it has a leaderboard of its own.
  */
 const LANE = 12;
 
@@ -57,6 +57,10 @@ export const funpark: TrackDef = {
   startRamp: { height: 6, length: 32 },
   decor: { forest: 0.45, rocks: 0.2, spectators: 'ziel', time: 'tag' },
 };
+
+/** Order of a run in the fun park: most points first, at last who did not reach the finish. Returns indices. */
+export const parkOrder = (runs: readonly { points: number; dnf: boolean }[]) =>
+  runs.map((_, i) => i).sort((a, b) => Number(runs[a].dnf) - Number(runs[b].dnf) || runs[b].points - runs[a].points || a - b);
 
 /** Points for bronze, silver and gold. */
 export const PARK_MEDALS = { 1: 1500, 2: 3500, 3: 6500 } as const;

@@ -1,15 +1,20 @@
-import { DISCIPLINE_NAMES, TRACKS, trackById, type BoardEntry, type Discipline, type JumpEntry } from '@spidi-ski/shared';
-import { fetchBoard, fetchJumps } from '../net/api';
+import { DISCIPLINE_NAMES, TRACKS, trackById, type BoardEntry, type Discipline, type JumpEntry, type ParkEntry } from '@spidi-ski/shared';
+import { fetchBoard, fetchJumps, fetchPark } from '../net/api';
 import type { App } from './app';
 import { html } from './html';
 import { formatJump, formatTime } from './hud';
+import { formatPoints } from './parkRuns';
 
 const swiss = (iso: string) => iso.split('-').reverse().join('.');
 
-/** Buttons on both lists: piste, then discipline or jumps. */
+/** Buttons for the piste; the fun park has a list of its own. */
+const venues = (chosen: string) => html`<div class="toggle">${TRACKS.map((t) => html`<button class="${t.id === chosen ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}
+  <button class="${chosen === '' ? 'sel' : ''}" data-a="park">Funpark</button></div>`;
+
+/** Buttons on the lists of a piste: piste, then discipline or jumps. */
 function choice(trackId: string, chosen: Discipline | 'jumps') {
   const def = trackById(trackId)!;
-  return html`<div class="toggle">${TRACKS.map((t) => html`<button class="${t.id === trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}</div>
+  return html`${venues(trackId)}
     <div class="toggle">${def.disciplines.map((d) => html`<button class="${d === chosen ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}
       <button class="${chosen === 'jumps' ? 'sel' : ''}" data-a="jumps">Sprungweiten</button></div>`;
 }
@@ -35,6 +40,7 @@ export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: 
       back: () => app.showMain(),
       track: (el) => showBoard(app, el.dataset.id, discipline),
       jumps: () => showJumps(app, trackId, discipline),
+      park: () => showParkBoard(app),
       disc: (el) => showBoard(app, trackId, el.dataset.id as Discipline),
       ghost: (el) => void app.challenge(def, discipline, el.dataset.id!),
     });
@@ -64,6 +70,7 @@ function showJumps(app: App, trackId: string, discipline: Discipline) {
     app.bind({
       back: () => app.showMain(),
       track: (el) => showJumps(app, el.dataset.id!, discipline),
+      park: () => showParkBoard(app),
       disc: (el) => showBoard(app, trackId, el.dataset.id as Discipline),
     });
   };
@@ -71,4 +78,27 @@ function showJumps(app: App, trackId: string, discipline: Discipline) {
   const open = app.ui.firstElementChild;
   const show = (list: JumpEntry[] | null, error?: string) => app.ui.firstElementChild === open && render(list, error);
   fetchJumps(trackId).then((l) => show(l), (e: Error) => show(null, e.message));
+}
+
+/** The best runs in the fun park, one per name (concept M21). */
+export function showParkBoard(app: App, back: () => void = () => app.showMain()) {
+  const render = (list: ParkEntry[] | null, error = '') => {
+    app.setScreen('board', html`
+      <div class="menu panel wide">
+        <h2>Rangliste</h2>
+        ${venues('')}
+        ${error ? html`<div class="error">${error}</div>` : ''}
+        <div class="board">${list === null ? (error ? '' : html`<p class="hint">Lade …</p>`) : list.length === 0 ? html`<p>Noch keine Punkte. Zeig den ersten Trick!</p>` : html`
+          <table class="result-table ranking"><tr><th></th><th>Name</th><th>Punkte</th><th>Bester Trick</th><th>Datum</th></tr>
+            ${list.map((e, i) => html`<tr class="${i === 0 ? 'winner' : ''}"><td>${i + 1}.</td><td>${e.name}${e.online ? html` <small>Netz</small>` : ''}</td><td>${formatPoints(e.points)}</td><td>${e.trick}</td><td>${swiss(e.date)}</td></tr>`)}
+          </table>`}</div>
+        <div class="row"><button data-a="back">Zurück</button><span class="hint">Der beste Lauf pro Name. Alle Punkte hat der Server nachgerechnet.</span></div>
+      </div>`);
+    app.bind({ back, track: (el) => showBoard(app, el.dataset.id) });
+  };
+  app.backdrop.show();
+  render(null);
+  const open = app.ui.firstElementChild;
+  const show = (list: ParkEntry[] | null, error?: string) => app.ui.firstElementChild === open && render(list, error);
+  fetchPark().then((l) => show(l), (e: Error) => show(null, e.message));
 }

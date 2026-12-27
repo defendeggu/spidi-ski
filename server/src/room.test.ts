@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  botInput, BTN, DEFAULT_LOOK, encodeInputs, FAIR, HZ, LIGHTS, NET, packInput, RACE, Sim, trackById, WEATHERS,
+  botInput, BTN, DEFAULT_LOOK, encodeInputs, FAIR, HZ, LIGHTS, NET, packInput, parkInput, RACE, Sim, unpackSkier, venueById, WEATHERS,
   type ClientMsg, type NetSlot, type RoomSettings, type ServerMsg,
 } from '@spidi-ski/shared';
 import { Room, type Peer } from './room';
+import type { Run } from './run';
 
 type Of<T extends ServerMsg['type']> = Extract<ServerMsg, { type: T }>;
 
@@ -15,6 +16,8 @@ class Device implements Peer {
   private sent: number[] = [];
   /** marks these buttons in every input */
   cheat = 0;
+  /** fun park: other lanes and tricks */
+  seed = 1;
 
   constructor(readonly id: string, readonly room: Room, names: string[]) {
     expect(room.add(this, names.map((name) => ({ name, help: false, look: DEFAULT_LOOK })))).toBeNull();
@@ -37,7 +40,7 @@ class Device implements Peer {
   ride(to: number, look = [22, 16]) {
     this.sims.forEach((sim, k) => {
       while (sim.tick < to) {
-        const i = botInput(sim, 0, look[k]);
+        const i = sim.def.park ? parkInput(sim, 0, k ? 'stark' : 'mittel', this.seed) : botInput(sim, 0, look[k]);
         sim.step([{ ...i, buttons: i.buttons | this.cheat }]);
       }
       this.msg({ type: 'input', k, from: this.sent[k] + 1, data: encodeInputs(sim.logs[0].slice(this.sent[k])) });
@@ -50,12 +53,12 @@ class Device implements Peer {
 }
 
 const ride = (settings: RoomSettings, s: NetSlot) =>
-  new Sim(trackById(settings.trackId)!, 1, undefined, { discipline: settings.discipline, lanes: [s.lane], help: [s.help], draftFromInput: true });
+  new Sim(venueById(settings.trackId)!, 1, undefined, { discipline: settings.discipline, lanes: [s.lane], help: [s.help], draftFromInput: true });
 
 /** Room with a clock moved by hand. */
-function setup() {
+function setup(onRace: (settings: RoomSettings, runs: readonly Run[]) => void = () => {}) {
   let now = 1000;
-  const room = new Room('TEST', () => {}, () => now);
+  const room = new Room('TEST', onRace, () => now);
   return {
     room,
     /** everybody rides until the race tick */
@@ -82,6 +85,30 @@ describe('network race (concept 6.2, 10)', () => {
     expect(end.results.map((r) => r.ms)).toEqual([...end.results.map((r) => r.ms)].sort((x, y) => x - y));
     // the server's time is the one the player saw
     for (const d of [a, b]) d.slots.forEach((s, k) => expect(end.results.find((r) => r.idx === s.idx)!.ms).toBe(d.sims[k].racers[0].finishMs));
+    room.close();
+  });
+
+  it('fun park: the server counts the points, the most points win', () => {
+    let rides: readonly Run[] = [];
+    const { room, until } = setup((_, runs) => (rides = runs));
+    const a = new Device('a', room, ['Anna', 'Ben']), b = new Device('b', room, ['Cleo']);
+    b.seed = 2;
+    a.msg({ type: 'settings', settings: { trackId: 'funpark', discipline: 'abfahrt', ...FAIR } });
+    expect(b.last('room')!.settings.trackId).toBe('funpark');
+    a.msg({ type: 'start' });
+    for (let t = 20; t < 60 * 120 && !a.last('end'); t += 20) until(t, [a, b]);
+    const { results } = a.last('end')!;
+    expect(results).toHaveLength(3);
+    const points = results.map((r) => r.points!);
+    expect(points).toEqual([...points].sort((x, y) => y - x));
+    expect(points[0]).toBeGreaterThan(points[2]);
+    // every device has seen its own points, and the others see them, too
+    for (const d of [a, b]) d.slots.forEach((s, k) => {
+      const r = results.find((x) => x.idx === s.idx)!;
+      expect(r).toMatchObject({ points: d.sims[k].skiers[0].trick!.score, trick: d.sims[k].skiers[0].trick!.best!.name, dnf: false });
+      expect(unpackSkier(a.last('snap')!.skiers[s.idx]).points).toBe(r.points);
+    });
+    expect(rides).toHaveLength(3);
     room.close();
   });
 

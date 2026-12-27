@@ -1,5 +1,5 @@
 import {
-  drawConditions, FAIR, HZ, NET, RACE, startLane, ticks, TRACKS,
+  drawConditions, FAIR, funpark, HZ, NET, parkOrder, RACE, startLane, ticks, TRACKS,
   type ClientMsg, type NetPlayer, type NetSlot, type RoomInfo, type RoomSettings, type ServerMsg,
 } from '@spidi-ski/shared';
 import { Run } from './run';
@@ -210,7 +210,10 @@ export class Room {
     if (results) {
       // the last positions first, so everybody sees the last one cross the line
       this.broadcast({ type: 'snap', skiers: race.runs.map((r) => r.snapshot()) });
-      const list = race.runs.map((r) => r.result()).sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms || a.idx - b.idx);
+      const all = race.runs.map((r) => r.result());
+      const list = this.settings.trackId === funpark.id
+        ? parkOrder(all.map((r) => ({ points: r.points ?? 0, dnf: r.dnf }))).map((i) => all[i])
+        : all.sort((a, b) => Number(a.dnf) - Number(b.dnf) || a.ms - b.ms || a.idx - b.idx);
       this.broadcast({ type: 'end', results: list });
       this.onRace(this.settings, race.runs);
     }

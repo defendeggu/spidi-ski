@@ -1,4 +1,4 @@
-import { drawConditions, funpark, TRACKS, trackById, type Conditions, type Discipline, type TrackDef } from '@spidi-ski/shared';
+import { drawConditions, funpark, parkOrder, TRACKS, trackById, type Conditions, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { ODI, typeCheat } from '../cheats';
 import { Game, type GameOptions, type RunResult } from '../game';
@@ -8,7 +8,7 @@ import type { GhostRun } from '../game/others';
 import { MAX_SEATS, Seats } from '../input/seats';
 import { fetchBoard, fetchGhost, submitRace } from '../net/api';
 import { bestTime, ownGhost, saveGhost, submitTime } from './bestTimes';
-import { showBoard } from './board';
+import { showBoard, showParkBoard } from './board';
 import { showCup, type Cup } from './cup';
 import { showLobby, type LobbyMode } from './lobby';
 import { cupHonour, raceHonour } from './honours';
@@ -108,6 +108,8 @@ export class App {
     showMain(this, notice);
   }
   showBoard() { showBoard(this); }
+  /** list of the fun park, back to its entrance */
+  showParkBoard() { showParkBoard(this, () => this.showFunpark()); }
   showProfiles() { showProfiles(this); }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
@@ -138,17 +140,19 @@ export class App {
     };
   }
 
-  /** Fun park with the players of the lobby: points instead of times, nothing goes to the server. */
+  /** Fun park with the players of the lobby: points instead of times, with a list of its own on the server. */
   startPark() {
     this.cup = null;
-    const game = this.runGame({ track: funpark, mode: 'race', discipline: funpark.disciplines[0], players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
+    const game = this.runGame({ track: funpark, mode: 'race', discipline: funpark.disciplines[0], bots: { count: this.prefs.bots, level: this.prefs.botLevel }, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
     game.onFinish = (results) => this.parkFinished(game, results);
   }
 
   private parkFinished(g: Game, results: RunResult[]) {
-    const ranked = [...results].sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
+    const order = parkOrder(results.map((r) => ({ points: r.points ?? 0, dnf: r.dnf })));
+    const ranked = order.map((i) => results[i]);
+    const counts = (r: RunResult) => !r.dnf && !r.help && !r.bot && !r.ace && !!r.points;
     const date = new Date().toISOString().slice(0, 10);
-    const runs = ranked.map((r) => (this.debug || r.dnf || r.help || r.ace || !r.points ? null : { name: r.name, points: r.points, trick: r.trick ?? '–', date }));
+    const runs = ranked.map((r) => (this.debug || !counts(r) ? null : { name: r.name, points: r.points ?? 0, trick: r.trick ?? '–', date }));
     // entered one after another, best first: the places stay right
     const places = runs.map((r) => (r ? addParkRun(r) : 0));
     g.pause();
@@ -163,6 +167,20 @@ export class App {
       } },
       quit: { label: 'Hauptmenü', fn: () => this.quitGame() },
     });
+    if (this.debug || results.some((r) => r.ace) || !results.some(counts)) return;
+    this.submit(g, results, order);
+  }
+
+  /** The server rides the race again and enters it; its places appear on the open result screen. `order`: rows of that screen. */
+  private submit(g: Game, results: RunResult[], order: readonly number[]) {
+    const screen = this.ui.firstElementChild;
+    const show = (text: (i: number) => string, jump: (i: number) => string = () => '') => {
+      if (this.ui.firstElementChild === screen) order.forEach((i, k) => results[i].bot || showBoardPlace(this, k, text(i), jump(i)));
+    };
+    submitRace(g.submission()).then(
+      (r) => show((i) => (r[i].rank ? `Rang ${r[i].rank}` : r[i].error ?? ''), (i) => (r[i].jump?.rank ? `Sprungliste Rang ${r[i].jump.rank}` : '')),
+      (e: Error) => show(() => e.message),
+    );
   }
 
   /** One player only, whoever sat in the lobby last. */
@@ -290,14 +308,7 @@ export class App {
       });
     // a rider with other values: the server could not ride this race again
     if (this.debug || results.some((r) => r.ace) || !results.some(counts)) return;
-    const screen = this.ui.firstElementChild;
-    const show = (text: (i: number) => string, jump: (i: number) => string = () => '') => {
-      if (this.ui.firstElementChild === screen) order.forEach((i, k) => results[i].bot || showBoardPlace(this, k, text(i), jump(i)));
-    };
-    submitRace(g.submission()).then(
-      (r) => show((i) => (r[i].rank ? `Rang ${r[i].rank}` : r[i].error ?? ''), (i) => (r[i].jump?.rank ? `Sprungliste Rang ${r[i].jump.rank}` : '')),
-      (e: Error) => show(() => e.message),
-    );
+    this.submit(g, results, order);
   }
 
   private pause(notice = '') {

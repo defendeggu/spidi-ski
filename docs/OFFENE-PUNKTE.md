@@ -130,6 +130,8 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Chuenisbärgli fahren, vor allem Giisbrunni und Zielhang; ruhigere Tiere ansehen; Bild auf dem iPhone nach dem Drehen (Abnahme M13).
 - [ ] Zwei Gamepads (PS3 und Logitech) über mehrere Rennen: Beim Test am 2026-12-25 nahmen sie im zweiten Rennen keine Befehle mehr an. Seit 1.8.0 behält jedes Gamepad seinen Platz, geprüft mit simulierten Gamepads.
 - [ ] Funpark: Fahrgefühl der Tricks, Höhe der Schanzen, Punkte für die Medaillen (Abnahme M14). Regler unter `?debug=1`.
+- [ ] Funpark gegen Computergegner (Abnahme M21): Passt die Stärke der drei Stufen, stehen sie im Weg? Dazu ein Lauf mit zwei Geräten im LAN. Geprüft sind zwei Browser-Fenster auf einem Rechner.
+- [ ] 3 Spieler im Splitscreen mit Computergegnern: Das Bild blieb bis 1.14.0 stehen, behoben in 1.15.0.
 - [ ] Beaver Creek fahren, vor allem Talon, Golden Eagle und Red Tail (Abnahme M15).
 - [ ] Ghost «eigene Bestzeit»: Nach einer Fahrt ins Ziel fährt er im nächsten Rennen mit (Fehler vom 2026-12-26, behoben in 1.8.1).
 - [ ] Android-App auf einem eigenen Handy oder Tablet: Touch, Neigen, Gamepad, Ton, Bildrate, Verbindung zum eigenen Server (Abnahme M16). Start und Bedienung prüft GitHub Actions im Emulator.

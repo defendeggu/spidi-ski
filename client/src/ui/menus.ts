@@ -10,7 +10,7 @@ import { bestTime, formatDiff, ownGhost, type BestTime } from './bestTimes';
 import { html } from './html';
 import { formatJump, formatTime } from './hud';
 import type { Award } from './players';
-import type { GhostMode, GraphicsLevel } from './prefs';
+import type { GhostMode, GraphicsLevel, Prefs } from './prefs';
 import { bindUpdate, updateBox } from './update';
 
 export type Mode = 'training' | 'race';
@@ -126,6 +126,11 @@ const GHOSTS: { id: GhostMode; label: string }[] = [
 export const disciplineToggle = (list: readonly Discipline[], chosen: Discipline) =>
   html`<div class="toggle"><span>Disziplin:</span>${list.map((d) => html`<button class="${d === chosen ? 'sel' : ''}" data-a="disc" data-id="${d}">${DISCIPLINE_NAMES[d]}</button>`)}</div>`;
 
+/** Buttons for the computer opponents; `data-a="bots"` and `"level"`. */
+export const botsToggle = ({ bots, botLevel }: Pick<Prefs, 'bots' | 'botLevel'>) => html`
+  <div class="toggle"><span>Computergegner:</span>${Array.from({ length: MAX_BOTS + 1 }, (_, k) => html`<button class="${k === bots ? 'sel' : ''}" data-a="bots" data-id="${k}">${k || 'keine'}</button>`)}
+    ${bots ? BOT_LEVELS.map((l) => html`<button class="${l === botLevel ? 'sel' : ''}" data-a="level" data-id="${l}">${LEVEL_NAMES[l]}</button>`) : ''}</div>`;
+
 /** Buttons for weather and time of day; `data-a="weather"` and `"light"`. */
 export const conditionsToggle = (c: ConditionsChoice) => html`
   <div class="toggle"><span>Wetter:</span>${WEATHER_CHOICES.map((w) => html`<button class="${w === c.weather ? 'sel' : ''}" data-a="weather" data-id="${w}">${WEATHER_NAMES[w]}</button>`)}
@@ -158,7 +163,7 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
   }
   const { discipline, ghost } = app.prefs;
   const race = mode === 'race';
-  const { bots, botLevel } = app.prefs;
+  const { bots } = app.prefs;
   const chosen = trackById(app.prefs.track) ?? TRACKS[0];
   const ownRun = race ? ownGhost(chosen.id, discipline) : null;
   app.backdrop.show();
@@ -167,8 +172,7 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
       <h2>${{ race: 'Rennen · Piste wählen', training: 'Training · Piste wählen', cup: 'Weltcup' }[mode]}</h2>
       <p class="hint">${HINTS[mode]}</p>
       ${disciplineToggle(Object.keys(DISCIPLINE_NAMES) as Discipline[], discipline)}
-      ${mode === 'training' ? '' : html`<div class="toggle"><span>Computergegner:</span>${Array.from({ length: MAX_BOTS + 1 }, (_, k) => html`<button class="${k === bots ? 'sel' : ''}" data-a="bots" data-id="${k}">${k || 'keine'}</button>`)}
-        ${bots ? BOT_LEVELS.map((l) => html`<button class="${l === botLevel ? 'sel' : ''}" data-a="level" data-id="${l}">${LEVEL_NAMES[l]}</button>`) : ''}</div>`}
+      ${mode === 'training' ? '' : botsToggle(app.prefs)}
       ${conditionsToggle(app.prefs)}
       ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}
         ${ghost === 'own' ? html`<span class="hint">${ownRun ? `fährt mit: ${formatTime(ownRun.ms / 1000, true)}` : 'noch keiner auf dieser Piste, deine nächste Fahrt ins Ziel wird einer'}</span>` : ''}</div>` : ''}

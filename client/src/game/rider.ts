@@ -48,6 +48,7 @@ export function poseOfNet(n: NetSkier, crashMs: number): RiderPose {
   return {
     pos: { x: n.x, y: n.y, z: n.z }, vel: { x: n.vx, y: n.vy, z: n.vz }, heading: n.heading,
     tuck: n.tuck, brake: n.brake, lean: n.lean, slip: n.slip, grounded: n.grounded, crash: crashProgress(n.crash, crashMs),
+    yaw: n.yaw, flip: n.flip, grab: n.grab,
   };
 }
 

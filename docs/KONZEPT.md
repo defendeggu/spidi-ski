@@ -63,7 +63,7 @@ Spidi Ski wird ein **eigenes Repo** (`defendeggu/spidi-ski`) mit derselben Struk
 | **Abfahrt** | Lange, schnelle Piste mit Kurven, Wellen, Sprüngen. Wenige, breite Richtungstore. | M1–M3 |
 | **Riesenslalom** | Tore rot/blau im Wechsel. Verpasstes Tor = +3 s (Arcade) oder Disqualifikation (Profi). | M5 |
 | **Super-G** | Mischung, schnelle Tore, grössere Abstände. | M5 |
-| **Funpark** | Schanzen, Rails, Tricks für Punkte statt Zeit. | M14 |
+| **Funpark** | Schanzen, Rails, Tricks für Punkte statt Zeit, auch gegen den Computer und im Netzwerk. | M14, M21 |
 
 ### 3.2 Fahrphysik (Arcade)
 
@@ -211,6 +211,7 @@ Seit 1.3.0 **kollidieren** Fahrer miteinander: leichtes Berühren = leichtes Abp
 - Eintrag nur mit Replay (Eingabefolge), das der Server nachsimuliert (`replayVerify.ts`, deterministische Simulation aus `shared/`)
 - Ghost der Bestzeit ladbar
 - Weiteste Sprünge pro Piste in einer eigenen Liste (`data/jumps.json`), die Weite ermittelt der Server aus dem Replay
+- Beste Läufe im Funpark nach Punkten in `data/park.json` (seit M21)
 - Rate-Limit pro IP, Namensfilter
 
 ### 6.4 Profile
@@ -391,6 +392,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M18 Wetter und Nachtrennen | 1.12.0 | 🟡 umgesetzt, Nebel und Nacht von Adrian freigegeben; Schneefall und Bildrate offen |
 | M19 Nur im Heimnetz | 1.13.0 | 🟡 umgesetzt, Test mit einem zweiten Gerät im LAN offen |
 | M20 Fans aus Spidi Run | 1.14.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
+| M21 Funpark-Ausbau | 1.15.0 | 🟡 umgesetzt, Stärke der Gegner und Test mit zwei Geräten im LAN offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -494,7 +496,7 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 ### M14 – Funpark (1.8.0)
 - Eigener Park mit vier Reihen Schanzen und drei Reihen Rails und Boxen, je links leicht, rechts schwer (`shared/src/tracks/funpark.ts`)
 - Drehungen, Saltos, Grabs und Rails geben Punkte statt Zeit (`shared/src/skier/tricks.ts`); Wiederholungen zählen weniger, ein Sturz kostet den Trick
-- Eigener Modus für 1 bis 4 Spieler im Splitscreen, Bestenliste auf dem Gerät. Nicht im Weltcup, nicht im Netzwerk, nicht in der Server-Rangliste
+- Eigener Modus für 1 bis 4 Spieler im Splitscreen, Bestenliste auf dem Gerät. Nicht im Weltcup. Netzwerk und Server-Rangliste seit M21
 - Voralpine Hügel statt Gebirge hinter dem Übungshang Seetal (`decor.scenery: 'huegel'`)
 - Physik der Rennpisten unverändert: Zeiten und Ghosts bleiben gültig
 - Gamepads behalten ihren Platz, wenn eines kurz ausfällt; das Spiel hält an und meldet es
@@ -546,9 +548,17 @@ Idee von Adrian vom 2026-12-26.
 - **Nur Darstellung**: Sie sind kein Hindernis und springen zur Seite, wenn jemand auf sie zufährt (Test)
 **Abnahme**: Auf jeder Piste im Netz, vor der Siegerehrung und nie im Weg; Freigabe durch Adrian.
 
+### M21 – Funpark-Ausbau (1.15.0)
+- **Computergegner** (`shared/src/sim/parkBot.ts`): gleiche Physik und Punkte wie die Spieler. Sie rechnen die Flugzeit aus, nehmen den Trick mit den meisten Punkten, der hineinpasst, und meiden Wiederholungen. Leicht holt im Schnitt rund 1450 Punkte, mittel 2900, stark 4700 (Medaillen: 1500 / 3500 / 6500)
+- Jeder Gegner bleibt auf seiner Spur und fährt neben der Mitte der Schanze, damit niemand im Weg ist. Die Spur wechselt er erst, wenn neben ihm Platz ist
+- **Netzwerk**: Der Funpark ist eine Piste mehr (`VENUES`), nicht aber im Weltcup. Drehung, Salto, Grab und Punkte stehen in den Zustandsmeldungen, der Server zählt
+- **Rangliste** (`server/src/parkBoard.ts`, `GET /api/park`): nur nachgefahrene Läufe, ohne Hilfe, bester Lauf pro Name. Keine Ghosts
+- Rangfolge überall gleich (`parkOrder`): im Ziel nach Punkten, danach alle, die nicht ins Ziel kommen. Hinter der Ziellinie zählt nichts mehr
+- Eine Siegerehrung gibt es im Funpark weiterhin nicht
+**Abnahme**: Alle Stufen kommen ins Ziel, stärkere holen mehr Punkte (Test); Server und Gerät kommen auf die gleichen Punkte (Test); Freigabe der Stärke durch Adrian, Lauf mit zwei Geräten im LAN.
+
 ### Ausbau (später)
 - Prozedurale Pisten + „Piste der Woche“
-- Funpark: Computergegner, Netzwerk und Server-Rangliste nach Punkten
 - Kinder-Hilfsmodus erweitert, Freischaltungen
 - WebGPU-Renderer
 

@@ -2,6 +2,7 @@ import type { TrackDef } from '../trackSchema';
 import { beaverCreek } from './beaverCreek';
 import { chuenisbaergli } from './chuenisbaergli';
 import { felsenegg } from './felsenegg';
+import { funpark } from './funpark';
 import { gletscherblick } from './gletscherblick';
 import { lauberhorn } from './lauberhorn';
 import { streif } from './streif';
@@ -13,3 +14,8 @@ export const TRACKS: readonly TrackDef[] = [uebungshang, felsenegg, gletscherbli
 export function trackById(id: string): TrackDef | undefined {
   return TRACKS.find((t) => t.id === id);
 }
+
+/** Where one can ride against others: the pistes and the fun park, which is no part of the cup and the lists of times. */
+export const VENUES: readonly TrackDef[] = [...TRACKS, funpark];
+
+export const venueById = (id: string) => VENUES.find((t) => t.id === id);
