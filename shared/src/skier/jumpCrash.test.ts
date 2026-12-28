@@ -3,7 +3,7 @@ import { DT, Sim } from '../sim/sim';
 import { straightSlope } from '../testTracks';
 import type { TrackDef } from '../trackSchema';
 import { BTN, makeInput } from './input';
-import { EV, speedOf } from './skier';
+import { EV, speedOf, headingOf } from './skier';
 import { DEFAULT_TUNING, KMH } from './tuning';
 
 /** 15° slope with a 2 m kicker whose lip lies at 300 m. */
@@ -130,6 +130,7 @@ describe('falls and restart (concept 3.3)', () => {
     const fast = new Sim(straightSlope(15, 1000, 30));
     fast.place(0, 200, 18);
     fast.skiers[0].vel = { x: 16, y: 0, z: -12 };
+    fast.skiers[0].heading = headingOf(16, -12);
     let crashed = false;
     for (let k = 0; k < 30; k++) {
       fast.step([makeInput(0)]);

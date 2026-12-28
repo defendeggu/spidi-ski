@@ -38,6 +38,9 @@ export interface Tuning {
   startEarlyMs: number;
   /** take-off when the ground falls away: normal speed above this factor × g × dt */
   liftFactor: number;
+  /** … and only if the skis are this far above the snow (m) this long after it (ms); smaller waves are swallowed by the legs */
+  liftGap: number;
+  liftLookMs: number;
   /** steering in the air (fraction of the ground rate) */
   airSteer: number;
   /** nets: bounce (0..1) and speed kept on contact */
@@ -134,6 +137,8 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   startPushMs: 500,
   startEarlyMs: 400,
   liftFactor: 1.4,
+  liftGap: 0.15,
+  liftLookMs: 250,
   airSteer: 0.3,
   netBounce: 0.3,
   netSpeedKeep: 0.6,
@@ -214,6 +219,7 @@ export const TUNING_SLIDERS: readonly TuningSlider[] = [
   { key: 'startPush', label: 'Startstoss m/s', min: 0, max: 8, step: 0.5 },
   { key: 'deepSnowDecel', label: 'Tiefschnee m/s²', min: 0, max: 8, step: 0.1 },
   { key: 'liftFactor', label: 'Abheben', min: 0.5, max: 4, step: 0.05 },
+  { key: 'liftGap', label: 'Abheben ab m Luft', min: 0, max: 1, step: 0.01 },
   { key: 'preJumpMs', label: 'Pre-Jump-Fenster ms', min: 0, max: 400, step: 10 },
   { key: 'preJumpBoost', label: 'Pre-Jump m/s', min: 0, max: 8, step: 0.1 },
   { key: 'hopSpeed', label: 'Hüpfer m/s', min: 0, max: 5, step: 0.1 },

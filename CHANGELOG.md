@@ -2,10 +2,14 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [1.16.1] – 2026-12-28
 
 ### Behoben
+- **Der Fahrer zuckt nicht mehr**: Auf unebenen Stellen hob er im schnellen Wechsel ab und setzte wieder auf. Dabei schlugen Arme und Stöcke, und er liess sich kaum lenken. Kleine Wellen schlucken jetzt die Beine, abgehoben wird nur noch für echte Sprünge. Damit fallen auch Stürze weg, die nach einem Mini-Hüpfer ohne sichtbaren Grund kamen.
 - Release-Bau: Der Probelauf der Android-App blieb manchmal im Emulator hängen und hielt den Release auf. Jeder Aufruf hat jetzt ein Zeitlimit, die Installation der fertigen App einen zweiten Versuch.
+
+### Hinweise
+- Die Physik ändert sich: Bestzeiten bleiben, gespeicherte Ghosts sind ungültig. Die nächste Fahrt ins Ziel wird der neue Ghost.
 
 ## [1.16.0] – 2026-12-27 · M22 Neuer Rettungshelikopter
 
