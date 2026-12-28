@@ -74,7 +74,7 @@ Eigene Physik, **kein Physik-Engine-Zwang**: Der Fahrer ist ein Punkt mit Ausric
 - **Hocke**: weniger Luftwiderstand, schneller, aber träger in Kurven.
 - **Bremsen/Schwingen**: Pflug/Querstellen, starker Tempoverlust.
 - **Abstossen**: Am Start und auf flachen Stücken mit Stockeinsatz-Taste beschleunigen.
-- **Sprünge**: Abheben, wenn die Gelände-Krümmung den Fahrer „abwirft“. Sprungtaste kurz vor Kante = höher (Pre-Jump). Landung schräg → Tempoverlust oder Sturz.
+- **Sprünge**: Abheben, wenn die Gelände-Krümmung den Fahrer „abwirft“ und daraus ein echter Sprung wird; kleine Wellen schlucken die Beine (seit 1.16.1). Sprungtaste kurz vor Kante = höher (Pre-Jump). Landung schräg → Tempoverlust oder Sturz.
 - **Sturz**: Bei zu harter/schräger Landung, beim Einfädeln an einer Torstange oder im Netz (ab 6 m/s quer dazu). Eine Stange nur mit der Schulter streifen kostet Tempo. Ragdoll-artige Rolle (einfach, gescriptet), nach 1,5 s Neustart auf der Piste, Zeit läuft weiter.
 - **Windschatten**: Hinter einem Gegner leicht schneller (fördert enge Rennen).
 

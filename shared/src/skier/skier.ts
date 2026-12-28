@@ -307,7 +307,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
     const n2 = track.normalAt(sk.pos.x, sk.pos.z, sk.hint);
     const vn = dot(v, n2);
     // off a kicker's lip, or the ground falls away faster than gravity pulls
-    if (overLip || (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y)) {
+    if (overLip || (vn > t.liftFactor * GRAVITY * dt && sk.pos.y > ground.y && realJump(sk, track, t))) {
       sk.grounded = false;
       sk.airTicks = 1;
       sk.events |= EV.takeoff;
@@ -449,6 +449,17 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       sk.graceTicks = Math.max(1, Math.round(t.bumpGraceMs / 1000 / dt));
     }
   }
+}
+
+/**
+ * Would leaving the ground here become a real jump? Rides the flight ahead: if the skis stay close to the
+ * snow, the legs swallow the wave. Without this a skier flickers between riding and flying on bumpy ground.
+ */
+function realJump(sk: SkierState, track: Track, t: Tuning) {
+  const T = t.liftLookMs / 1000;
+  const { pos: p, vel: v } = sk;
+  const y = p.y + v.y * T - (GRAVITY * T * T) / 2;
+  return y - track.heightAt(p.x + v.x * T, p.z + v.z * T, sk.hint).y >= t.liftGap;
 }
 
 /** Angle (degrees) between the skis and the horizontal direction of travel. */
