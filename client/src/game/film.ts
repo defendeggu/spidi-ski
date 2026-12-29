@@ -48,9 +48,11 @@ export class FilmFrame {
 
   /** Looks at a point: `half` is half the height of the picture between the bars at a distance of 1 m, `wide` at least half its width. */
   aim(camera: THREE.PerspectiveCamera, look: THREE.Vector3, half: number, wide = 0) {
-    camera.aspect = Math.max(0.4, viewAspect());
+    // the whole picture, or the field of one player in the splitscreen
+    const { clientWidth: w, clientHeight } = this.panel, h = Math.max(1, clientHeight);
+    camera.aspect = Math.max(0.4, w && clientHeight ? w / h : viewAspect());
     // the middle of the picture lies in the middle between the black bars, whatever height the text takes
-    const h = Math.max(1, window.innerHeight), [top, text] = Array.from(this.panel.children, (x) => x.clientHeight / h);
+    const [top, text] = Array.from(this.panel.children, (x) => x.clientHeight / h);
     camera.fov = (2 * Math.atan(Math.max(half / Math.max(0.4, 1 - top - text), wide / camera.aspect)) * 180) / Math.PI;
     camera.setViewOffset(1, 1, 0, (text - top) / 2, 1, 1);
     camera.lookAt(look);

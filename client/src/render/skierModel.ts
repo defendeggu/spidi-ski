@@ -3,8 +3,9 @@ import { GEAR, seatLook, type Look, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
-import { braidGeometry, coatGeometry, cuffGeometry, footGeometry, headGeometry, hostHeadGeometry, poleGeometry, skiGeometry, type GearColors } from './skierGear';
+import { braidGeometry, coatGeometry, cuffGeometry, footGeometry, headGeometry, hostHeadGeometry, poleGeometry, skiGeometry, sledGeometry, type GearColors } from './skierGear';
 import { BODY, BONES, poseSkier, type BoneName, type Joint, type Rig, type SkierPose } from './skierPose';
+import { poseSled, ROPE_AT, SEAT_Y } from './sledPose';
 import { poseStanding, type StandPose } from './standPose';
 import { bibTexture } from './textures';
 
@@ -13,6 +14,7 @@ export type { SkierPose } from './skierPose';
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _c = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
 /** Colour a player is recognised by: his suit. */
 export const suitColor = (look: Look) => GEAR.suit[look.suit].color;
@@ -87,8 +89,8 @@ float area(float f) { float w = max(fwidth(f), 1e-4); return smoothstep(-w, w, f
   return m;
 }
 
-/** race: on skis with poles; podium: on foot; host: the woman with the medals, coat and hat instead of number and helmet */
-export type Outfit = 'race' | 'podium' | 'host';
+/** race: on skis with poles; sled: sitting on a Davos sledge; podium: on foot; host: the woman with the medals, coat and hat instead of number and helmet */
+export type Outfit = 'race' | 'sled' | 'podium' | 'host';
 
 /**
  * Skier figure (decided 2026-12-21: own figures, no rigged models): one smooth body that bends with its
@@ -103,6 +105,8 @@ export class SkierModel {
   private bones = BONES.map(() => new THREE.Bone());
   /** hangs down the back, in a tuck and at speed it streams backwards */
   private braid = new THREE.Group();
+  /** the sledge and the two ends of its rope, null on skis */
+  private sled: { body: THREE.Group; ropes: THREE.Mesh[] } | null = null;
   private skis: THREE.Object3D[] = [];
   private poles: THREE.Object3D[] = [];
   private skeleton: THREE.Skeleton;
@@ -175,6 +179,18 @@ export class SkierModel {
       this.figure.add(ski, pole);
     }
     this.group.add(this.figure);
+    if (outfit === 'sled') {
+      const body = new THREE.Group();
+      add(body, sledGeometry(skis.suit, SEAT_Y), gear);
+      const rope = own(new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.9 }));
+      const ropes = [0, 1].map(() => {
+        const g = new THREE.CylinderGeometry(0.006, 0.006, 1, 5);
+        this.geos.push(g);
+        return new THREE.Mesh(g, rope);
+      });
+      this.group.add(body, ...ropes);
+      this.sled = { body, ropes };
+    }
   }
 
   /** Places the figure: feet at `pos`, skis along `heading`, aligned to the ground `normal`. */
@@ -188,13 +204,31 @@ export class SkierModel {
     // on top of the piste mesh and its straight pieces between two rows
     this.group.position.set(pos.x, pos.y, pos.z).addScaledVector(n, PISTE_LIFT + 0.015);
 
-    this.apply(poseSkier(pose));
+    const rig = this.sled ? poseSled(pose) : poseSkier(pose);
+    this.apply(rig);
     this.braid.position.set(0, -0.06, 0.1).applyEuler(_e.set(-pose.tuck * BRAID_TUCK, 0, pose.lean * 0.3)).negate().add(_c.set(0, -0.06, 0.1));
     this.braid.rotation.copy(_e);
     this.figure.position.set(0, 0, 0);
     this.figure.quaternion.identity();
     if (pose.crash > 0) this.tumble(pose.crash);
     else if (pose.yaw || pose.flip) this.twist(pose.yaw ?? 0, pose.flip ?? 0);
+    if (this.sled) this.placeSled(this.sled, rig, pose);
+  }
+
+  /** The sledge under the rider: tilts in a turn; in a fall it slides on alone, spinning, and comes back. */
+  private placeSled({ body, ropes }: { body: THREE.Group; ropes: THREE.Mesh[] }, rig: Rig, pose: SkierPose) {
+    const away = pose.crash > 0 ? Math.sin(Math.PI * pose.crash) : 0;
+    body.position.set(away * 0.7, 0, -away * 1.6);
+    body.rotation.set(pose.grounded ? 0 : 0.08, away ? pose.crash * Math.PI * 4 : 0, away ? 0 : -pose.lean * 0.07);
+    ropes.forEach((r, i) => {
+      r.visible = !away;
+      if (away) return;
+      const from = _c.set((i ? 1 : -1) * ROPE_AT[0], ROPE_AT[1], ROPE_AT[2]).applyEuler(body.rotation);
+      const to = rig.poles[i].pos, along = to.clone().sub(from), l = along.length();
+      r.position.copy(from).addScaledVector(along, 0.5);
+      r.scale.set(1, l, 1);
+      r.quaternion.setFromUnitVectors(_up, along.divideScalar(l));
+    });
   }
 
   /** On foot (award ceremony): soles at `pos`, looking along `heading`. */

@@ -5,6 +5,7 @@ import { publicName } from './names';
 import { decodeInputs, encodeInputs } from './replay';
 import { MAX_HITS, type Hit } from './skier/contact';
 import { NO_INPUT, unpackInput } from './skier/input';
+import { RACE } from './race/race';
 import type { Discipline } from './trackSchema';
 import { trackById, venueById } from './tracks/index';
 
@@ -83,6 +84,8 @@ export interface Submission {
   trackId: string;
   discipline: Discipline;
   physics: number;
+  /** who fell too often was out (RACE.maxCrashes): from then on nobody bumped into him */
+  rescue?: boolean;
   /** the players first, then the computer opponents (`bot`), who only matter for slipstream and contacts */
   runs: { name: string; help: boolean; ms: number; inputs: string; bot?: boolean }[];
 }
@@ -101,6 +104,7 @@ export interface SubmitResult {
 export interface CleanSubmission {
   trackId: string;
   discipline: Discipline;
+  rescue: boolean;
   runs: { name: string; help: boolean; ms: number; log: number[]; bot: boolean }[];
 }
 
@@ -120,7 +124,7 @@ export function parseSubmission(v: unknown): CleanSubmission | null {
   });
   if (!runs.every((r) => r !== null)) return null;
   const bots = runs.filter((r) => r.bot).length;
-  return bots <= MAX_BOTS && bots < runs.length && runs.length - bots <= MAX_PLAYERS ? { trackId: o.trackId, discipline, runs } : null;
+  return bots <= MAX_BOTS && bots < runs.length && runs.length - bots <= MAX_PLAYERS ? { trackId: o.trackId, discipline, rescue: o.rescue === true, runs } : null;
 }
 
 /**
@@ -128,7 +132,9 @@ export function parseSubmission(v: unknown): CleanSubmission | null {
  * other things in between: yields every `slice` ticks.
  */
 export function* verifyRace(sub: CleanSubmission, slice = 400): Generator<void, Sim> {
-  const sim = new Sim(venueById(sub.trackId)!, sub.runs.length, undefined, { discipline: sub.discipline, help: sub.runs.map((r) => r.help) });
+  const sim = new Sim(venueById(sub.trackId)!, sub.runs.length, undefined, {
+    discipline: sub.discipline, help: sub.runs.map((r) => r.help), bots: sub.runs.filter((r) => r.bot).length, maxCrashes: sub.rescue ? RACE.maxCrashes : undefined,
+  });
   const length = Math.max(...sub.runs.map((r) => r.log.length));
   while (sim.tick < length && !sim.done) {
     sim.step(sub.runs.map((r) => (sim.tick < r.log.length ? unpackInput(r.log[sim.tick]) : NO_INPUT)));

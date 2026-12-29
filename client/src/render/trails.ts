@@ -4,7 +4,7 @@ import type { Vec3 } from '@spidi-ski/shared';
 /** Distance between two trail points (m), number of points per skier (trail length = SPACING × POINTS). */
 const SPACING = 0.7;
 const POINTS = 420;
-/** half distance between the two skis and half width of one track (m) */
+/** half distance between the two skis (default) and half width of one track (m) */
 const SKI_GAP = 0.13;
 const TRACK_HALF = 0.05;
 /** a track lies this far above the snow (against z-fighting) */
@@ -29,7 +29,11 @@ export class SkiTrail {
   private geo = new THREE.BufferGeometry();
   private mat: THREE.MeshBasicMaterial;
 
-  constructor(color = 0x9fb7d6) {
+  constructor(
+    /** half distance between the two tracks (m) */
+    private readonly gap = SKI_GAP,
+    color = 0x9fb7d6,
+  ) {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     const idx: number[] = [];
@@ -69,7 +73,7 @@ export class SkiTrail {
     if (fresh && this.count > 0) this.push(this.pos.slice((this.count - 1) * 12, this.count * 12), true);
     const rx = Math.cos(heading), rz = -Math.sin(heading);
     const v = new Float32Array(12);
-    [-SKI_GAP - TRACK_HALF, -SKI_GAP + TRACK_HALF, SKI_GAP - TRACK_HALF, SKI_GAP + TRACK_HALF].forEach((o, k) =>
+    [-this.gap - TRACK_HALF, -this.gap + TRACK_HALF, this.gap - TRACK_HALF, this.gap + TRACK_HALF].forEach((o, k) =>
       v.set([p.x + rx * o, p.y + LIFT, p.z + rz * o], k * 3));
     this.push(v, fresh);
     this.shade();

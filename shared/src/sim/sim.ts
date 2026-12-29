@@ -5,9 +5,9 @@ import { stepPark } from '../skier/tricks';
 import { applyHit, bodyOf, contact, type Hit } from '../skier/contact';
 import { BTN, NO_INPUT, packInput, unpackInput, type SkierInput } from '../skier/input';
 import { MAX_REPLAY_TICKS } from '../replay';
-import { ACE_TUNING, DEFAULT_TUNING, HELP_TUNING, PARK_TUNING, type Tuning } from '../skier/tuning';
+import { ACE_SLED_TUNING, ACE_TUNING, HELP_TUNING, tuningFor, type Tuning } from '../skier/tuning';
 import { buildTrack, type Track } from '../track/track';
-import type { Discipline, TrackDef } from '../trackSchema';
+import { isSled, type Discipline, type TrackDef } from '../trackSchema';
 
 /** Fixed simulation rate (concept 7.3). */
 export const HZ = 60;
@@ -39,7 +39,7 @@ export interface SimOptions {
   hits?: readonly (readonly Hit[])[];
   /** the last ones are computer opponents: they do not start the clock for the players */
   bots?: number;
-  /** a player is out after this many falls (single race) */
+  /** a player is out after this many falls: the rescue helicopter comes (every race but the World Cup and the fun park) */
   maxCrashes?: number;
   /** race: who is too slow is out (RACE.dnfAfterFirstMs, RACE.maxMs), so every race ends */
   timeLimit?: boolean;
@@ -51,6 +51,8 @@ export interface SimOptions {
  */
 export class Sim {
   readonly track: Track;
+  /** live-tunable copy (debug overlay) */
+  readonly tuning: Tuning;
   readonly skiers: SkierState[];
   readonly course: Course;
   readonly racers: RacerState[];
@@ -70,12 +72,12 @@ export class Sim {
   constructor(
     readonly def: TrackDef,
     count = 1,
-    /** live-tunable copy (debug overlay) */
-    readonly tuning: Tuning = { ...DEFAULT_TUNING, ...(def.park ? PARK_TUNING : {}) },
+    tuning?: Tuning,
     readonly opts: SimOptions = {},
   ) {
     this.track = buildTrack(def);
     this.course = buildCourse(this.track, opts.discipline ?? def.disciplines[0] ?? 'abfahrt');
+    this.tuning = tuning ?? tuningFor(def, this.course.discipline);
     this.startTick = opts.countdownMs ? ticks(opts.countdownMs) : 0;
     this.dnfTick = opts.timeLimit ? this.startTick + ticks(RACE.maxMs) : Infinity;
     this.skiers = Array.from({ length: count }, (_, i) => createSkier(this.track, START_S, opts.lanes?.[i] ?? startLane(i, count)));
@@ -178,7 +180,7 @@ export class Sim {
   /** the values that hold for skier i */
   private tuningOf(i: number): Tuning {
     const help = this.opts.help?.[i], ace = this.opts.ace?.[i];
-    return help || ace ? { ...this.tuning, ...(ace ? ACE_TUNING : {}), ...(help ? HELP_TUNING : {}) } : this.tuning;
+    return help || ace ? { ...this.tuning, ...(ace ? (isSled(this.course.discipline) ? ACE_SLED_TUNING : ACE_TUNING) : {}), ...(help ? HELP_TUNING : {}) } : this.tuning;
   }
 
   private stepOne(i: number, inp: SkierInput, tick: number) {

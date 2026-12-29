@@ -266,7 +266,7 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       if (sk.jumpBuffer > 0) sk.jumpBuffer--;
       if (pressed & BTN.push && speed >= pushMax) {
         const window = t.preJumpMs / 1000;
-        if (track.lipAhead(sk.s, speed * window + 1, sk.d)) {
+        if (t.preJumpBoost > 0 && track.lipAhead(sk.s, speed * window + 1, sk.d)) {
           sk.jumpBuffer = Math.max(1, Math.round((2 * window) / dt));
         } else if (t.hopSpeed > 0) {
           v.x += n.x * t.hopSpeed;

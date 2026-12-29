@@ -1,5 +1,5 @@
 import {
-  bodyOf, BTN, contact, decodeInputs, inSlipstream, NET, packSkier, roundJump, Sim, speedOf, ticks, unpackInput, venueById,
+  bodyOf, BTN, contact, decodeInputs, inSlipstream, NET, packSkier, RACE, roundJump, Sim, speedOf, ticks, unpackInput, venueById,
   type Body, type DraftPos, type Hit, type NetResult, type NetSlot, type RoomSettings,
 } from '@spidi-ski/shared';
 
@@ -35,8 +35,10 @@ export class Run {
     readonly slot: NetSlot,
     settings: RoomSettings,
   ) {
-    this.sim = new Sim(venueById(settings.trackId)!, 1, undefined, {
+    const def = venueById(settings.trackId)!;
+    this.sim = new Sim(def, 1, undefined, {
       discipline: settings.discipline, lanes: [slot.lane], help: [slot.help], ace: [slot.ace === true], draftFromInput: true,
+      maxCrashes: def.park ? undefined : RACE.maxCrashes,
     });
   }
 

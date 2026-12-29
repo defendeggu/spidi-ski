@@ -2,6 +2,7 @@ import { angleDiff, clamp } from '../math';
 import { lineOffset } from '../race/race';
 import { BTN, makeInput, type SkierInput } from '../skier/input';
 import { headingOf, speedOf } from '../skier/skier';
+import { DEFAULT_TUNING, type Tuning } from '../skier/tuning';
 import type { Discipline } from '../trackSchema';
 import { HZ, type Sim } from './sim';
 
@@ -62,13 +63,16 @@ export function giveWay(sim: Sim, i: number) {
 }
 
 /** how far ahead the bot looks (m): tight gates need a short look */
-const BOT_LOOK: Record<Discipline, number> = { abfahrt: 22, superg: 20, riesenslalom: 14 };
+const BOT_LOOK: Record<Discipline, number> = { abfahrt: 22, superg: 20, riesenslalom: 14, schlitten: 18 };
 /** close to a gate it aims at the gate itself, at least this far ahead (m) */
 const MIN_LOOK = 8;
 /** the skis point this far away from the target (radians): stand up */
 const TUCK_ANGLE = 0.08;
 /** full braking this much above the sideways acceleration the bot dares (m/s²) */
 const TURN_FULL = 10;
+
+/** what the edges hold, compared with skis: a sledge holds less, so it dares less */
+const hold = (t: Tuning) => (t.grip * t.gripAccel) / (DEFAULT_TUNING.grip * DEFAULT_TUNING.gripAccel);
 
 /** it sees bends this far ahead (m), looks every so many metres, and counts on at least this much braking (m/s²) */
 const BEND = { far: 130, step: 6, minBrake: 1.2, brake: 6 } as const;
@@ -122,8 +126,9 @@ export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipl
   const speed = speedOf(sk), dist = ahead - sk.s, far = ahead + look;
   const next = sim.track.pointAt(far, lineOffset(course, far));
   const bend = Math.abs(angleDiff(headingOf(c.x - sk.pos.x, c.z - sk.pos.z), headingOf(next.x - c.x, next.z - c.z)));
+  const dare = skill.dare * hold(sim.tuning);
   const need = speed * speed * Math.max((2 * Math.sin(Math.min(off, Math.PI / 2))) / dist, bend / look);
-  const tight = Math.max(clamp((need - skill.dare) / TURN_FULL, 0, 1), clamp(tooFast(sim, sk.s, speed, skill.dare) / 3, 0, 1));
+  const tight = Math.max(clamp((need - dare) / TURN_FULL, 0, 1), clamp(tooFast(sim, sk.s, speed, dare) / 3, 0, 1));
   // a mistake: it stands up and brakes for a moment
   const section = Math.floor(sk.s / skill.slipEvery);
   const into = sk.s - section * skill.slipEvery;

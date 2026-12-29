@@ -1,4 +1,4 @@
-import { BOT_LEVELS, FAIR, MAX_BOTS, parseConditions, parseProfile, trackById, TRACKS, type BotLevel, type ConditionsChoice, type Discipline, type Profile } from '@spidi-ski/shared';
+import { BOT_LEVELS, DISCIPLINE_NAMES, FAIR, MAX_BOTS, parseConditions, parseProfile, trackById, TRACKS, type BotLevel, type ConditionsChoice, type Discipline, type Profile } from '@spidi-ski/shared';
 
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -88,7 +88,7 @@ export function parsePrefs(raw: string | null): Prefs {
     Object.assign(p, parseConditions(o));
     if (Array.isArray(o.profiles)) p.profiles = o.profiles.map(parseProfile).filter((x) => x !== null);
     if (Array.isArray(o.seatProfile)) o.seatProfile.slice(0, 4).forEach((id, i) => (p.seatProfile[i] = p.profiles.some((x) => x.id === id) ? id : null));
-    if (o.discipline === 'abfahrt' || o.discipline === 'superg' || o.discipline === 'riesenslalom') p.discipline = o.discipline;
+    if (typeof o.discipline === 'string' && Object.hasOwn(DISCIPLINE_NAMES, o.discipline)) p.discipline = o.discipline;
     if (o.ghost === 'off' || o.ghost === 'own' || o.ghost === 'best') p.ghost = o.ghost;
     if (Array.isArray(o.help)) o.help.slice(0, 4).forEach((h, i) => (p.help[i] = h === true));
     if (Array.isArray(o.names)) o.names.slice(0, 4).forEach((n, i) => typeof n === 'string' && n.trim() && (p.names[i] = n.slice(0, 16)));

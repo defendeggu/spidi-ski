@@ -52,7 +52,13 @@ export interface CamTarget {
   vel: Vec3;
   heading: number;
   tuck: number;
+  /** eyes above the snow in the helmet view and how much lower in a tuck (m); default: on skis */
+  eye?: readonly [number, number];
 }
+
+const EYE_SKI = [1.62, 0.55] as const;
+/** sitting on a sledge */
+export const EYE_SLED = [1.12, 0.22] as const;
 
 /** Terrain height below a point (the track's height function). */
 export type GroundFn = (x: number, z: number) => number;
@@ -111,7 +117,7 @@ export class ChaseCamera {
     const t = this.t;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     if (this.mode === 'helmet') {
-      const eye = 1.62 - target.tuck * 0.55;
+      const [high, lower] = target.eye ?? EYE_SKI, eye = high - target.tuck * lower;
       const hx = -Math.sin(target.heading), hz = -Math.cos(target.heading);
       this.position = { x: target.pos.x + hx * 0.15, y: target.pos.y + eye, z: target.pos.z + hz * 0.15 };
       const ahead = ground ? ground(target.pos.x + hx * 12, target.pos.z + hz * 12) : target.pos.y;

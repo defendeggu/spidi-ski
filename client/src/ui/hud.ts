@@ -128,6 +128,11 @@ export class Hud {
     if (name) el.classList.add('show');
   }
 
+  /** Hidden while the player only watches. */
+  show(on: boolean) {
+    this.root.style.display = on ? '' : 'none';
+  }
+
   /** Falls so far, when only a few are allowed. */
   setFalls(n: number, max: number) {
     const el = this.root.querySelector<HTMLElement>('[data-h="falls"]')!, text = n ? `Stürze ${n}/${max}` : '';

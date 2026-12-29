@@ -394,6 +394,7 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M20 Fans aus Spidi Run | 1.14.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M21 Funpark-Ausbau | 1.15.0 | 🟡 umgesetzt, Stärke der Gegner und Test mit zwei Geräten im LAN offen |
 | M22 Neuer Rettungshelikopter | 1.16.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
+| M23 Davoser Schlitten | 1.17.0 | 🟡 umgesetzt, Fahrgefühl und Freigabe durch Adrian offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -470,7 +471,7 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 ### M10 – Lauberhorn und Rettung (1.4.0)
 - Bauwerke als Pistendaten (`TrackDef.landmarks`): Brücke im Brüggli-S über einen Graben mit Bach, Unterführung der Bergbahn bei der Wasserstation. Lage aus OpenStreetMap, Aussehen nach Fotos nachempfunden
 - Stellen der Strecke (`TrackDef.sections`) mit Namen beim Fortschrittsbalken, wenn jemand allein fährt
-- Einzelrennen endet nach dem dritten Sturz (`RACE.maxCrashes`), dann ein kurzer, live gerenderter Film mit dem Rettungshelikopter; nicht im Weltcup, Splitscreen oder Netzwerk
+- Einzelrennen endet nach dem dritten Sturz (`RACE.maxCrashes`), dann ein kurzer, live gerenderter Film mit dem Rettungshelikopter; nicht im Weltcup (Splitscreen und Netzwerk seit M23)
 - Geparkter Rettungshelikopter auf jeder Piste, rot-weiss, ohne Namen und Logo einer Organisation (Regel zu Marken); seit M22 mit neuem Modell und der Aufschrift «RETTUNG»
 - Rote Ziellinie, Jubel und Kuhglocken bei der Einfahrt ins Stadion
 **Abnahme**: Bot fährt das Lauberhorn in allen Disziplinen fehlerfrei; Test für die drei Stürze; jede Piste hat einen Landeplatz hinter dem Netz (Test); Klang von Adrian freigegeben.
@@ -565,7 +566,15 @@ Idee von Adrian vom 2026-12-26.
 - Der Film leiht sich den Helikopter vom Landeplatz und stellt ihn danach zurück. 21 520 Dreiecke in 18 Meshes
 **Abnahme**: Kufen am Boden, Rotor über dem Landeplatz, höchstens 25 000 Dreiecke (Test); Freigabe des Aussehens durch Adrian.
 
+### M23 – Davoser Schlitten (1.17.0)
+- **Vierte Disziplin** `schlitten`, nur auf Pisten, die sie anbieten (vorerst der Übungshang). Damit kommen Tore, Medaillen, Bestzeit, Rangliste, Ghost, Gegner und Netzwerk ohne eigene Logik mit. Der Weltcup fährt nur, was es auf jeder Piste gibt (`CUP_DISCIPLINES`)
+- **Fahrwerte** `SLED_TUNING`: langsamer, träger, weniger Kantengriff, kaum Windschatten, kein Hüpfer und kein Pre-Jump. Die Gegner trauen sich entsprechend weniger zu
+- **Figur** (`sledPose.ts`): sitzt, Hände am Seil, der kurveninnere Fuss lenkt. Im Sturz rutscht der Schlitten allein weiter
+- **Drei Stürze auch zu mehreren**: Der Rettungsfilm läuft im Feld des Gestürzten, danach sieht er den Führenden von oben. Es gibt einen Helikopter, er holt einen nach dem anderen. Im Netzwerk entscheidet der Server, beim Nachrechnen für die Rangliste gilt die gleiche Regel (`rescue`)
+**Abnahme**: Bot und Gegner kommen auf dem Schlitten fehlerfrei ins Ziel, er ist langsamer und rutscht früher als Ski (Test); drei Stürze auf Server und Gerät gleich (Test); Freigabe von Fahrgefühl und Aussehen durch Adrian.
+
 ### Ausbau (später)
+- Schlitten auf weiteren Pisten
 - Prozedurale Pisten + „Piste der Woche“
 - Kinder-Hilfsmodus erweitert, Freischaltungen
 - WebGPU-Renderer

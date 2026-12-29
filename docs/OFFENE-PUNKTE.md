@@ -141,6 +141,8 @@ Die Entwicklungsumgebung hat keine Grafikkarte und keine Gamepads.
 - [ ] Schneefall (Abnahme M18): genug Flocken? Bildrate bei Wetter und Nacht auf Laptop und Handy; mit Software-Rendering gemessen 5 bis 8 % mehr Bildzeit.
 - [ ] Murmeli, Lotti und Flöckli im Ziel (Abnahme M20): Platz, Grösse und Jubel. Unter `?debug=1` zeigt die Zeile «Fans» die Stimmung.
 - [ ] Neuer Rettungshelikopter (Abnahme M22): Aussehen am Pistenrand und im Film nach drei Stürzen, Bildrate auf Laptop und Handy.
+- [ ] Davoser Schlitten (Abnahme M23): Fahrgefühl, Tempo, Rutschen und Aussehen. Regler unter `?debug=1`.
+- [ ] Drei Stürze im Splitscreen und mit zwei Geräten im LAN (Abnahme M23): Film im eigenen Feld, danach Zuschauerblick. Geprüft sind ein Splitscreen zu zweit und ein Gerät im Netzwerk.
 - [ ] Zusammenstösse: Fühlt sich die Grenze zwischen Abprallen und Sturz richtig an? Regler unter `?debug=1`.
 - [ ] Wahl der Steuerung in der Lobby mit echten Gamepads, auch Aus- und Einstecken. Geprüft ist sie mit simulierten.
 - [ ] Windows-App auf Windows 11 installieren, mit Gamepad und Splitscreen fahren (Abnahme M7). Installation und Start prüft GitHub Actions auf Windows Server.

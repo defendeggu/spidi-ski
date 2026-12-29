@@ -253,6 +253,34 @@ export function skiGeometry(c: GearColors) {
 }
 
 /** Curved downhill pole (origin: hand, +y towards the tip). */
+/**
+ * Davos sledge (about 1.1 m long): two bent wooden runners with a steel band, three pairs of legs with
+ * cross bars, seat of slats. Origin on the snow in the middle, −z forwards.
+ */
+export function sledGeometry(slat: THREE.Color, seat: number) {
+  const ash = new THREE.Color(0xc98f4e), dark = new THREE.Color(0x9a6432), steel = new THREE.Color(0x8b939c);
+  const parts: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, l: number, x: number, y: number, z: number, c: THREE.Color, pitch = 0, roll = 0) =>
+    parts.push(paint(new RoundedBoxGeometry(w, h, l, 1, Math.min(w, h, l) * 0.25).rotateZ(roll).rotateX(pitch).translate(x, y, z), c));
+  // runner: flat on the snow, bent up in front to the height of the seat
+  const run: [number, number][] = [[0.5, 0.045], [0.44, 0.02], [0.2, 0.015], [-0.2, 0.015], [-0.36, 0.022], [-0.46, 0.055], [-0.53, 0.115], [-0.565, 0.19], [-0.56, 0.255], [-0.52, seat - 0.02]];
+  for (const side of [-1, 1]) {
+    const x = side * 0.17;
+    for (let i = 1; i < run.length; i++) {
+      const [z0, y0] = run[i - 1], [z1, y1] = run[i], l = Math.hypot(z1 - z0, y1 - y0), pitch = Math.atan2(y1 - y0, z0 - z1);
+      box(0.024, 0.032, l + 0.012, x, (y0 + y1) / 2 + 0.012, (z0 + z1) / 2, ash, pitch);
+      if (i < 8) box(0.02, 0.006, l + 0.006, x, (y0 + y1) / 2 - 0.006, (z0 + z1) / 2, steel, pitch);
+    }
+    // legs lean inwards a little; the rail below the seat
+    for (const z of [0.36, 0.04, -0.28]) box(0.026, seat - 0.06, 0.036, side * 0.158, seat / 2, z, dark, 0, side * 0.09);
+  }
+  for (const z of [0.36, 0.04, -0.28]) box(0.35, 0.026, 0.034, 0, seat - 0.045, z, dark);
+  box(0.36, 0.024, 0.024, 0, seat - 0.02, -0.52, dark);
+  // seat: slats along the sledge, the outer ones in the colour of the rider
+  [-0.15, -0.09, -0.03, 0.03, 0.09, 0.15].forEach((x, i) => box(0.042, 0.016, 0.98, x, seat - 0.022, -0.04, i === 0 || i === 5 ? slat : ash));
+  return merge(parts);
+}
+
 export function poleGeometry(c: GearColors) {
   const metal = new THREE.Color(0xaeb6c4);
   // the bend leads the shaft around the body in a tuck

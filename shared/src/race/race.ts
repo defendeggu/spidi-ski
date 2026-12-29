@@ -14,7 +14,7 @@ export const RACE = {
   gatePenaltyMs: 3000,
   /** after the first one is through the finish the others have this long, then they are out (DNF) (ms) */
   dnfAfterFirstMs: 90000,
-  /** a single race is over after this many falls: the rescue helicopter comes */
+  /** a player is out after this many falls: the rescue helicopter comes */
   maxCrashes: 3,
   /** a race ends at the latest after this time (ms) */
   maxMs: 600000,
@@ -22,13 +22,13 @@ export const RACE = {
   finishBeforeEnd: 35,
   /** generated gates ('auto'): first one at this fraction, spacing in metres per discipline */
   autoFirst: 0.06,
-  autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55 } as Record<Discipline, number>,
+  autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55, schlitten: 70 } as Record<Discipline, number>,
   /** no generated gate up to this far behind a kicker: there they land (m) */
   autoAfterJump: 50,
   /** … nor this close to a bridge or an underpass (m) */
   autoLandmarkRoom: 20,
   /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
-  autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55 } as Record<Discipline, number>,
+  autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55, schlitten: 0.5 } as Record<Discipline, number>,
   /** … and less in a bend: half as far at this radius (m) */
   autoBendRadius: 45,
   /** steep real pistes (`gateSwing`): no swing in bends tighter than this (m) */

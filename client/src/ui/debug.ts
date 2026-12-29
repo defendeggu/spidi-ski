@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, DT, PARK_TUNING, raceMs, speedOf, START_S, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
+import { DT, raceMs, speedOf, START_S, tuningFor, TUNING_SLIDERS, type Tuning } from '@spidi-ski/shared';
 import type { Game } from '../game';
 import { FLAKES } from '../render/snowfall';
 import { html, setHtml } from './html';
@@ -74,7 +74,7 @@ export class DebugOverlay {
       });
     });
     on('reset', () => {
-      Object.assign(this.game.sim.tuning, DEFAULT_TUNING, this.game.opts.track.park ? PARK_TUNING : {});
+      Object.assign(this.game.sim.tuning, tuningFor(this.game.opts.track, this.game.opts.discipline));
       this.renderPanel();
     });
     on('copy', () => navigator.clipboard?.writeText(JSON.stringify(this.game.sim.tuning, null, 2)).catch(() => {}));
@@ -120,7 +120,7 @@ export class DebugOverlay {
       `Netz-/Torsturz ab ${sim.tuning.netCrashSpeed} m/s / ${sim.tuning.poleHit} m`,
       `Kontakt ${sim.hits[0].length}${sim.hits[0].length ? `  letzter ${this.lastHit()}` : ''}  Sturz ab ${sim.tuning.bumpCrashSpeed} m/s${sk.graceTicks ? `  geschützt ${sk.graceTicks} Ticks` : ''}`,
       `Gegner  ${this.game.botCount ? `${this.game.botCount} × ${this.game.opts.bots?.level}  Tempo ${sim.skiers.slice(this.game.players.length).map((b) => (speedOf(b) * 3.6).toFixed(0)).join(' / ')} km/h` : '–'}`,
-      `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${sim.opts.maxCrashes ? `/${sim.opts.maxCrashes}` : ''}${r.dnf ? '  DNF' : ''}`,
+      `Rennen  ${(raceMs(r, sim.tick, DT) / 1000).toFixed(2)} s  Tor ${r.nextGate}/${sim.course.gates.length}  verpasst ${r.missed}  Stürze ${r.crashes}${sim.opts.maxCrashes ? `/${sim.opts.maxCrashes}` : ''}${r.dnf ? '  DNF' : ''}${sim.hurt(0) ? '  Rettung' : ''}`,
       `Nächstes Tor  ${gate ? `s ${gate.s.toFixed(0)} m  d ${gate.d.toFixed(1)} m  noch ${(gate.s - sk.s).toFixed(0)} m` : '–'}`,
       `Quer    ${(Math.atan(-sim.track.bankSlope[Math.min(sim.track.n - 1, Math.round(sk.s))]) * 180 / Math.PI).toFixed(1)}° (+ = fällt nach rechts)`,
       `Windsch. ${f(sk.draft)}  Hilfe ${this.game.players[0].setup.help ? 'an' : 'aus'}`,

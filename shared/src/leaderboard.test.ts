@@ -5,7 +5,11 @@ import { distinctLooks, GEAR, parseLook, parseProfile, seatLook } from './profil
 import { cupStandings, racePoints } from './race/cup';
 import { medalFor, medalTimes } from './race/medals';
 import { encodeInputs, MAX_REPLAY_TICKS } from './replay';
-import { unpackInput } from './skier/input';
+import { makeInput, unpackInput } from './skier/input';
+import { headingOf, speedOf } from './skier/skier';
+import { angleDiff } from './math';
+import { RACE } from './race/race';
+import { trackById } from './tracks/index';
 import { Sim } from './sim/sim';
 import { botInput } from './sim/bot';
 import { TRACKS } from './tracks/index';
@@ -32,6 +36,24 @@ describe('replays for the leaderboard (concept 6.3)', () => {
     const ghost = replaySim(def.id, 'abfahrt', sim.skiers.length === 2 ? -2 : 0, sim.hits[0]);
     for (const p of sim.logs[0]) ghost.step([unpackInput(p)]);
     expect(ghost.racers[0].finishMs).toBe(sim.racers[0].finishMs);
+  });
+
+  it('a player out after three falls is out on the server, too: the time of the other one stays right', () => {
+    const steep = trackById('gletscherblick')!, discipline = 'riesenslalom';
+    const sim = new Sim(steep, 2, undefined, { discipline, countdownMs: 3000, timeLimit: true, maxCrashes: RACE.maxCrashes });
+    while (!sim.done) {
+      // player 1 aims at the poles
+      const sk = sim.skiers[0], r = sim.racers[0], g = sim.course.gates[r.nextGate];
+      const at = g && sim.track.pointAt(g.s, g.d + g.width / 2);
+      const wild = at ? makeInput(Math.max(-1, Math.min(1, -3 * angleDiff(sk.heading, headingOf(at.x - sk.pos.x, at.z - sk.pos.z)))), 0, 0, speedOf(sk) < 4 ? 1 : 0) : makeInput(0);
+      sim.step([r.dnf ? makeInput(0, 0, 1) : wild, botInput(sim, 1)]);
+    }
+    expect(sim.racers[0]).toMatchObject({ dnf: true, crashes: 3, finishMs: 0 });
+    expect(sim.racers[1].finishMs).toBeGreaterThan(0);
+    const end = sim.racers[1].endTicks;
+    const sub: Submission = { trackId: steep.id, discipline, physics: PHYSICS, rescue: true, runs: sim.logs.map((l, i) => ({ name: `P${i}`, help: false, ms: sim.racers[i].finishMs, inputs: encodeInputs(l.slice(0, end)) })) };
+    const again = verify(sub);
+    expect(again.racers.map((r) => [r.finishMs, r.dnf, r.crashes])).toEqual(sim.racers.map((r) => [r.finishMs, r.dnf, r.crashes]));
   });
 
   it('refuses malformed and too long submissions', () => {
