@@ -4,7 +4,8 @@
  * shared/src/tracks/. `at` values are fractions 0..1 along the piste (horizontal arc length).
  */
 
-export type Discipline = 'abfahrt' | 'riesenslalom' | 'superg';
+/** `schlitten`: a race on wooden sledges instead of skis, only where a piste offers it */
+export type Discipline = 'abfahrt' | 'riesenslalom' | 'superg' | 'schlitten';
 
 export type Vec3Tuple = [number, number, number];
 
@@ -161,7 +162,9 @@ export interface TrackDef {
   geo?: GeoData;
 }
 
-export const DISCIPLINE_NAMES: Record<Discipline, string> = { abfahrt: 'Abfahrt', superg: 'Super-G', riesenslalom: 'Riesenslalom' };
+export const DISCIPLINE_NAMES: Record<Discipline, string> = { abfahrt: 'Abfahrt', superg: 'Super-G', riesenslalom: 'Riesenslalom', schlitten: 'Davoser Schlitten' };
+
+export const isSled = (d: Discipline) => d === 'schlitten';
 
 /** Limits checked by the validation (and used by the terrain builder). */
 export const TRACK_LIMITS = {
@@ -181,4 +184,4 @@ export const TRACK_LIMITS = {
 export const GATE_PANEL = 2;
 
 /** Width between the two poles of a gate per discipline (m): few wide direction gates in the downhill. */
-export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 12, riesenslalom: 7, superg: 9 };
+export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 12, riesenslalom: 7, superg: 9, schlitten: 10 };

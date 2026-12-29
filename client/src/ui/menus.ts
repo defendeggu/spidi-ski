@@ -1,4 +1,4 @@
-import { BOT_LEVELS, buildTrack, conditionsText, DISCIPLINE_NAMES, LIGHT_CHOICES, LIGHT_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, WEATHER_CHOICES, WEATHER_NAMES, type BotLevel, type ConditionsChoice, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
+import { BOT_LEVELS, buildTrack, conditionsText, CUP_DISCIPLINES, DISCIPLINE_NAMES, disciplineOn, isSled, LIGHT_CHOICES, LIGHT_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, WEATHER_CHOICES, WEATHER_NAMES, type BotLevel, type ConditionsChoice, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import { padKindAt } from '../input/input';
@@ -49,8 +49,9 @@ export function showMain(app: App, notice = '') {
 const LEVEL_NAMES: Record<BotLevel, string> = { leicht: 'leicht', mittel: 'mittel', stark: 'stark' };
 const botsText = (app: App) => (app.prefs.bots ? `${app.prefs.bots} Computergegner (${LEVEL_NAMES[app.prefs.botLevel]})` : 'gegen die Uhr');
 
+const soloTrack = (app: App) => trackById(app.prefs.track) ?? TRACKS[0];
 /** What the button for a single race starts. */
-const soloText = (app: App) => `${trackById(app.prefs.track)?.name ?? TRACKS[0].name} · ${DISCIPLINE_NAMES[app.prefs.discipline]} · ${botsText(app)}${conditionsText(app.prefs) && ` · ${conditionsText(app.prefs)}`}`;
+const soloText = (app: App) => `${soloTrack(app).name} · ${DISCIPLINE_NAMES[disciplineOn(soloTrack(app), app.prefs.discipline)]} · ${botsText(app)}${conditionsText(app.prefs) && ` · ${conditionsText(app.prefs)}`}`;
 
 export function graphicsToggle(app: App) {
   return html`<div class="toggle graphics" title="Hoch: Kantenglättung, feinere Schatten · Mittel: Laptop mit 4 Spielern · Niedrig: ohne Schatten, für Handys">
@@ -136,8 +137,10 @@ export const conditionsToggle = (c: ConditionsChoice) => html`
   <div class="toggle"><span>Wetter:</span>${WEATHER_CHOICES.map((w) => html`<button class="${w === c.weather ? 'sel' : ''}" data-a="weather" data-id="${w}">${WEATHER_NAMES[w]}</button>`)}
     <span>Tageszeit:</span>${LIGHT_CHOICES.map((l) => html`<button class="${l === c.light ? 'sel' : ''}" data-a="light" data-id="${l}">${LIGHT_NAMES[l]}</button>`)}</div>`;
 
+const SLED_HINT = 'Sitzend auf dem Holzschlitten: Er lenkt träger als Ski und rutscht früher. Anschieben am Start, zurücklehnen für Tempo, Fersen in den Schnee zum Bremsen. Vorerst nur auf dem Übungshang.';
+
 const HINTS: Record<PickMode, string> = {
-  race: 'Tore (verpasst = +3 s) und Zwischenzeiten. Wer eine Torstange trifft oder schnell ins Netz fährt, stürzt. Allein ist nach drei Stürzen Schluss. Gute Zeiten kommen in die Rangliste des Servers.',
+  race: 'Tore (verpasst = +3 s) und Zwischenzeiten. Wer eine Torstange trifft oder schnell ins Netz fährt, stürzt. Nach drei Stürzen ist Schluss. Gute Zeiten kommen in die Rangliste des Servers.',
   training: 'Freie Fahrt zum Üben: Tore und Zeit laufen mit, ohne Countdown und ohne Wertung.',
   cup: 'Alle Pisten nacheinander. Punkte wie im Weltcup: 100, 80, 60, 50 …',
 };
@@ -161,23 +164,27 @@ export function showTracks(app: App, mode: PickMode, autostart?: string) {
     app.startGame(pick, mode);
     return;
   }
-  const { discipline, ghost } = app.prefs;
-  const race = mode === 'race';
+  const { ghost } = app.prefs;
+  const race = mode === 'race', cup = mode === 'cup';
+  // a World Cup only with what is raced everywhere
+  const discipline = cup && !CUP_DISCIPLINES.includes(app.prefs.discipline) ? CUP_DISCIPLINES[0] : app.prefs.discipline;
+  const offered = TRACKS.filter((t) => t.disciplines.includes(discipline));
   const { bots } = app.prefs;
-  const chosen = trackById(app.prefs.track) ?? TRACKS[0];
+  const chosen = offered.find((t) => t.id === app.prefs.track) ?? offered[0];
   const ownRun = race ? ownGhost(chosen.id, discipline) : null;
   app.backdrop.show();
   app.setScreen('tracks', html`
     <div class="menu panel wide">
       <h2>${{ race: 'Rennen · Piste wählen', training: 'Training · Piste wählen', cup: 'Weltcup' }[mode]}</h2>
       <p class="hint">${HINTS[mode]}</p>
-      ${disciplineToggle(Object.keys(DISCIPLINE_NAMES) as Discipline[], discipline)}
+      ${disciplineToggle(cup ? CUP_DISCIPLINES : (Object.keys(DISCIPLINE_NAMES) as Discipline[]), discipline)}
+      ${isSled(discipline) ? html`<p class="hint">${SLED_HINT}</p>` : ''}
       ${mode === 'training' ? '' : botsToggle(app.prefs)}
       ${conditionsToggle(app.prefs)}
       ${race && !bots && app.seats.count <= 1 ? html`<div class="toggle"><span>Ghost:</span>${GHOSTS.map((g) => html`<button class="${g.id === ghost ? 'sel' : ''}" data-a="ghost" data-id="${g.id}">${g.label}</button>`)}
         ${ghost === 'own' ? html`<span class="hint">${ownRun ? `fährt mit: ${formatTime(ownRun.ms / 1000, true)}` : 'noch keiner auf dieser Piste, deine nächste Fahrt ins Ziel wird einer'}</span>` : ''}</div>` : ''}
       ${mode === 'cup' ? html`<p>${TRACKS.map((t, i) => `${i + 1}. ${t.name}`).join(' · ')}</p>` : html`<div class="tracks">
-        ${TRACKS.map((t) => {
+        ${offered.map((t) => {
           const { length, drop } = sizeOf(t), sel = t === chosen;
           const best = race ? bestTime(t.id, discipline) : null;
           const gold = race ? medalTimes(t, discipline) : null;
@@ -248,6 +255,7 @@ export function showResults(
     : before ? html`<div class="result-best">Bestzeit ${t(before.ms)} · ${before.name} ${results[0].dnf ? '' : diff(results[0].ms, before.ms)}</div>` : '';
   const unlocked = results.flatMap((r, k) => (awards[k]?.unlocked.length ? [`${r.name}: neu im Profil ${awards[k].unlocked.map((g) => g.name).join(', ')}`] : []));
   const me = results[0];
+  const limit = app.game?.sim.opts.maxCrashes ?? Infinity, hurt = results.filter((r) => !r.bot && r.dnf && r.crashes >= limit);
   const body = results.length === 1
     ? html`
       <div class="result-time">${medal(0)} ${time(me)}</div>
@@ -271,7 +279,7 @@ export function showResults(
     <div class="menu panel overlay results">
       <h2>${track.name} · Ziel</h2>
       ${body}
-      ${app.game?.sim.hurt(0) ? html`<p class="hint">Drei Stürze: Im Einzelrennen ist das Rennen damit vorbei.</p>` : ''}
+      ${hurt.length ? html`<p class="hint">Drei Stürze, von der Rettung ausgeflogen: ${hurt.map((r) => r.name).join(', ')}</p>` : ''}
       ${unlocked.map((u) => html`<div class="notice">🎁 ${u}</div>`)}
       ${app.debug ? html`<p class="hint">Debug-Modus: Die Zeit zählt nirgends.</p>` : ''}
       ${results.some((r) => r.ace) ? html`<p class="hint">Mit Odi zählt dieses Rennen für keine Liste.</p>` : ''}

@@ -24,8 +24,8 @@ export function rescueFlight(t: number) {
 }
 
 /**
- * The end of a single race after three falls: the parked helicopter comes, lifts the patient off the snow and flies away
- * with him on the rope. A short film, drawn live in the scene of the race.
+ * The end of a race after three falls: the parked helicopter comes, lifts the patient off the snow and flies away
+ * with him on the rope. A short film, drawn live in the scene of the race; in splitscreen only in the field of the patient.
  */
 export class Rescue implements Film {
   readonly camera = new THREE.PerspectiveCamera(58, 1, 0.3, 9000);
@@ -44,7 +44,7 @@ export class Rescue implements Film {
   private readonly look = new THREE.Vector3();
   private time = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly heli: Helicopter, parent: HTMLElement, private readonly t: Track, at: { pos: Vec3; s: number; d: number; hint: number }, suit: number) {
+  constructor(private readonly scene: THREE.Scene, private readonly heli: Helicopter, parent: HTMLElement, private readonly t: Track, at: { pos: Vec3; s: number; d: number; hint: number }, suit: number, private readonly skis = true) {
     const tg = t.tangent(at.s), side = at.d > 0 ? -1 : 1;
     this.from = new THREE.Vector3(at.pos.x, t.heightAt(at.pos.x, at.pos.z, at.hint).y + 0.35, at.pos.z);
     this.dir = new THREE.Vector3(tg.x, 0, tg.z);
@@ -55,7 +55,7 @@ export class Rescue implements Film {
     this.patient.scale.setScalar(PATIENT);
     this.home = { at: heli.group.position.clone(), turn: heli.group.rotation.clone() };
     scene.add(this.patient, this.rope);
-    this.frame = new FilmFrame(parent, html`<b>Drei Stürze – das Rennen ist vorbei</b><span>Die Rettung fliegt dich ins Spital. Gute Besserung!</span><small>Weiter mit Taste oder Klick</small>`);
+    this.frame = new FilmFrame(parent, html`<b>Drei Stürze – dein Rennen ist vorbei</b><span>Die Rettung fliegt dich ins Spital. Gute Besserung!</span><small>${parent.classList.contains('film-box') ? 'Weiter mit deiner Abstoss-Taste oder Klick' : 'Weiter mit Taste oder Klick'}</small>`);
     this.update(0, false);
   }
 
@@ -72,7 +72,7 @@ export class Rescue implements Film {
     for (const z of [-0.45, 0, 0.45]) mesh(new THREE.TorusGeometry(0.34, 0.03, 5, 16).scale(1, 0.74, 1).translate(0, 0, z), 0x20242c);
     mesh(new THREE.SphereGeometry(0.17, 12, 9).translate(0, 0.1, -1.02), suit);
     mesh(new THREE.SphereGeometry(0.125, 10, 8).translate(0, 0.19, -1.0), 0xe8b995);
-    for (const x of [-0.43, 0.43]) mesh(new THREE.BoxGeometry(0.08, 0.03, 1.9).translate(x, 0.02, 0), suit);
+    if (this.skis) for (const x of [-0.43, 0.43]) mesh(new THREE.BoxGeometry(0.08, 0.03, 1.9).translate(x, 0.02, 0), suit);
     // four straps meet at the hook
     for (const x of [-0.3, 0.3]) for (const z of [-0.7, 0.7]) {
       const a = new THREE.Vector3(x, 0.1, z), d = new THREE.Vector3(0, 1.5, 0).sub(a);

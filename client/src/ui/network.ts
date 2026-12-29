@@ -1,4 +1,4 @@
-import { conditionsText, DISCIPLINE_NAMES, drawConditions, distinctLooks, NET, RACE, VENUES, venueById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { conditionsText, DISCIPLINE_NAMES, disciplineOn, drawConditions, distinctLooks, NET, RACE, VENUES, venueById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
 import { desktopHost } from '../desktop';
@@ -73,7 +73,12 @@ export class NetworkSession {
         break;
       case 'end':
         this.results = m.results;
-        this.resultTimer = window.setTimeout(() => this.celebrate(), RESULT_DELAY);
+        this.resultTimer = window.setTimeout(() => {
+          // whoever hangs on the helicopter's rope may watch to the end
+          const g = this.app.game;
+          if (g) g.whenRescued(() => this.celebrate());
+          else this.celebrate();
+        }, RESULT_DELAY);
         break;
     }
   }
@@ -140,7 +145,7 @@ export class NetworkSession {
       disc: (el) => set({ discipline: el.dataset.id as Discipline }),
       track: (el) => {
         const def = venueById(el.dataset.id!);
-        if (def) set({ trackId: def.id, discipline: def.disciplines.includes(m.settings.discipline) ? m.settings.discipline : def.disciplines[0] });
+        if (def) set({ trackId: def.id, discipline: disciplineOn(def, m.settings.discipline) });
       },
     });
   }

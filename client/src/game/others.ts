@@ -22,12 +22,17 @@ export interface OtherSkier {
   update(dt: number, track: Track, raceTick: number, alpha: number): void;
 }
 
+/** a skier who is out is still seen for this long (s) */
+const OUT_S = 1.7;
+
 /** Skier of another device: states from the server, shown where he is by now, so contacts look right (concept 6.2). */
 export class NetOther implements OtherSkier {
   s = 0;
   points = 0;
   shown: DraftPos | null = null;
   racer = { finishMs: 0, dnf: false };
+  /** since he is out (s) */
+  private out = 0;
 
   constructor(
     readonly name: string,
@@ -52,6 +57,9 @@ export class NetOther implements OtherSkier {
     this.s = n.s;
     this.points = latest.points;
     this.racer = { finishMs: latest.finishMs, dnf: latest.dnf };
+    // out (three falls, gone): the server does not ride him any further, so he leaves the piste
+    this.out = latest.dnf ? this.out + dt : 0;
+    if (this.out > OUT_S) this.shown = null;
   }
 }
 

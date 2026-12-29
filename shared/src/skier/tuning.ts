@@ -1,3 +1,5 @@
+import { isSled, type Discipline, type TrackDef } from '../trackSchema';
+
 /**
  * All values of the riding feel (concept 3.3). Live adjustable in the debug overlay (`?debug=1`).
  * Speeds are given in km/h as shown on the HUD; the physics works in m/s.
@@ -187,12 +189,26 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
 /** Other values in the fun park: higher hops, softer landings. */
 export const PARK_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ hopSpeed: 3.4, crashImpact: 17 });
 
+/**
+ * Wooden sledge: slower than skis, steered with the feet, so it turns lazily and drifts early. "Tuck" is
+ * leaning back, "brake" both heels in the snow. No poles to push at speed and no hopping.
+ */
+export const SLED_TUNING: Readonly<Partial<Tuning>> = Object.freeze({
+  topSpeedTuck: 82, topSpeedUpright: 64, snowFriction: 0.05,
+  grip: 0.75, gripAccel: 7.5, skidDrag: 0.9, steerRate: 1.8, steerHighSpeed: 0.55, tuckSteerLoss: 0.45, tuckGripLoss: 0.2, poseRate: 5,
+  brakeDecel: 4.5, pushImpulse: 0.9, pushMaxSpeed: 15, pushIntervalMs: 520, startPush: 3,
+  preJumpBoost: 0, hopSpeed: 0, crashImpact: 10, netCrashSpeed: 5, restartSpeed: 3, draftDrag: 0.1,
+});
+
+/** The values a race starts with. */
+export const tuningFor = (def: Pick<TrackDef, 'park'>, discipline: Discipline): Tuning => ({ ...DEFAULT_TUNING, ...(def.park ? PARK_TUNING : {}), ...(isSled(discipline) ? SLED_TUNING : {}) });
 
 /** Children's help mode (concept 1 and 3.3), a switch per player in the lobby: no falls, 40 % pull to the racing line. */
 export const HELP_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ crashes: 0, assist: 0.4 });
 
 /** A faster and more agile rider; his rides count for no list. */
 export const ACE_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 140, topSpeedUpright: 100, steerRate: 2.8, steerHighSpeed: 0.55, grip: 1 });
+export const ACE_SLED_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 96, topSpeedUpright: 75, steerRate: 2.1, steerHighSpeed: 0.65, grip: 0.9 });
 
 export interface TuningSlider {
   key: keyof Tuning;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Sim } from '@spidi-ski/shared';
+import type { RacerState, Sim, Vec3 } from '@spidi-ski/shared';
 import { cssColor } from '../render/skierModel';
 import { html, setHtml } from '../ui/html';
 import { formatTime } from '../ui/hud';
@@ -10,7 +10,19 @@ const BACK = 28;
 const HIGH = 24;
 const AHEAD = 12;
 
-/** 3 players: the fourth field shows the leader from high behind and the standings (concept 5.4). */
+/** Somebody in the race, on this device or another one. */
+export interface Entrant {
+  name: string;
+  color: number;
+  pos: Vec3;
+  s: number;
+  racer: Pick<RacerState, 'finishMs' | 'dnf'>;
+  /** fun park */
+  points?: number;
+}
+
+/** 3 players: the fourth field shows the leader from high behind and the standings (concept 5.4).
+ * Whoever is out after three falls watches the race like this, too. */
 export class Overview {
   readonly camera = new THREE.PerspectiveCamera(55, 1, 0.5, 9000);
   readonly lead = new THREE.Vector3();
@@ -24,10 +36,10 @@ export class Overview {
     parent.appendChild(this.panel);
   }
 
-  /** `riders`: everybody in the simulation, the opponents too, in its order */
-  update(sim: Sim, order: readonly number[], riders: readonly { name: string; color: number }[], dt: number) {
+  /** `order`: places in `riders`, the first one first; `follow`: whom the camera shows */
+  update(sim: Sim, order: readonly number[], riders: readonly Entrant[], dt: number, follow = order[0]) {
     // high behind the leader along the piste, looking a little ahead of him
-    const lead = sim.skiers[order[0]];
+    const lead = riders[follow];
     const tg = sim.track.tangent(lead.s);
     // at the start: stay in front of the start arch, its banner would hide the skiers
     const back = Math.max(2, Math.min(BACK, lead.s - 3));
@@ -37,10 +49,9 @@ export class Overview {
     this.camera.position.copy(this.pos);
     this.camera.lookAt(lead.pos.x + tg.x * AHEAD, lead.pos.y, lead.pos.z + tg.z * AHEAD);
     const rows = order.map((i, k) => {
-      const r = sim.racers[i];
-      const trick = sim.skiers[i].trick;
-      const info = r.dnf ? 'nicht im Ziel' : trick ? `${formatPoints(trick.score)} P` : r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((sim.skiers[i].s / sim.course.finishS) * 100)} %`;
-      return html`<li>${k + 1}. <i style="background:${cssColor(riders[i].color)}"></i>${riders[i].name}<span>${info}</span></li>`;
+      const { racer: r, points, s, name, color } = riders[i];
+      const info = r.dnf ? 'nicht im Ziel' : points !== undefined ? `${formatPoints(points)} P` : r.finishMs ? formatTime(r.finishMs / 1000, true) : `${Math.round((s / sim.course.finishS) * 100)} %`;
+      return html`<li>${k + 1}. <i style="background:${cssColor(color)}"></i>${name}<span>${info}</span></li>`;
     });
     setHtml(this.panel, html`<h3>Stand</h3><ol>${rows}</ol>`);
   }

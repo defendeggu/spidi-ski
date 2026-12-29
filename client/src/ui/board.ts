@@ -1,4 +1,4 @@
-import { DISCIPLINE_NAMES, TRACKS, trackById, type BoardEntry, type Discipline, type JumpEntry, type ParkEntry } from '@spidi-ski/shared';
+import { DISCIPLINE_NAMES, disciplineOn, TRACKS, trackById, type BoardEntry, type Discipline, type JumpEntry, type ParkEntry } from '@spidi-ski/shared';
 import { fetchBoard, fetchJumps, fetchPark } from '../net/api';
 import type { App } from './app';
 import { html } from './html';
@@ -20,8 +20,8 @@ function choice(trackId: string, chosen: Discipline | 'jumps') {
 }
 
 /** Leaderboard of the server (concept 6.3): the best 50 of every course, the first ones with a ghost. */
-export function showBoard(app: App, trackId: string = TRACKS[0].id, discipline: Discipline = app.prefs.discipline) {
-  const def = trackById(trackId)!;
+export function showBoard(app: App, trackId: string = TRACKS[0].id, wanted: Discipline = app.prefs.discipline) {
+  const def = trackById(trackId)!, discipline = disciplineOn(def, wanted);
   const render = (list: BoardEntry[] | null, error = '') => {
     app.setScreen('board', html`
       <div class="menu panel wide">

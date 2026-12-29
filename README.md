@@ -9,12 +9,12 @@ Das Konzept mit allen Meilensteinen: [docs/KONZEPT.md](docs/KONZEPT.md) · Ände
 
 ![Gletscherblick](docs/gletscherblick.png)
 
-## Stand: Version 1.16.1 (Meilensteine M0 bis M22)
+## Stand: Version 1.17.0 (Meilensteine M0 bis M23)
 
 **Einzelrennen mit einem Knopf** direkt aus dem Hauptmenü, gegen bis zu 3 Computergegner in drei Stärken.
 Gestartet wird aus dem Starthäuschen über eine steile Rampe: Wer im richtigen Moment abstösst, gewinnt Tempo.
 Im Ziel warten eine runde Tribüne, Fahnen, Jubel und Musik. Sprünge werden gemessen, die weitesten stehen in einer eigenen Rekordliste.
-Wer im Einzelrennen dreimal stürzt, scheidet aus und wird vom Rettungshelikopter ausgeflogen.
+Wer dreimal stürzt, scheidet aus und wird vom Rettungshelikopter ausgeflogen, auch im Splitscreen und im Netzwerk; die anderen fahren weiter.
 Nach dem Rennen folgt die **Siegerehrung**: Die drei Schnellsten stehen auf dem Podest, der Sieger bekommt Medaille und Blumenstrauss.
 
 **Rennen und Training für 1 bis 4 Spieler im Splitscreen.** In der Lobby drückt jeder seine Taste zum Beitreten
@@ -29,6 +29,11 @@ Dicht hinter einem anderen Fahrer hilft der Windschatten. Wer ihn leicht berühr
 **Abfahrt, Super-G und Riesenslalom** auf jeder Piste, einzeln oder als **Weltcup** über alle Pisten. Die **Rangliste**
 auf dem Server nimmt nur Zeiten, die er selbst nachgerechnet hat. Gegen die besten Fahrten kann man als **Ghost** antreten.
 **Profile** merken sich Name, Ausrüstung und Medaillen.
+
+**Davoser Schlitten**: Auf dem *Übungshang Seetal* gibt es ein Rennen auf dem Holzschlitten, mit eigener Rangliste, Medaillen und Gegnern.
+Er lenkt träger als Ski und rutscht früher; Hocke heisst hier zurücklehnen, gebremst wird mit den Fersen.
+
+![Rennen auf dem Davoser Schlitten](docs/schlitten.png)
 
 **Funpark**: Schanzen, Rails und Boxen für 1 bis 4 Spieler. Drehungen, Saltos, Grabs und Slides geben Punkte.
 In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos, Sprungtaste halten ist ein Grab.
@@ -193,7 +198,7 @@ node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8092   # Probelauf au
 ## Versionen
 
 Spidi Ski folgt [Semantic Versioning](https://semver.org/lang/de/). Jeder Meilenstein des Konzepts hebt die
-Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0, M19 = 1.13.0, M20 = 1.14.0, M21 = 1.15.0, M22 = 1.16.0).
+Minor-Version (M0 = 0.1.0, M1 = 0.2.0, …, M6 = 1.0.0, M7 = 1.1.0, M8 = 1.2.0, M9 = 1.3.0, M10 = 1.4.0, M11 = 1.5.0, M12 = 1.6.0, M13 = 1.7.0, M14 = 1.8.0, M15 = 1.9.0, M16 = 1.10.0, M17 = 1.11.0, M18 = 1.12.0, M19 = 1.13.0, M20 = 1.14.0, M21 = 1.15.0, M22 = 1.16.0, M23 = 1.17.0).
 
 **Release erstellen:**
 

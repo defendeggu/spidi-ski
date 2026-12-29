@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.17.0] – 2026-12-29 · M23 Davoser Schlitten
+
+### Neu
+- **Rennen auf dem Davoser Schlitten**, vorerst nur auf dem Übungshang Seetal: als vierte Disziplin in Einzelrennen, Splitscreen, Netzwerk und Training. Der Fahrer sitzt auf dem Holzschlitten, lenkt mit den Füssen, lehnt sich für Tempo zurück und bremst mit den Fersen. Der Schlitten ist langsamer als Ski, lenkt träger, rutscht früher und kann nicht hüpfen, über die Schanze fliegt er trotzdem.
+- Medaillen, Bestzeit, Rangliste, Ghost und Computergegner gibt es auch für den Schlitten. In den Weltcup gehört er nicht.
+- **Drei Stürze gelten jetzt auch zu mehreren**, im Splitscreen und im Netzwerk: Wer zum dritten Mal stürzt, scheidet aus. Der Helikopter holt ihn in seinem Teil des Bildschirms ab, die anderen fahren weiter. Danach schaut er dem Führenden zu und sieht den Stand.
+
+### Geändert
+- Die Pistenwahl zeigt nur Pisten, auf denen die gewählte Disziplin gefahren wird.
+- Wer im Netzwerk ausscheidet, verschwindet auf den anderen Geräten kurz danach von der Piste.
+
+### Hinweise
+- An der Physik der Ski ändert sich nichts, Zeiten und Ghosts bleiben gültig.
+- Weltcup, Funpark und Training kennen die Grenze von drei Stürzen weiterhin nicht.
+
 ## [1.16.1] – 2026-12-28
 
 ### Behoben

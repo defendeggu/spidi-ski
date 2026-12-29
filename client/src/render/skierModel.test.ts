@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildBody } from './skierBody';
+import { poseSled, SEAT_Y } from './sledPose';
 import { BODY, BONES, poseSkier, solveLimb, type SkierPose } from './skierPose';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -51,6 +52,30 @@ describe('skier pose', () => {
     expect(rig.bones.pelvis.pos.x).toBeGreaterThan(0.2);
     const reach = (s: 'L' | 'R', i: number) => rig.bones[`thigh${s}`].pos.distanceTo(rig.skis[i].pos);
     expect(reach('R', 1)).toBeLessThan(reach('L', 0));
+  });
+});
+
+describe('pose on the sledge', () => {
+  const sled = { ...poses, liegen: { ...base, tuck: 1, lean: 0.6 } };
+  for (const [name, pose] of Object.entries(sled))
+    it(`${name}: sits on the seat, limbs keep their length, boots not below the snow`, () => {
+      const rig = poseSled(pose);
+      for (const n of BONES) for (const k of [...rig.bones[n].pos.toArray(), ...rig.bones[n].quat.toArray()]) expect(Number.isFinite(k), n).toBe(true);
+      expect(rig.bones.pelvis.pos.y).toBeGreaterThan(SEAT_Y);
+      expect(rig.bones.pelvis.pos.y).toBeLessThan(SEAT_Y + 0.15);
+      for (const [i, s] of (['L', 'R'] as const).entries()) {
+        const hip = rig.bones[`thigh${s}`], knee = rig.bones[`shin${s}`];
+        const ankle = V(0, BODY.ankle, 0.02).applyQuaternion(rig.skis[i].quat).add(rig.skis[i].pos);
+        expect(V(0, BODY.thigh, 0).applyQuaternion(hip.quat).add(hip.pos).distanceTo(knee.pos)).toBeLessThan(0.002);
+        expect(V(0, BODY.shin, 0).applyQuaternion(knee.quat).add(knee.pos).distanceTo(ankle)).toBeLessThan(0.002);
+        expect(rig.skis[i].pos.y).toBeGreaterThan(0);
+      }
+    });
+
+  it('steering right sets the right foot into the snow', () => {
+    const rig = poseSled({ ...base, lean: 1 });
+    expect(rig.skis[1].pos.y).toBeLessThan(0.06);
+    expect(rig.skis[0].pos.y).toBeGreaterThan(0.15);
   });
 });
 

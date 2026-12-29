@@ -112,6 +112,25 @@ describe('network race (concept 6.2, 10)', () => {
     room.close();
   });
 
+  it('three falls: out on the server and on the device, the other one races on', () => {
+    const { room, until } = setup();
+    const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Beat']);
+    a.msg({ type: 'start' });
+    const runs = (room as unknown as { race: { runs: Run[] } }).race.runs;
+    let tick = 0;
+    for (let k = 0; k < 3; k++) {
+      until((tick += 400), [a, b]);
+      runs[0].sim.hit(0, [tick, 0, 0, 0, 0, 0, 1]);
+      runs[0].fixed = true;
+    }
+    until((tick += 6), [a, b]);
+    expect(runs[0].racer).toMatchObject({ crashes: 3, dnf: true });
+    expect(a.sims[0].racers[0]).toMatchObject({ crashes: 3, dnf: true });
+    expect(a.last('end')).toBeUndefined();
+    while (!b.last('end') && tick < 90 * HZ) until((tick += 60), [b]);
+    expect(b.last('end')!.results.map((r) => [r.name, r.dnf, r.crashes])).toEqual([['Beat', false, 0], ['Anna', true, 3]]);
+  });
+
   it('a lost connection counts as DNF and does not stop the others', () => {
     const { room, until } = setup();
     const a = new Device('a', room, ['Anna']), b = new Device('b', room, ['Ben']);

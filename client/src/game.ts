@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import {
-  angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, makeInput, opponentInput, parkInput, parkOrder, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane, twistOf,
+  angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, isSled, makeInput, opponentInput, parkInput, parkOrder, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane, twistOf,
   type BotLevel, type Conditions, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
-import { ChaseCamera, viewportRects, type CamTarget } from './camera/chaseCamera';
+import { ChaseCamera, EYE_SLED, viewportRects, type CamTarget } from './camera/chaseCamera';
 import { parkFeedback, raceFeedback, skierFeedback, type FeedbackTarget } from './game/feedback';
 import { BotSkier, draftPos, Ghost, NetOther, type GhostRun, type OtherSkier } from './game/others';
 import { Ceremony, type Honour } from './game/ceremony';
 import type { Film } from './game/film';
-import { Overview } from './game/overview';
+import { Overview, type Entrant } from './game/overview';
 import { Rescue } from './game/rescue';
 import { poseOf, Rider } from './game/rider';
 import { gamepads, input, PAUSE_KEYS, type Controls, type DeviceSlot } from './input/input';
@@ -42,7 +42,9 @@ export interface PlayerSetup {
 }
 
 /** Control hint of a player's devices for the bottom of his field. */
-function hintFor(slot: DeviceSlot, solo: boolean, park = false) {
+function hintFor(slot: DeviceSlot, solo: boolean, park = false, sled = false) {
+  if (sled && slot.keys === null) return 'Stick lenken · R2 zurücklehnen · L2 bremsen · ✕ anschieben · △ Kamera';
+  if (sled) return slot.keys === 1 && !solo ? 'A/D lenken · W zurücklehnen · S bremsen · Leertaste anschieben · C Kamera' : `←/→ lenken · ↑ zurücklehnen · ↓ bremsen · Enter anschieben · Shift rechts Kamera${solo ? ' · Esc Pause' : ''}`;
   if (park && slot.keys === null) return 'In der Luft: Stick drehen · R2/L2 Salto · ✕ halten Grab · loslassen zum Landen';
   if (park) return `In der Luft: ${slot.keys === 1 && !solo ? 'A/D drehen · W/S Salto · Leertaste' : '←/→ drehen · ↑/↓ Salto · Enter'} halten Grab · loslassen zum Landen`;
   if (slot.keys === 1 && !solo) return 'A/D lenken · W Hocke · S bremsen · Leertaste abstossen/springen · C Kamera';
@@ -69,7 +71,7 @@ export interface GameOptions {
   net?: NetRace;
   /** replay to race against */
   ghost?: GhostRun;
-  /** a race of its own, not part of the cup: with one player it is over after three falls */
+  /** a race of its own, not part of the cup: three falls and the helicopter comes */
   single?: boolean;
   /** computer opponents */
   bots?: { count: number; level: BotLevel };
@@ -144,6 +146,16 @@ const snap = (s: SkierState): Snap => {
 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** A player who fell too often: first the film with the helicopter in his field, then he watches the others. */
+interface Rescued {
+  since: number;
+  film: Rescue | null;
+  /** his field of the splitscreen, around the film */
+  box: HTMLElement | null;
+  watch: Overview | null;
+  done: boolean;
+}
+
 interface Player extends FeedbackTarget {
   setup: PlayerSetup;
   color: number;
@@ -181,6 +193,10 @@ export class Game {
   private readonly looks: Look[];
   private cheered = false;
   private overview: Overview | null = null;
+  /** per player: out after too many falls */
+  private readonly rescues: (Rescued | null)[];
+  /** waits until the last rescue is over */
+  private afterRescue: (() => void) | null = null;
   private touch: TouchControls | null = null;
   readonly renderScale = new RenderScale(targetFps);
   readonly snow = new SnowParticles();
@@ -202,6 +218,7 @@ export class Game {
     readonly opts: GameOptions,
   ) {
     this.sim = this.newSim();
+    this.rescues = opts.players.map(() => null);
     this.padHere = opts.players.map((p) => p.slot.pad !== null && p.slot.keys === null);
     this.view = new TrackView(opts.track, this.sim.course, opts.conditions);
     this.snow.setLight(this.view.unlit);
@@ -224,27 +241,27 @@ export class Game {
       if (i === 0) cam.mode = input.prefs.camera;
       const label = `${opts.track.name} · ${opts.track.park ? 'Tricks' : opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}${extra && ` · ${extra}`}`;
       const named = !solo || !!opts.net;
-      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
+      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park, this.sled)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
       const parts = opts.track.sections;
       if (solo && !net && parts) hud.setSections(parts.map((x) => ({ at: (x.at * this.sim.track.length) / this.sim.course.finishS, name: x.name })));
       hud.setMap(new Minimap(this.sim.track, this.sim.course.finishS, solo ? MAP_SIZE : MAP_SIZE_SPLIT));
       return {
-        setup, cam, hud, color, rider: new Rider(scene, this.snow, i, look, setup.seat + 1),
+        setup, cam, hud, color, rider: new Rider(scene, this.snow, i, look, setup.seat + 1, false, this.sled),
         camera: new THREE.PerspectiveCamera(65, 1, 0.2, 9000), prev: snap(sk), pad: setup.slot.pad, first: i === 0,
       };
     });
     const lanes = net ? net.slots.map((s) => s.lane) : this.sim.skiers.map((_, i) => startLane(i, this.sim.skiers.length));
     this.view.buildStart(lanes);
-    if (net) for (const s of net.others) this.others.push(new NetOther(s.name, suitColor(looks[s.idx]), new Rider(scene, this.snow, 100 + s.idx, looks[s.idx], s.idx + 1), net, s.idx));
+    if (net) for (const s of net.others) this.others.push(new NetOther(s.name, suitColor(looks[s.idx]), new Rider(scene, this.snow, 100 + s.idx, looks[s.idx], s.idx + 1, false, this.sled), net, s.idx));
     for (let k = 0; k < this.botCount; k++) {
       const look = looks[n + k], name = BOT_NAMES[(this.botSeed + k * 2) % BOT_NAMES.length];
-      const bot = new BotSkier(name, suitColor(look), new Rider(scene, this.snow, 100 + k, look, BOT_SEAT + k + 1), () => this.sim, n + k);
+      const bot = new BotSkier(name, suitColor(look), new Rider(scene, this.snow, 100 + k, look, BOT_SEAT + k + 1, false, this.sled), () => this.sim, n + k);
       this.bots.push(bot);
       this.others.push(bot);
     }
-    if (opts.ghost) this.ghost = new Ghost(opts.ghost, new Rider(scene, this.snow, 200, GHOST_LOOK, 0, true), opts.track.id, opts.discipline);
+    if (opts.ghost) this.ghost = new Ghost(opts.ghost, new Rider(scene, this.snow, 200, GHOST_LOOK, 0, true, this.sled), opts.track.id, opts.discipline);
     if (this.view.unlit < 1) for (const r of this.riders()) r.trail.dim(this.view.unlit);
     if (n === 3) {
       const rect: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
@@ -259,6 +276,11 @@ export class Game {
     if (opts.debug) this.debug = new DebugOverlay(hudLayer, this);
   }
 
+  /** on sledges instead of skis */
+  get sled() {
+    return isSled(this.opts.discipline);
+  }
+
   /** computer opponents in this race */
   get botCount() {
     return this.opts.mode === 'race' && !this.opts.net ? (this.opts.bots?.count ?? 0) : 0;
@@ -270,7 +292,7 @@ export class Game {
       discipline: o.discipline,
       countdownMs: o.mode === 'race' ? RACE.countdownMs : 0,
       timeLimit: o.mode === 'race',
-      maxCrashes: o.single && o.mode === 'race' && !o.net && o.players.length === 1 ? RACE.maxCrashes : undefined,
+      maxCrashes: o.mode === 'race' && !o.track.park && (o.net || o.single) ? RACE.maxCrashes : undefined,
       help: o.players.map((p) => p.help),
       ace: o.players.map((p) => p.ace === true),
       bots: this.botCount,
@@ -280,7 +302,7 @@ export class Game {
   }
 
   private camTarget(sk: SkierState, pos: Vec3, heading: number): CamTarget {
-    return { pos, vel: sk.vel, heading, tuck: sk.tuck };
+    return { pos, vel: sk.vel, heading, tuck: sk.tuck, eye: this.sled ? EYE_SLED : undefined };
   }
 
   start() {
@@ -295,7 +317,7 @@ export class Game {
       this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
-    if (this.opts.mode === 'training') for (const p of this.players) p.hud.message('Abstossen: Enter / Leertaste / ✕ / A', performance.now(), 3);
+    if (this.opts.mode === 'training') for (const p of this.players) p.hud.message(`${this.sled ? 'Anschieben' : 'Abstossen'}: Enter / Leertaste / ✕ / A`, performance.now(), 3);
   }
 
   resume() {
@@ -316,6 +338,7 @@ export class Game {
   restart() {
     this.botSeed++;
     this.endFilm();
+    this.endRescues();
     this.cheered = false;
     this.sim = this.newSim();
     this.doneAt = 0;
@@ -426,7 +449,11 @@ export class Game {
     for (const o of this.others) o.update(dt, sim.track, sim.raceTick + alpha, alpha);
     this.ghost?.update(dt, sim.raceTick, alpha);
     const order = this.opts.track.park ? this.byPoints() : standings([...sim.racers.slice(0, n), ...this.others.map((o) => o.racer)], [...sim.skiers.slice(0, n), ...this.others].map((s) => s.s));
-    this.overview?.update(sim, order, [...this.players.map((p) => ({ name: p.setup.name, color: p.color })), ...this.others], dt);
+    const entrants = this.entrants();
+    this.overview?.update(sim, order, entrants, dt);
+    this.playRescues(dt, now, controls);
+    const follow = order.find((i) => !entrants[i].racer.finishMs && !entrants[i].racer.dnf);
+    for (const r of this.rescues) r?.watch?.update(sim, order, entrants, dt, follow);
     this.snow.update(dt);
     // a new best time of a player on this device brings the house down
     const best = this.opts.best;
@@ -437,7 +464,7 @@ export class Game {
     this.view.showStart(sim.waiting ? Math.ceil((sim.startTick - sim.tick) / HZ) : 0, dt);
     const dots = [
       ...this.others.filter((o) => o.shown).map((o) => ({ at: o.rider.model.group.position, color: cssColor(o.color), i: -1 })),
-      ...this.players.map((p, i) => ({ at: sim.skiers[i].pos, color: cssColor(p.color), i })),
+      ...this.players.flatMap((p, i) => (this.gone(i) ? [] : [{ at: sim.skiers[i].pos, color: cssColor(p.color), i }])),
     ];
     this.players.forEach((p, i) => p.hud.drawMap(dots.map((d): MapDot => ({ x: d.at.x, z: d.at.z, color: d.color, me: d.i === i }))));
     this.players.forEach((p, i) => this.showPlayer(p, i, alpha, dt, now, events[i], raceEvents[i], order));
@@ -445,7 +472,7 @@ export class Game {
     audio.music.play(sim.waiting ? 'start' : null);
     // the wind follows player 1 (one set of loops is enough also in splitscreen)
     const s0 = sim.skiers[0];
-    audio.ride(sim.waiting ? 0 : speedOf(s0), s0.slip, s0.grounded);
+    audio.ride(sim.waiting || this.gone(0) ? 0 : speedOf(s0), s0.slip, s0.grounded);
     // the crowd at the finish: audible from CROWD_HEARD metres before the line
     const toLine = Math.min(...sim.skiers.slice(0, n).map((s) => Math.abs(sim.course.finishS - s.s)));
     audio.crowd(Math.max(0, 1 - toLine / CROWD_HEARD), dt);
@@ -457,12 +484,16 @@ export class Game {
     // result screen a moment after the last player crossed the line (network: when the server says so)
     if (this.opts.mode === 'race' && !net && sim.racers.slice(0, n).every((r) => r.finishMs || r.dnf)) {
       if (!this.doneAt) this.doneAt = now;
-      else if (sim.hurt(0) && now - this.doneAt > RESCUE_DELAY) this.startRescue();
-      else if (now - this.doneAt > RESULT_DELAY) {
+      else if (now - this.doneAt > RESULT_DELAY && !this.rescuing) {
         this.doneAt = Infinity;
         const results = this.results();
         this.celebrate(this.honours(results), () => this.onFinish(results));
       }
+    }
+    if (this.afterRescue && !this.rescuing) {
+      const then = this.afterRescue;
+      this.afterRescue = null;
+      then();
     }
     this.render();
   }
@@ -473,20 +504,93 @@ export class Game {
     return parkOrder([...own, ...this.others.map((o) => ({ points: o.points, dnf: o.racer.dnf }))]);
   }
 
-  /** Third fall in a single race: the parked helicopter comes and takes the player away. */
-  private startRescue() {
-    this.doneAt = Infinity;
-    this.players[0].rider.model.group.visible = false;
-    audio.stopRide();
-    input.clearPressed();
-    audio.helicopter(true);
-    this.film = { scene: new Rescue(this.view.scene, this.view.heli, this.hudLayer, this.sim.track, this.sim.skiers[0], this.players[0].color), then: () => this.onFinish(this.results()) };
+  /** Everybody in the race in the order of the standings: players, then the others. */
+  private entrants(): Entrant[] {
+    const { sim } = this;
+    return [
+      ...this.players.map((p, i) => ({ name: p.setup.name, color: p.color, pos: sim.skiers[i].pos, s: sim.skiers[i].s, racer: sim.racers[i], points: sim.skiers[i].trick?.score })),
+      ...this.others.map((o) => ({ name: o.name, color: o.color, pos: o.rider.model.group.position, s: o.s, racer: o.racer, points: this.opts.track.park ? o.points : undefined })),
+    ];
+  }
+
+  /** Has the helicopter come for this player? */
+  private gone(i: number) {
+    const r = this.rescues[i];
+    return !!r && (r.done || !!r.film);
+  }
+
+  /** Is anybody still waiting for the helicopter or hanging on its rope? */
+  private get rescuing() {
+    return this.players.some((_, i) => this.sim.hurt(i) && !this.rescues[i]?.done);
+  }
+
+  /** Runs `then` as soon as nobody is being rescued (results of a network race). */
+  whenRescued(then: () => void) {
+    if (this.rescuing) this.afterRescue = then;
+    else then();
+  }
+
+  /** Third fall: the parked helicopter comes and takes the player away, one after another, while the others race on. */
+  private playRescues(dt: number, now: number, controls: readonly Controls[]) {
+    const { sim, players } = this;
+    players.forEach((p, i) => {
+      const r = this.rescues[i];
+      if (!sim.hurt(i)) {
+        // the server saw it differently
+        if (r) this.endRescue(i);
+        return;
+      }
+      if (!r) {
+        p.hud.message('Sturz Nummer 3! Die Rettung kommt …', now, 0);
+        this.rescues[i] = { since: now, film: null, box: null, watch: null, done: false };
+      } else if (r.film) {
+        const skip = controls[i].pushTapped || (players.length === 1 && input.anyPressed());
+        if (!r.film.update(dt, skip)) return;
+        this.stopRescue(r);
+        r.done = true;
+        r.watch = new Overview(this.hudLayer, this.rects[i]);
+      } else if (!r.done && now - r.since > RESCUE_DELAY && !this.rescues.some((o) => o?.film)) {
+        input.clearPressed();
+        if (players.length > 1) {
+          r.box = document.createElement('div');
+          r.box.className = 'film-box';
+          const [x, y, w, h] = this.rects[i];
+          Object.assign(r.box.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
+          this.hudLayer.appendChild(r.box);
+        }
+        p.hud.show(false);
+        audio.helicopter(true);
+        r.film = new Rescue(this.view.scene, this.view.heli, r.box ?? this.hudLayer, sim.track, sim.skiers[i], p.color, !this.sled);
+      }
+    });
+  }
+
+  private stopRescue(r: Rescued) {
+    if (r.film) audio.helicopter(false);
+    r.film?.dispose();
+    r.box?.remove();
+    r.film = r.box = null;
+  }
+
+  private endRescue(i: number) {
+    const r = this.rescues[i];
+    if (!r) return;
+    this.stopRescue(r);
+    r.watch?.dispose();
+    this.players[i].hud.show(true);
+    this.rescues[i] = null;
+  }
+
+  private endRescues() {
+    this.afterRescue = null;
+    this.rescues.forEach((_, i) => this.endRescue(i));
   }
 
   /** Award ceremony, then `then`; nobody to honour: straight on. */
   celebrate(honour: Honour | null, then: () => void) {
     if (!honour) return then();
     this.endFilm();
+    this.endRescues();
     input.clearPressed();
     audio.music.play('finish');
     audio.cheerUp();
@@ -508,12 +612,8 @@ export class Game {
     renderViewports(this.view.scene, [{ camera: scene.camera, rect: [0, 0, 1, 1], before: () => {
       this.view.update(scene.focus);
       this.view.showNextGate(null, scene.camera.position);
-      this.hideRiders(scene instanceof Rescue ? [this.players[0].rider] : this.riders());
+      for (const r of this.riders()) r.model.group.visible = false;
     } }]);
-  }
-
-  private hideRiders(list: Rider[]) {
-    for (const r of list) r.model.group.visible = false;
   }
 
   private riders() {
@@ -524,7 +624,6 @@ export class Game {
     if (!this.film) return;
     this.film.scene.dispose();
     this.film = null;
-    audio.helicopter(false);
     input.clearPressed();
   }
 
@@ -553,7 +652,7 @@ export class Game {
     const { sim, opts } = this;
     const end = Math.max(0, ...sim.racers.map((r) => r.endTicks));
     return {
-      trackId: opts.track.id, discipline: opts.discipline, physics: PHYSICS,
+      trackId: opts.track.id, discipline: opts.discipline, physics: PHYSICS, rescue: !!sim.opts.maxCrashes,
       runs: sim.racers.map((r, i) => ({
         ...(i < this.players.length ? { name: this.players[i].setup.name, help: this.players[i].setup.help } : { name: this.others[i - this.players.length].name, help: false, bot: true }),
         ms: r.finishMs, inputs: encodeInputs(sim.logs[i].slice(0, end)),
@@ -578,6 +677,7 @@ export class Game {
 
   /** Figure, camera and HUD of one player for this frame. */
   private showPlayer(p: Player, i: number, alpha: number, dt: number, now: number, ev: number, raceEv: number, order: readonly number[]) {
+    if (this.gone(i)) return;
     const sim = this.sim, sk = sim.skiers[i], r = sim.racers[i];
     const pos = { x: mix(p.prev.pos.x, sk.pos.x, alpha), y: mix(p.prev.pos.y, sk.pos.y, alpha), z: mix(p.prev.pos.z, sk.pos.z, alpha) };
     const heading = p.prev.heading + angleDiff(p.prev.heading, sk.heading) * alpha;
@@ -603,7 +703,7 @@ export class Game {
     skierFeedback(p, sk, ev, speed, now, r.bestJump);
     if (sk.trick) parkFeedback(p, sk.trick, ev, !!(raceEv & RACE_EV.finish), now);
     if (ev & EV.start) p.hud.message(sim.raceTick <= PERFECT_START ? 'Perfekter Start!' : 'Guter Start!', now, 1.2);
-    else if (raceEv & RACE_EV.go && sim.startedEarly(i)) p.hud.message('Zu früh abgestossen', now, 1.2);
+    else if (raceEv & RACE_EV.go && sim.startedEarly(i)) p.hud.message(this.sled ? 'Zu früh angeschoben' : 'Zu früh abgestossen', now, 1.2);
   }
 
   /** index of a player's next gate, null after the last one or the end of the run */
@@ -633,12 +733,24 @@ export class Game {
     const show = (own: Rider | null, helmet: boolean, eye: THREE.Vector3 | null) =>
       riders.forEach((q, j) => {
         const k = j - this.players.length;
-        q.model.group.visible = !(q === own && helmet) && (k < 0 || (seen[k] ?? true));
+        q.model.group.visible = !(q === own && helmet) && (k < 0 ? !this.gone(j) : (seen[k] ?? true));
         const near = !eye || q === own ? 1 : Math.max(GHOST_MIN, Math.min(1, eye.distanceTo(q.model.group.position) / GHOST_NEAR));
         q.model.setOpacity(q.ghost ? Math.min(GHOST_MAX, near) : near);
       });
+    /** a field with a camera that belongs to nobody on the piste */
+    const field = (camera: THREE.PerspectiveCamera, focus: THREE.Vector3, rect: Viewport['rect']): Viewport => ({
+      camera, rect,
+      before: () => {
+        this.view.update(focus);
+        this.view.showNextGate(null, camera.position);
+        this.snow.setViewportHeight(renderer.domElement.height * rect[3]);
+        show(null, false, null);
+      },
+    });
     const views: Viewport[] = this.players.map((p, i) => {
-      const c = p.cam;
+      const c = p.cam, out = this.rescues[i];
+      if (out?.film) return field(out.film.camera, out.film.focus, this.rects[i]);
+      if (out?.watch) return field(out.watch.camera, out.watch.lead, this.rects[i]);
       p.camera.position.set(c.position.x, c.position.y, c.position.z);
       p.camera.lookAt(c.look.x, c.look.y, c.look.z);
       if (Math.abs(p.camera.fov - c.fov) > 0.05) {
@@ -658,23 +770,14 @@ export class Game {
       };
     });
     const o = this.overview;
-    if (o)
-      views.push({
-        camera: o.camera,
-        rect: this.rects[3],
-        before: () => {
-          this.view.update(o.lead);
-          this.view.showNextGate(null, o.camera.position);
-          this.snow.setViewportHeight(renderer.domElement.height * this.rects[3][3]);
-          show(null, false, null);
-        },
-      });
+    if (o) views.push(field(o.camera, o.lead, this.rects[3]));
     renderViewports(this.view.scene, views);
   }
 
   dispose() {
     cancelAnimationFrame(this.raf);
     this.endFilm();
+    this.endRescues();
     audio.stopRide();
     input.inGame = false;
     setRenderScale(1);

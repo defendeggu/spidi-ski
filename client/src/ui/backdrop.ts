@@ -12,7 +12,8 @@ const BACKDROP_S = 45;
  * The scene behind the menus: a bot skis down the practice slope, the camera circles it slowly.
  * When it reaches the bottom it starts again at the top.
  * Developer aid `?figur=1`: the skier stands still, the camera circles close and the poses cycle
- * (upright → tuck → snowplough → lean → push → air → fall); `&suit=11&female=true` dresses it.
+ * (upright → tuck → snowplough → lean → push → air → fall); `&suit=11&female=true` dresses it,
+ * `&schlitten=1` puts it on a sledge.
  */
 export class Backdrop {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
@@ -34,7 +35,7 @@ export class Backdrop {
       this.view.showStart(0, 1);
       this.sim = new Sim(def);
       this.sim.place(0, BACKDROP_S);
-      this.model = new SkierModel(this.figure ? parseLook(Object.fromEntries([...new URLSearchParams(location.search)].map(([k, v]) => [k, v === 'true' || Number(v)]))) : undefined);
+      this.model = new SkierModel(this.figure ? parseLook(Object.fromEntries([...new URLSearchParams(location.search)].map(([k, v]) => [k, v === 'true' || Number(v)]))) : undefined, 1, /[?&]schlitten=1\b/.test(location.search) ? 'sled' : 'race');
       this.view.scene.add(this.model.group);
       const sk = this.sim.skiers[0];
       this.cam = new ChaseCamera({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });

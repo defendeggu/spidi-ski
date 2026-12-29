@@ -6,7 +6,7 @@ export const uebungshang: TrackDef = {
   name: 'Übungshang Seetal',
   description: 'Kurz, breit und flach – zum Lernen und für Kinder.',
   seed: 4711,
-  disciplines: ['abfahrt', 'superg', 'riesenslalom'],
+  disciplines: ['abfahrt', 'superg', 'riesenslalom', 'schlitten'],
   spline: [
     [0, 400, 0],
     [0, 395, -40],
@@ -33,6 +33,7 @@ export const uebungshang: TrackDef = {
     abfahrt: [{ at: 0.2, offset: -5 }, { at: 0.45, offset: 6 }, { at: 0.75, offset: -4 }],
     superg: 'auto',
     riesenslalom: 'auto',
+    schlitten: 'auto',
   },
   splits: [0.25, 0.5, 0.75],
   decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', scenery: 'huegel', time: 'tag' },

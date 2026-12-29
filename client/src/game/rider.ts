@@ -33,6 +33,8 @@ export interface RiderEvents {
 
 /** a pole push animates this long (s) */
 const PUSH_S = 0.37;
+/** half distance between the runners of a sledge (m) */
+const SLED_GAP = 0.17;
 /** how fast the knees come back up after a landing (1/s) */
 const ABSORB_DECAY = 3;
 /** typical landing for skiers whose impact is not known (m/s) */
@@ -55,7 +57,7 @@ export function poseOfNet(n: NetSkier, crashMs: number): RiderPose {
 /** A skier in the scene: figure, ski tracks, snow spray and the knees absorbing a landing (concept 9). */
 export class Rider {
   readonly model: SkierModel;
-  readonly trail = new SkiTrail();
+  readonly trail: SkiTrail;
   private pushAge = 9;
   private absorb = 0;
   private grab = 0;
@@ -71,8 +73,11 @@ export class Rider {
     number: number,
     /** a ghost leaves no marks in the snow and is always see-through */
     readonly ghost = false,
+    /** on a Davos sledge instead of skis */
+    sled = false,
   ) {
-    this.model = new SkierModel(look, number);
+    this.model = new SkierModel(look, number, sled ? 'sled' : 'race');
+    this.trail = new SkiTrail(sled ? SLED_GAP : undefined);
     scene.add(this.model.group, this.trail.mesh);
   }
 

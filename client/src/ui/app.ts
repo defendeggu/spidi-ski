@@ -1,4 +1,4 @@
-import { drawConditions, funpark, parkOrder, TRACKS, trackById, type Conditions, type Discipline, type TrackDef } from '@spidi-ski/shared';
+import { disciplineOn, drawConditions, funpark, parkOrder, TRACKS, trackById, type Conditions, type Discipline, type TrackDef } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { ODI, typeCheat } from '../cheats';
 import { Game, type GameOptions, type RunResult } from '../game';
@@ -126,7 +126,7 @@ export class App {
   // ---------------------------------------------------------------- running a session
 
   /** Training (free riding) or a race on a piste with the players of the lobby (splitscreen with 2–4). */
-  startGame(track: TrackDef, mode: Mode, discipline: Discipline = this.prefs.discipline, ghost?: GhostRun) {
+  startGame(track: TrackDef, mode: Mode, discipline: Discipline = disciplineOn(track, this.prefs.discipline), ghost?: GhostRun) {
     // against a ghost the opponents stay at home
     const bots = ghost ? undefined : { count: this.prefs.bots, level: this.prefs.botLevel };
     const game = this.runGame({ track, mode, discipline, ghost, bots, single: mode === 'race' && !this.cup, players: seatedPlayers(this.prefs, this.seats) }, () => this.pause());
@@ -191,9 +191,8 @@ export class App {
   /** Straight from the main menu into a race: last piste, discipline, opponents, profile and device. */
   startSolo() {
     const track = trackById(this.prefs.track) ?? TRACKS[0];
-    const { discipline } = this.prefs;
     this.sitAlone();
-    void this.startRace(track, track.disciplines.includes(discipline) ? discipline : track.disciplines[0]);
+    void this.startRace(track, disciplineOn(track, this.prefs.discipline));
   }
 
   /** A race from the piste choice: a single player without opponents gets the ghost he has chosen. */
