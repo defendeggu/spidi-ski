@@ -5,6 +5,7 @@ import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
 import { braidGeometry, coatGeometry, cuffGeometry, footGeometry, headGeometry, hostHeadGeometry, poleGeometry, skiGeometry, sledGeometry, type GearColors } from './skierGear';
 import { BODY, BONES, poseSkier, type BoneName, type Joint, type Rig, type SkierPose } from './skierPose';
+import { LAYER } from './snowLayers';
 import { poseSled, ROPE_AT, SEAT_Y } from './sledPose';
 import { poseStanding, type StandPose } from './standPose';
 import { bibTexture } from './textures';
@@ -191,10 +192,12 @@ export class SkierModel {
       this.group.add(body, ...ropes);
       this.sled = { body, ropes };
     }
+    // after the snow and all that is painted on it
+    this.group.traverse((o) => (o.renderOrder = LAYER.skier));
   }
 
-  /** Places the figure: feet at `pos`, skis along `heading`, aligned to the ground `normal`. */
-  update(pos: Vec3, heading: number, normal: Vec3, pose: SkierPose) {
+  /** Places the figure: feet at `pos`, skis along `heading`, aligned to the ground `normal`, `lift` metres higher (see skiLift). */
+  update(pos: Vec3, heading: number, normal: Vec3, pose: SkierPose, lift = 0) {
     // orientation: up = ground normal (in the air: upright), forward = heading
     const n = pose.grounded ? new THREE.Vector3(normal.x, normal.y, normal.z) : new THREE.Vector3(0, 1, 0);
     const fwd = new THREE.Vector3(-Math.sin(heading), 0, -Math.cos(heading));
@@ -202,7 +205,7 @@ export class SkierModel {
     const right = new THREE.Vector3().crossVectors(fwd, n).normalize();
     this.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, n, fwd.clone().negate()));
     // on top of the piste mesh and its straight pieces between two rows
-    this.group.position.set(pos.x, pos.y, pos.z).addScaledVector(n, PISTE_LIFT + 0.015);
+    this.group.position.set(pos.x, pos.y, pos.z).addScaledVector(n, PISTE_LIFT + 0.015 + lift);
 
     const rig = this.sled ? poseSled(pose) : poseSkier(pose);
     this.apply(rig);

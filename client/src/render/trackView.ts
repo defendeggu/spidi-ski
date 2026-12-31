@@ -17,7 +17,9 @@ import { ChairLift } from './chairLift';
 import { Sights } from './sights';
 import { Wildlife } from './wildlife';
 import { ParkRails } from './parkRails';
-import { crossStrip, pisteGeometry } from './pisteGeometry';
+import { groundGrid, pressGround } from './groundShape';
+import { crossStrip, pisteGeometry, pisteSurface } from './pisteGeometry';
+import { LAYER, paintOnSnow } from './snowLayers';
 import { snowMaterial } from './snowMaterial';
 import { StartHouse } from './startHouse';
 import { bannerTexture, flagTexture, grooveTexture, netTexture, snowTexture } from './textures';
@@ -103,8 +105,9 @@ export class TrackView {
     this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
 
-    this.buildTerrain(t);
-    this.buildPiste(t);
+    const piste = pisteGeometry(t, this.night ? (s, d) => floodLight(t, this.course, s, d) : undefined);
+    this.buildTerrain(t, piste);
+    this.buildPiste(t, piste);
     this.buildNets(t);
     this.buildDecor(t);
     this.buildArches(t);
@@ -181,40 +184,22 @@ export class TrackView {
 
   // ---------------------------------------------------------------- terrain
 
-  private buildTerrain(t: Track) {
-    const b = t.bounds();
+  private buildTerrain(t: Track, piste: THREE.BufferGeometry) {
     const cell = graphics === 'low' ? 6 : graphics === 'medium' ? 4 : 3;
-    const x0 = b.x0 - MARGIN, z0 = b.z0 - MARGIN;
-    const nx = Math.ceil((b.x1 - b.x0 + 2 * MARGIN) / cell) + 1;
-    const nz = Math.ceil((b.z1 - b.z0 + 2 * MARGIN) / cell) + 1;
-    const pos = new Float32Array(nx * nz * 3);
-    const uv = new Float32Array(nx * nz * 2);
-    const col = new Float32Array(nx * nz * 3);
-    // nearest sample of the centre line per coarse square: a real piste may bend back towards itself
-    const coarse = 24, bx = Math.ceil(((nx - 1) * cell) / coarse) + 1;
-    const near = Array.from({ length: bx * (Math.ceil(((nz - 1) * cell) / coarse) + 1) }, (_, k) => t.locate(x0 + ((k % bx) + 0.5) * coarse, z0 + (Math.floor(k / bx) + 0.5) * coarse).i);
+    const tint: number[] = [];
     const snow = new THREE.Color(0xffffff), shade = new THREE.Color(0xc9d8ef);
     const c = new THREE.Color();
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++) {
-        const x = x0 + i * cell, z = z0 + j * cell;
-        const h = t.heightAt(x, z, near[Math.floor((j * cell) / coarse) * bx + Math.floor((i * cell) / coarse)]);
-        const k = j * nx + i;
-        pos[k * 3] = x;
-        // under the groomed piste the coarse ground stays out of the way
-        const under = !h.loc.beyond && Math.abs(h.loc.d) < t.widthAt(h.loc.s) / 2 - cell * 1.5;
-        // … a kicker that covers only a part of the width is not in it: between two points it would stick out
-        pos[k * 3 + 1] = under ? h.y - t.narrowKick(h.loc.s, h.loc.d) - 0.5 : h.y;
-        pos[k * 3 + 2] = z;
-        uv[k * 2] = x / 14;
-        uv[k * 2 + 1] = z / 14;
-        // hollows a bit bluer: compare with the piste height at the same place
-        const rel = h.y - t.center(h.loc.s).y;
-        c.copy(shade).lerp(snow, THREE.MathUtils.clamp(0.55 + rel / 14, 0, 1));
-        if (this.night) c.multiplyScalar(floodLight(t, this.course, h.loc.s, h.loc.d, h.loc.beyond));
-        col.set([c.r, c.g, c.b], k * 3);
-      }
-    }
+    const ground = groundGrid(t, cell, MARGIN, (h) => {
+      // hollows a bit bluer: compare with the piste height at the same place
+      const rel = h.y - t.center(h.loc.s).y;
+      c.copy(shade).lerp(snow, THREE.MathUtils.clamp(0.55 + rel / 14, 0, 1));
+      if (this.night) c.multiplyScalar(floodLight(t, this.course, h.loc.s, h.loc.d, h.loc.beyond));
+      tint.push(c.r, c.g, c.b);
+    });
+    const { pos, x0, z0, nx, nz } = ground;
+    const col = new Float32Array(tint), uv = new Float32Array(nx * nz * 2);
+    for (let k = 0; k < nx * nz; k++) uv.set([pos[k * 3] / 14, pos[k * 3 + 2] / 14], k * 2);
+    pressGround(ground, pisteSurface(piste), piste.userData.row as number);
     const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
     // square after square, so each is a range of the index with its own bounding sphere
     const tiles: { start: number; count: number }[] = [];
@@ -237,7 +222,7 @@ export class TrackView {
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals();
     const tex = snowTexture();
-    const m = snowMaterial('fresh', { color: 0xffffff, map: tex, vertexColors: true, roughness: 0.92 });
+    const m = snowMaterial('fresh', { color: 0xffffff, map: tex, vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     for (const { start, count } of tiles) {
       // the squares share all buffers; only what a camera sees is drawn
       const part = new THREE.BufferGeometry();
@@ -250,7 +235,7 @@ export class TrackView {
       const mesh = new THREE.Mesh(part, m);
       mesh.receiveShadow = graphics !== 'low';
       // after the piste, which hides a good part of it
-      mesh.renderOrder = 1;
+      mesh.renderOrder = LAYER.ground;
       this.scene.add(mesh);
       this.own(part);
     }
@@ -263,12 +248,11 @@ export class TrackView {
 
   // ---------------------------------------------------------------- groomed piste
 
-  private buildPiste(t: Track) {
-    const g = pisteGeometry(t, this.night ? (s, d) => floodLight(t, this.course, s, d) : undefined);
+  private buildPiste(t: Track, g: THREE.BufferGeometry) {
     const tex = grooveTexture();
     // uv is in metres, one tile of the texture covers 5 m
     tex.repeat.set(1 / 5, 1 / 5);
-    const m = snowMaterial('piste', { map: tex, vertexColors: this.night, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const m = snowMaterial('piste', { map: tex, vertexColors: this.night, roughness: 0.75 });
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'piste';
     mesh.receiveShadow = graphics !== 'low';
@@ -602,8 +586,9 @@ export class TrackView {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      const m = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      const m = new THREE.MeshLambertMaterial({ color, ...paintOnSnow, opacity: 0.72, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
       const mesh = new THREE.Mesh(g, m);
+      mesh.renderOrder = LAYER.paint;
       mesh.receiveShadow = graphics !== 'low';
       this.scene.add(mesh);
       this.own(g, m);
@@ -669,9 +654,10 @@ export class TrackView {
   private buildFinishLine(t: Track, course: Course) {
     const g = crossStrip(t, course.finishS - FINISH_LINE / 2, FINISH_LINE);
     g.computeVertexNormals();
-    const m = new THREE.MeshLambertMaterial({ color: 0xe01822, emissive: 0xe01822, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    const m = new THREE.MeshLambertMaterial({ color: 0xe01822, emissive: 0xe01822, emissiveIntensity: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'finish-line';
+    mesh.renderOrder = LAYER.paint;
     mesh.receiveShadow = graphics !== 'low';
     this.scene.add(mesh);
     this.own(g, m);
@@ -710,7 +696,7 @@ export class TrackView {
   /** Blue dye lines across the piste at the start of the ramp and at the lip (like on real race pistes). */
   private buildKickers(t: Track) {
     if (t.jumps.length === 0) return;
-    const mat = new THREE.MeshBasicMaterial({ color: 0x2a62d8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const mat = new THREE.MeshBasicMaterial({ color: 0x2a62d8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const geos: THREE.BufferGeometry[] = [];
     const strip = (s: number, len: number, d: number, half: number) => geos.push(crossStrip(t, s, len, d, half));
     for (const j of t.jumps) {
@@ -720,6 +706,7 @@ export class TrackView {
     for (const g of geos) {
       const mesh = new THREE.Mesh(g, mat);
       mesh.name = 'kicker';
+      mesh.renderOrder = LAYER.paint;
       this.scene.add(mesh);
       this.own(g);
     }

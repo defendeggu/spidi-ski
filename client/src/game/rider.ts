@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { ticks, type Look, type NetSkier, type SkierState, type Track, type Vec3 } from '@spidi-ski/shared';
+import { skiLift } from '../render/groundShape';
 import type { SnowParticles } from '../render/particles';
 import { SkierModel } from '../render/skierModel';
 import { SkiTrail } from '../render/trails';
@@ -89,9 +90,10 @@ export class Rider {
     // knees up for a grab and in a flip
     const balled = pose.grounded ? 0 : Math.max(this.grab * 0.9, Math.min(0.8, Math.abs(Math.sin((pose.flip ?? 0) / 2))));
     this.hint = track.locate(pose.pos.x, pose.pos.z, this.hint).i;
-    this.model.update(pose.pos, pose.heading, track.normalAt(pose.pos.x, pose.pos.z, this.hint), {
+    const normal = track.normalAt(pose.pos.x, pose.pos.z, this.hint);
+    this.model.update(pose.pos, pose.heading, normal, {
       ...pose, push: this.pushAge < PUSH_S ? this.pushAge / PUSH_S : 0, absorb: Math.max(this.absorb, balled), grab: this.grab > 0.02 ? this.grab : 0,
-    });
+    }, pose.grounded ? skiLift(track, pose.pos, pose.heading, normal, this.hint) : 0);
     this.last = pose;
     if (!this.ghost) this.marks(dt, track, pose, ev);
   }
