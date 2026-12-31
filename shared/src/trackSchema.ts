@@ -46,6 +46,8 @@ export interface GateDef {
   at: number;
   /** lateral offset from the centre line in metres (right positive) */
   offset: number;
+  /** distance between the poles (m), default: that of the discipline */
+  width?: number;
 }
 
 /**
@@ -149,10 +151,12 @@ export interface TrackDef {
   startRamp?: { height: number; length: number };
   /** gates per discipline (milestones M2 and M5); 'auto' = generated from the racing line */
   gates?: Partial<Record<Discipline, GateDef[] | 'auto'>>;
-  /** generated gates swing this much less (0..1): steep real pistes with tight bends */
-  gateSwing?: number;
-  /** own setting of the generated gates: metres from one to the next, how far they stand towards the edge (0..1 of the free room) */
-  gateSet?: Partial<Record<Discipline, { spacing: number; swing: number }>>;
+  /** steep real piste: no generated gate swings to the side in its tight bends, the bend itself is the task */
+  gateBends?: boolean;
+  /** own setting of the generated gates: metres from one to the next, how far they stand beside the centre line (m) */
+  gateSet?: Partial<Record<Discipline, { spacing: number; offset: number }>>;
+  /** gates set by hand at the key places of a piste; the generated ones keep away from them */
+  gateKeys?: Partial<Record<Discipline, GateDef[]>>;
   /** the course was set anew with this `PHYSICS` (leaderboard.ts): times from before no longer count */
   timesSince?: Partial<Record<Discipline, number>>;
   /** split times at these fractions (milestone M2) */
@@ -181,7 +185,10 @@ export const TRACK_LIMITS = {
 } as const;
 
 /** Each side of a gate is a panel between two poles; this wide (m), outwards from the inner pole. */
-export const GATE_PANEL = 2;
+export const GATE_PANEL = 0.75;
+/** height of the poles and of the panel at their top (m): lower than the skiers */
+export const GATE_POLE_HEIGHT = 1.2;
+export const GATE_PANEL_HEIGHT = 0.5;
 
 /** Width between the two poles of a gate per discipline (m): few wide direction gates in the downhill. */
-export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 12, riesenslalom: 7, superg: 9, schlitten: 10 };
+export const GATE_WIDTH: Record<Discipline, number> = { abfahrt: 10, riesenslalom: 6, superg: 8, schlitten: 10 };

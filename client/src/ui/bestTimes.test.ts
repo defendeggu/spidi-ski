@@ -20,9 +20,9 @@ describe('local best times', () => {
 
   it('a course that was set anew starts afresh, the old time stays stored', () => {
     const s = memory(), old = { ms: 61000, splits: [], name: 'Alt', date: '2026-12-24' };
-    s.setItem('spidi-ski-best', JSON.stringify({ 'chuenisbaergli:riesenslalom': old, 'chuenisbaergli:abfahrt': old }));
+    s.setItem('spidi-ski-best', JSON.stringify({ 'chuenisbaergli:riesenslalom': old, 'uebungshang:schlitten': old }));
     expect(bestTime('chuenisbaergli', 'riesenslalom', s)).toBeNull();
-    expect(bestTime('chuenisbaergli', 'abfahrt', s)?.ms).toBe(61000);
+    expect(bestTime('uebungshang', 'schlitten', s)?.ms).toBe(61000);
     expect(submitTime('chuenisbaergli', 'riesenslalom', { ms: 75000, splits: [], name: 'Neu' }, s)).toBe(true);
     expect(bestTime('chuenisbaergli', 'riesenslalom', s)?.name).toBe('Neu');
     expect(s.getItem('spidi-ski-best')).toContain('Alt');

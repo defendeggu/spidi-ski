@@ -71,7 +71,7 @@ Eigene Physik, **kein Physik-Engine-Zwang**: Der Fahrer ist ein Punkt mit Ausric
 
 - **Hangabtrieb**: Schwerkraftanteil entlang der Hangneigung.
 - **Kantengriff (Carving)**: Ski-Richtung und Bewegungsrichtung werden über einen Griffwert angeglichen. Starkes Lenken bei hohem Tempo → Rutschen (Driften) mit Tempoverlust und Schneespray.
-- **Hocke**: weniger Luftwiderstand, schneller, aber träger in Kurven.
+- **Hocke**: weniger Luftwiderstand, schneller, aber sie hält keine engen Kurven und Tore (seit M24).
 - **Bremsen/Schwingen**: Pflug/Querstellen, starker Tempoverlust.
 - **Abstossen**: Am Start und auf flachen Stücken mit Stockeinsatz-Taste beschleunigen.
 - **Sprünge**: Abheben, wenn die Gelände-Krümmung den Fahrer „abwirft“ und daraus ein echter Sprung wird; kleine Wellen schlucken die Beine (seit 1.16.1). Sprungtaste kurz vor Kante = höher (Pre-Jump). Landung schräg → Tempoverlust oder Sturz.
@@ -84,8 +84,8 @@ Alle Werte in `shared/src/skier/tuning.ts`, im Debug-Overlay (`?debug=1`) live v
 
 | Wert | Startwert |
 | --- | --- |
-| Höchsttempo Hocke | ca. 120 km/h (Anzeige), intern skaliert |
-| Höchsttempo aufrecht | ca. 85 km/h |
+| Höchsttempo Hocke | ca. 150 km/h auf 25° (bis 1.17.0: 120) |
+| Höchsttempo aufrecht | ca. 103 km/h auf 25° (bis 1.17.0: 85) |
 | Kantengriff | 0,85 (0 = Eis, 1 = Schiene) |
 | Lenkrate | 2,2 rad/s, sinkt mit Tempo |
 | Sturzgrenze Landewinkel | 35° |
@@ -305,7 +305,7 @@ export const uebungshang: TrackDef = {
     riesenslalom: 'auto',                              // aus Ideallinie generieren
   },
   splits: [0.25, 0.5, 0.75],                           // Zwischenzeiten
-  // Originalpisten: geo (Linie und Gelände aus scripts/import-track.mjs), gateSwing (wie weit 'auto'-Tore ausschwingen)
+  // Originalpisten: geo (Linie und Gelände aus scripts/import-track.mjs), gateBends (in engen Kurven steht das 'auto'-Tor in der Mitte), gateKeys (von Hand gesteckte Tore an Schlüsselstellen)
   decor: { forest: 0.7, rocks: 0.2, spectators: 'ziel', time: 'tag' },
 };
 ```
@@ -394,7 +394,8 @@ Hinweis: Neigungssteuerung auf dem Handy (DeviceOrientation) und Vollbild brauch
 | M20 Fans aus Spidi Run | 1.14.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
 | M21 Funpark-Ausbau | 1.15.0 | 🟡 umgesetzt, Stärke der Gegner und Test mit zwei Geräten im LAN offen |
 | M22 Neuer Rettungshelikopter | 1.16.0 | 🟡 umgesetzt, Freigabe durch Adrian offen |
-| M23 Davoser Schlitten | 1.17.0 | 🟡 umgesetzt, Fahrgefühl und Freigabe durch Adrian offen |
+| M23 Davoser Schlitten | 1.17.0 | 🟡 umgesetzt, Schlitten und Rettung im Splitscreen von Adrian freigegeben; Test mit zwei Geräten im LAN offen |
+| M24 Anspruchsvollere Rennen | 1.18.0 | 🟡 umgesetzt, Fahrgefühl auf echten Geräten offen |
 
 ### M0 – Gerüst (0.1.0)
 Monorepo aus Spidi Race kopiert und umbenannt, Vite + Three.js, Server mit `/health`, Docker, CI.
@@ -572,6 +573,15 @@ Idee von Adrian vom 2026-12-26.
 - **Figur** (`sledPose.ts`): sitzt, Hände am Seil, der kurveninnere Fuss lenkt. Im Sturz rutscht der Schlitten allein weiter
 - **Drei Stürze auch zu mehreren**: Der Rettungsfilm läuft im Feld des Gestürzten, danach sieht er den Führenden von oben. Es gibt einen Helikopter, er holt einen nach dem anderen. Im Netzwerk entscheidet der Server, beim Nachrechnen für die Rangliste gilt die gleiche Regel (`rescue`)
 **Abnahme**: Bot und Gegner kommen auf dem Schlitten fehlerfrei ins Ziel, er ist langsamer und rutscht früher als Ski (Test); drei Stürze auf Server und Gerät gleich (Test); Freigabe von Fahrgefühl und Aussehen durch Adrian.
+
+### M24 – Anspruchsvollere Rennen (1.18.0)
+- Anlass: Feedback eines Gamers. Gemessen mit zwei Bots, einer fährt sauber, einer immer in der Hocke: Bis 1.17.0 war der zweite fast überall schneller
+- **Tempo** aus der Physik statt aus dem Gelände (`topSpeedTuck`, `topSpeedUpright`, `snowFriction`): Die Originalpisten behalten ihre echten Höhen, nur Felsenegg ist steiler
+- **Hocke** verliert 60 % Griff und 55 % Lenkung (`tuckGripLoss`, `tuckSteerLoss`); mit den Stöcken schiebt man nur aufrecht (`pushTuckMax`)
+- **Tore** (`RACE.autoOffset`, `autoRhythm`, `autoWidth`): Versatz grösser als die halbe Torbreite; in der Abfahrt Gleitstück, dann ein S aus drei Toren; auf schmalen Pisten schmalere Tore; keine in hohen Wellen und bis 75 m nach Schanzen
+- **Schlüsselstellen** von Hand (`TrackDef.gateKeys`): Brüggli und Ziel-S am Lauberhorn
+- Schlitten und Funpark behalten ihre Fahrwerte
+**Abnahme**: Auf jeder Piste ist sauberes Fahren schneller als dauernde Hocke, der Bot fährt ohne Fehler, im Riesenslalom unter der Hälfte der Zeit in der Hocke (Test); Freigabe des Fahrgefühls durch Adrian.
 
 ### Ausbau (später)
 - Schlitten auf weiteren Pisten

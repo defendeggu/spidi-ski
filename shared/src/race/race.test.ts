@@ -15,7 +15,7 @@ describe('course', () => {
   it('takes the gates of the piste data, the finish line before the run-out', () => {
     const t = buildTrack(uebungshang);
     const c = buildCourse(t, 'abfahrt');
-    expect(c.gates.map((g) => g.d)).toEqual([-5, 6, -4]);
+    expect(c.gates.map((g) => g.d)).toEqual([-5, 6, -8, 8, -8, 5]);
     expect(c.gates[0].s).toBeCloseTo(0.2 * t.length);
     expect(c.splits).toHaveLength(3);
     expect(c.finishS).toBeCloseTo(t.length - RACE.finishBeforeEnd);
@@ -32,9 +32,27 @@ describe('course', () => {
     });
   });
 
-  it('the racing line runs through the middle of every gate', () => {
+  it('no straight line leads through the gates of a giant slalom and a super-G', () => {
+    for (const def of TRACKS) for (const d of ['riesenslalom', 'superg'] as const) {
+      const t = buildTrack(def), all = buildCourse(t, d).gates.filter((g) => t.widthAt(g.s) >= 28 && Math.abs(t.curvature[Math.round(g.s)]) < 1 / 300);
+      for (const g of all) expect(Math.abs(g.d), `${def.id} ${d} ${g.s.toFixed(0)} m`).toBeGreaterThan(g.width / 2);
+    }
+  });
+
+  it('gates set by hand stand between the generated ones, narrow above the Brüggli', () => {
+    const t = buildTrack(TRACKS.find((x) => x.id === 'lauberhorn')!), c = buildCourse(t, 'abfahrt');
+    const near = c.gates.filter((g) => g.s > 0.45 * t.length && g.s < 0.485 * t.length);
+    expect(near.map((g) => g.width)).toEqual([6.5, 6]);
+    c.gates.forEach((g, i) => i && expect(g.s - c.gates[i - 1].s).toBeGreaterThan(20));
+  });
+
+  it('the racing line runs through every gate, on skis nearer to the inner pole', () => {
     const c = course();
-    for (const g of c.gates) expect(lineOffset(c, g.s)).toBeCloseTo(g.d);
+    for (const g of c.gates) {
+      const d = lineOffset(c, g.s);
+      expect(Math.abs(d)).toBeLessThan(Math.abs(g.d));
+      expect(Math.abs(d - g.d)).toBeLessThan(g.width / 2 - 1);
+    }
     expect(lineOffset(c, 0)).toBe(0);
     expect(Math.abs(lineOffset(c, 150))).toBeLessThan(5);
   });

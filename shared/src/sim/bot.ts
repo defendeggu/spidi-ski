@@ -1,9 +1,9 @@
 import { angleDiff, clamp } from '../math';
-import { lineOffset } from '../race/race';
+import { lineCurvature, lineOffset } from '../race/race';
 import { BTN, makeInput, type SkierInput } from '../skier/input';
 import { headingOf, speedOf } from '../skier/skier';
 import { DEFAULT_TUNING, type Tuning } from '../skier/tuning';
-import type { Discipline } from '../trackSchema';
+import { isSled, type Discipline } from '../trackSchema';
 import { HZ, type Sim } from './sim';
 
 /** Computer opponents (concept M8): the same physics as the players, only the skill differs. */
@@ -40,6 +40,8 @@ export const BOT_SKILLS: Record<BotLevel, BotSkill> = {
 
 /** gives way to skiers up to this far ahead (m), who are closer than this to its line (m); keeps this far from a gate pole (m) */
 const GIVE_WAY = { ahead: 14, behind: 2, side: 2.2, pole: 1.7, brakeGap: 3.5 } as const;
+/** nobody reacts alike: up to this much later, so equal ones do not ride abreast into the first gate */
+const STAGGER = 4;
 /** opponents spread over this part of the room in a gate, so they do not all ride the same line */
 const SPREAD = 0.45;
 /** … and close up in a bend: half as far apart at this radius (m) */
@@ -77,12 +79,29 @@ const hold = (t: Tuning) => (t.grip * t.gripAccel) / (DEFAULT_TUNING.grip * DEFA
 /** it sees bends this far ahead (m), looks every so many metres, and counts on at least this much braking (m/s²) */
 const BEND = { far: 130, step: 6, minBrake: 1.2, brake: 6 } as const;
 
+/** it stands up when the line bends within this time (s), at least this far ahead (m), more than this part of what the edges hold in a tuck */
+const STAND = { time: 0.7, min: 8, part: 0.85 } as const;
+
+/** Bends of the way down (1/m): on skis the racing line through the gates, on a sledge the piste. */
+const bendAt = (sim: Sim, s: number) => {
+  const list = isSled(sim.course.discipline) ? sim.track.curvature : lineCurvature(sim.track, sim.course);
+  return Math.abs(list[Math.min(list.length - 1, Math.round(s))]);
+};
+
+/** Would a tuck slide out of the line soon? */
+function mustStand(sim: Sim, s: number, speed: number) {
+  if (isSled(sim.course.discipline)) return false;
+  const t = sim.tuning, holds = t.grip * t.gripAccel * (1 - t.tuckGripLoss) * STAND.part;
+  for (let d = 0, far = Math.max(STAND.min, speed * STAND.time); d <= far; d += 4) if (bendAt(sim, s + d) * speed * speed > holds) return true;
+  return false;
+}
+
 /** How much too fast (m/s) for a bend ahead, as braking on this slope needs its time. */
 function tooFast(sim: Sim, s: number, speed: number, dare: number) {
   const t = sim.track, here = t.center(s).y;
   let over = 0;
   for (let d = BEND.step; d <= BEND.far && s + d < sim.course.finishS; d += BEND.step) {
-    const k = Math.abs(t.curvature[Math.min(t.n - 1, Math.round(s + d))]);
+    const k = bendAt(sim, s + d);
     if (k < 0.004) continue;
     const grade = (here - t.center(s + d).y) / d;
     const slow = Math.max(BEND.minBrake, BEND.brake - 9.81 * grade);
@@ -116,8 +135,10 @@ export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipl
   const room = Math.max(0, width / 2 - GIVE_WAY.pole);
   const bent = 1 + Math.abs(sim.track.curvature[Math.min(sim.track.n - 1, Math.round(ahead))]) * SPREAD_BEND;
   const own = crowd && skill.wobble ? ((chance(seed, i, 1) * 2 - 1) * room * SPREAD) / bent : 0;
-  const line = lineOffset(course, ahead);
-  const c = sim.track.pointAt(ahead, line + (crowd ? clamp(swing + own + crowd.aside, -room, room) : swing));
+  let line = lineOffset(course, ahead) + (crowd ? clamp(swing + own + crowd.aside, -room, room) : swing);
+  // the racing line runs close to the inner pole: right at the gate its own line keeps clear of both
+  if (gate && !isSled(course.discipline) && Math.abs(gate.s - ahead) < MIN_LOOK) line = clamp(line, gate.d - room, gate.d + room);
+  const c = sim.track.pointAt(ahead, line);
   // in the air: skis along the flight for a clean landing
   const want = sk.grounded ? headingOf(c.x - sk.pos.x, c.z - sk.pos.z) : headingOf(sk.vel.x, sk.vel.z);
   const diff = angleDiff(sk.heading, want);
@@ -134,8 +155,8 @@ export function botInput(sim: Sim, i: number, look = BOT_LOOK[sim.course.discipl
   const into = sk.s - section * skill.slipEvery;
   const slips = section > 0 && sk.s < course.finishS && chance(seed, i, section) < skill.slipChance && into < speed * (skill.slipMs / 1000);
   const brake = Math.max(slips ? 0.6 : sk.grounded ? tight : 0, crowd && sk.grounded ? crowd.brake : 0);
-  const push = sim.raceTick >= Math.floor((skill.reactionMs / 1000) * HZ) && speed < 4;
-  return makeInput(clamp(-diff * 3, -1, 1), off < TUCK_ANGLE && !slips && !tight && !crowd?.brake ? skill.tuck * form : 0, brake, push ? BTN.push : 0);
+  const push = sim.raceTick >= Math.floor((skill.reactionMs * (1 + (isSled(course.discipline) ? 0 : STAGGER * chance(seed, i, -3))) / 1000) * HZ) && speed < 4;
+  return makeInput(clamp(-diff * 3, -1, 1), off < TUCK_ANGLE && !push && !slips && !tight && !crowd?.brake && !mustStand(sim, sk.s, speed) ? skill.tuck * form : 0, brake, push ? BTN.push : 0);
 }
 
 /** Input of a computer opponent of a level. */

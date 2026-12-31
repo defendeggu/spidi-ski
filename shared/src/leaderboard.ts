@@ -6,17 +6,22 @@ import { decodeInputs, encodeInputs } from './replay';
 import { MAX_HITS, type Hit } from './skier/contact';
 import { NO_INPUT, unpackInput } from './skier/input';
 import { RACE } from './race/race';
-import type { Discipline } from './trackSchema';
+import { isSled, type Discipline } from './trackSchema';
 import { trackById, venueById } from './tracks/index';
 
 /**
  * Version of physics and pistes. Raise it together with the reference hash in sim.test.ts whenever times
  * or replays from before no longer fit; older entries then lose their ghost.
  */
-export const PHYSICS = 9;
+export const PHYSICS = 10;
+/** since this version the skis run faster and all gates are set anew: times on skis from before no longer count */
+const SKIS_SINCE = 10;
 
 /** Times on this course count from this `PHYSICS` on; 0 = all of them. */
-export const timesSince = (trackId: string, discipline: Discipline) => trackById(trackId)?.timesSince?.[discipline] ?? 0;
+export const timesSince = (trackId: string, discipline: Discipline) => {
+  const t = trackById(trackId);
+  return t ? Math.max(t.timesSince?.[discipline] ?? 0, isSled(discipline) ? 0 : SKIS_SINCE) : 0;
+};
 
 /** Entries shown per piste and discipline (concept 6.3). */
 export const BOARD_SIZE = 50;
