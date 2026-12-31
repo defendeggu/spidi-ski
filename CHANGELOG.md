@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.18.1] – 2026-12-31
+
+### Behoben
+- **Die Ski verschwinden nicht mehr im Schnee.** Skispuren und Farblinien wurden über die Ski gemalt, am Pistenrand und auf der Startrampe (zum Beispiel am Lauberhorn) ragte zudem das grob gezeichnete Gelände durch die Piste. In Mulden steckten Spitzen und Enden der Ski im Schnee.
+
 ## [1.18.0] – 2026-12-31 · M24 Anspruchsvollere Rennen
 
 Nach dem Feedback eines Gamers: Bisher war man in der Hocke von oben bis unten fast überall am schnellsten.

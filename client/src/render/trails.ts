@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '@spidi-ski/shared';
+import { LAYER, paintOnSnow } from './snowLayers';
 
 /** Distance between two trail points (m), number of points per skier (trail length = SPACING × POINTS). */
 const SPACING = 0.7;
@@ -46,12 +47,12 @@ export class SkiTrail {
     this.geo.setIndex(idx);
     this.geo.setDrawRange(0, 0);
     this.mat = new THREE.MeshBasicMaterial({
-      color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      color, vertexColors: true, ...paintOnSnow, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
     });
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
+    this.mesh.renderOrder = LAYER.tracks;
   }
 
   /** The tracks are not lit by the scene: darker at night. */
