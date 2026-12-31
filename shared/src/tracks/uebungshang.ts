@@ -30,7 +30,8 @@ export const uebungshang: TrackDef = {
   ],
   startRamp: { height: 4.5, length: 30 },
   gates: {
-    abfahrt: [{ at: 0.2, offset: -5 }, { at: 0.45, offset: 6 }, { at: 0.75, offset: -4 }],
+    // wide apart for beginners, with one S behind the kicker that needs standing up
+    abfahrt: [{ at: 0.2, offset: -5 }, { at: 0.35, offset: 6 }, { at: 0.57, offset: -8 }, { at: 0.63, offset: 8 }, { at: 0.69, offset: -8 }, { at: 0.85, offset: 5 }],
     superg: 'auto',
     riesenslalom: 'auto',
     schlitten: 'auto',

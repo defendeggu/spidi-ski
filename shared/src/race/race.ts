@@ -1,6 +1,6 @@
-import { clamp } from '../math';
+import { angleDiff, clamp } from '../math';
 import type { Track } from '../track/track';
-import { GATE_PANEL, GATE_WIDTH, type Discipline } from '../trackSchema';
+import { GATE_PANEL, GATE_WIDTH, isSled, type Discipline, type GateDef } from '../trackSchema';
 
 /**
  * Race rules (concept chapter 5): countdown, gates with time penalty, split times and the finish line.
@@ -24,15 +24,32 @@ export const RACE = {
   autoFirst: 0.06,
   autoSpacing: { abfahrt: 120, riesenslalom: 34, superg: 55, schlitten: 70 } as Record<Discipline, number>,
   /** no generated gate up to this far behind a kicker: there they land (m) */
-  autoAfterJump: 50,
+  autoAfterJump: 75,
+  /** … nor on skis in waves higher than this (m), nor this far behind them (m): fast skiers fly there */
+  autoWaveAmp: 0.5,
+  autoAfterWaves: 15,
   /** … nor this close to a bridge or an underpass (m) */
   autoLandmarkRoom: 20,
-  /** generated gates swing this far towards the edge (fraction of the free room); more is not rideable in steep curves */
-  autoSwing: { abfahrt: 0.55, riesenslalom: 0.38, superg: 0.55, schlitten: 0.5 } as Record<Discipline, number>,
+  /**
+   * generated gates stand this far beside the centre line (m), left and right in turn. More than half a gate:
+   * no straight line leads through two of them
+   */
+  autoOffset: { abfahrt: 8, riesenslalom: 5.2, superg: 6.5, schlitten: 8 } as Record<Discipline, number>,
+  /** … at most this part of the free room … */
+  autoSwing: { abfahrt: 1, riesenslalom: 1, superg: 1, schlitten: 0.5 } as Record<Discipline, number>,
   /** … and less in a bend: half as far at this radius (m) */
   autoBendRadius: 45,
-  /** steep real pistes (`gateSwing`): no swing in bends tighter than this (m) */
+  /** steep real pistes (`gateBends`): no swing in bends tighter than this (m) */
   autoTightRadius: 90,
+  /** the way from gate to gate as a multiple of the spacing, in turn: downhill = a glide, then an S of three gates */
+  autoRhythm: { abfahrt: [1.4, 0.55, 0.55], riesenslalom: [1], superg: [1], schlitten: [1] } as Record<Discipline, readonly number[]>,
+  /** on a narrow piste the gates are narrower: this part of its width, but no less than so many metres */
+  autoWidth: 0.36,
+  autoMinWidth: 6,
+  /** no generated gate this close to one set by hand (fraction of the spacing) */
+  autoKeyRoom: 0.6,
+  /** the racing line cuts to the inside of a gate by this part of its width */
+  lineCut: { abfahrt: 0.25, riesenslalom: 0.25, superg: 0.25, schlitten: 0 } as Record<Discipline, number>,
   /** keep this much room between a gate pole and the piste edge (m) */
   edgeRoom: 2,
 } as const;
@@ -59,47 +76,91 @@ export function buildCourse(track: Track, discipline: Discipline): Course {
   const width = GATE_WIDTH[discipline];
   const finishS = track.length - RACE.finishBeforeEnd;
   const spec = def.gates?.[discipline];
+  const placed = (list: readonly GateDef[]) => list.map((g): Gate => ({ s: g.at * track.length, d: g.offset, width: g.width ?? width }));
   let gates: Gate[] = [];
   if (Array.isArray(spec)) {
-    gates = spec.map((g) => ({ s: g.at * track.length, d: g.offset, width }));
+    gates = placed(spec);
   } else if (spec === 'auto') {
     const set = def.gateSet?.[discipline], step = set?.spacing ?? RACE.autoSpacing[discipline];
-    const swing = set?.swing ?? RACE.autoSwing[discipline] * (def.gateSwing ?? 1);
+    const offset = set?.offset ?? RACE.autoOffset[discipline], rhythm = RACE.autoRhythm[discipline];
+    const keys = placed(def.gateKeys?.[discipline] ?? []);
+    const waves = isSled(discipline) ? [] : (def.features ?? []).filter((f) => f.type === 'waves' && f.amp > RACE.autoWaveAmp);
+    const inWaves = (s: number) => waves.some((f) => f.type === 'waves' && s > f.from * track.length && s < f.to * track.length + RACE.autoAfterWaves);
     let side = 1;
-    for (let s = RACE.autoFirst * track.length; s < finishS - 40; s += step) {
+    for (let s = RACE.autoFirst * track.length, k = 0; s < finishS - 40; s += step * rhythm[k++ % rhythm.length]) {
       // keep away from kicker lips: a gate in the air cannot be passed
-      if (track.inJump(s, RACE.autoAfterJump)) continue;
+      if (track.inJump(s, RACE.autoAfterJump) || inWaves(s)) continue;
       // nor on a bridge or under one: it is narrow enough
       if (track.atLandmark(s, RACE.autoLandmarkRoom)) continue;
-      const room = Math.max(0, track.widthAt(s) / 2 - width / 2 - RACE.edgeRoom);
+      if (keys.some((g) => Math.abs(g.s - s) < step * RACE.autoKeyRoom)) continue;
+      const w = isSled(discipline) ? width : clamp(track.widthAt(s) * RACE.autoWidth, Math.min(width, RACE.autoMinWidth), width);
+      const room = Math.max(0, track.widthAt(s) / 2 - w / 2 - RACE.edgeRoom);
       // steep real pistes: in a tight bend the gate stands in the middle, the bend itself is the task
-      const tight = def.gateSwing !== undefined && Math.abs(track.curvature[Math.round(s)]) > 1 / RACE.autoTightRadius;
+      const tight = def.gateBends && Math.abs(track.curvature[Math.round(s)]) > 1 / RACE.autoTightRadius;
       const bend = tight ? 0 : 1 / (1 + Math.abs(track.curvature[Math.round(s)]) * RACE.autoBendRadius);
-      gates.push({ s, d: side * room * swing * bend, width });
+      gates.push({ s, d: side * Math.min(offset, room * RACE.autoSwing[discipline]) * bend, width: w });
       side = -side;
     }
+    gates = [...gates, ...keys].sort((a, b) => a.s - b.s);
   }
   const splits = (def.splits ?? []).map((a) => a * track.length).filter((s) => s < finishS);
   return { discipline, gates, splits, finishS };
 }
 
+/** Where the racing line crosses each gate, with its ends on the centre line; one list per course. */
+const knots = new WeakMap<Course, { s: number; d: number }[]>();
+
+function lineKnots(course: Course) {
+  let k = knots.get(course);
+  if (!k) {
+    const g = [{ s: 0, d: 0 }, ...course.gates, { s: course.finishS + 20, d: 0 }];
+    const cut = RACE.lineCut[course.discipline];
+    k = g.map((a, i) => {
+      if (!('width' in a)) return a;
+      // towards the way straight from the gate before to the next one, as far as the pole allows
+      const p = g[i - 1], n = g[i + 1];
+      const straight = p.d + ((n.d - p.d) * (a.s - p.s)) / Math.max(1e-6, n.s - p.s);
+      return { s: a.s, d: a.d + clamp(straight - a.d, -a.width * cut, a.width * cut) };
+    });
+    knots.set(course, k);
+  }
+  return k;
+}
+
 /**
- * Lateral offset of the racing line at s: through the centre of every gate, smooth in between, on the
- * centre line before the first and after the last gate.
+ * Lateral offset of the racing line at s: through every gate, close to the inner pole, smooth in between, on
+ * the centre line before the first and after the last gate.
  */
 export function lineOffset(course: Course, s: number) {
-  const g = course.gates;
-  if (g.length === 0) return 0;
-  const knots = [{ s: 0, d: 0 }, ...g, { s: course.finishS + 20, d: 0 }];
-  for (let i = 1; i < knots.length; i++) {
-    if (s <= knots[i].s) {
-      const a = knots[i - 1], b = knots[i];
+  if (course.gates.length === 0) return 0;
+  const k = lineKnots(course);
+  for (let i = 1; i < k.length; i++) {
+    if (s <= k[i].s) {
+      const a = k[i - 1], b = k[i];
       const u = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1);
       const e = (1 - Math.cos(u * Math.PI)) / 2;
       return a.d + (b.d - a.d) * e;
     }
   }
   return 0;
+}
+
+const bends = new WeakMap<Course, Float64Array>();
+
+/** How sharply the racing line bends (1/m) at every metre of the piste, measured over some metres. */
+export function lineCurvature(track: Track, course: Course) {
+  let c = bends.get(course);
+  if (!c) {
+    const D = 6, n = Math.ceil(track.length) + 1;
+    const p = Array.from({ length: n }, (_, s) => track.pointAt(s, lineOffset(course, s)));
+    c = Float64Array.from(p, (b, i) => {
+      const a = p[i - D], e = p[i + D];
+      if (!a || !e) return 0;
+      return Math.abs(angleDiff(Math.atan2(b.z - a.z, b.x - a.x), Math.atan2(e.z - b.z, e.x - b.x))) / D;
+    });
+    bends.set(course, c);
+  }
+  return c;
 }
 
 export const RACE_EV = {

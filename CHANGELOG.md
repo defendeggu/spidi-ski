@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.18.0] – 2026-12-31 · M24 Anspruchsvollere Rennen
+
+Nach dem Feedback eines Gamers: Bisher war man in der Hocke von oben bis unten fast überall am schnellsten.
+
+### Geändert
+- **Mehr Tempo**: Ski gleiten besser und haben weniger Luftwiderstand, auch flache Stellen bremsen weniger. Auf 25° Gefälle sind es in der Hocke rund 150 statt 120 km/h, aufrecht 103 statt 85.
+- **Die Hocke hält keine engen Kurven mehr**: Sie lenkt deutlich träger und rutscht früher. Wer nur in der Hocke fährt, ist auf keiner Piste mehr der Schnellste.
+- **Alle Tore neu gesteckt**: schmaler und weiter versetzt. Im Riesenslalom und Super-G führt keine gerade Linie mehr hindurch, in der Abfahrt wechseln Gleitstücke mit engen S aus drei Toren.
+- **Kleinere Tore**: Stangen und Fahnen sind niedriger als der Fahrer.
+- **Lauberhorn**: schmale Tore vor dem Brüggli und ein Ziel-S, für das man aufstehen muss. Auch auf der Streif sind die Tore an den engen Stellen schmaler.
+- **Felsenegg** ist 15 % steiler. Die Originalpisten behalten ihre echten Höhen.
+- Mit den Stöcken anschieben geht nur noch aufrecht.
+- Computergegner fahren die neue Ideallinie, stehen vor engen Toren auf und reagieren am Start verschieden schnell. Die Lenkhilfe für Kinder trifft auch enge Tore.
+- Three.js 0.188 und Vite 8.4.6.
+
+### Hinweise
+- **Bestzeiten auf Ski beginnen neu**, in der Rangliste und auf dem Gerät. Die alten Zeiten bleiben gespeichert, zählen aber nicht mehr. Ghosts von früher fahren nicht mehr mit.
+- Fahrgefühl und Zeiten auf dem Davoser Schlitten und das Tempo im Funpark bleiben gleich.
+
 ## [1.17.0] – 2026-12-29 · M23 Davoser Schlitten
 
 ### Neu

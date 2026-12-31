@@ -42,7 +42,12 @@ export const lauberhorn: TrackDef = {
   ],
   startRamp: { height: 6, length: 32 },
   gates: { abfahrt: 'auto', superg: 'auto', riesenslalom: 'auto' },
-  gateSwing: 0.5,
+  gateBends: true,
+  gateKeys: {
+    // narrow gates down to the Brüggli; in the finish S on the outside of each bend, nobody gets through there in a tuck
+    abfahrt: [{ at: 0.456, offset: 4, width: 6.5 }, { at: 0.472, offset: -3, width: 6 }, { at: 0.928, offset: 9, width: 7 }, { at: 0.943, offset: -12, width: 7 }, { at: 0.958, offset: 12, width: 7 }],
+    superg: [{ at: 0.456, offset: 4, width: 6.5 }, { at: 0.472, offset: -3, width: 6 }, { at: 0.925, offset: 8 }, { at: 0.94, offset: -7 }, { at: 0.955, offset: 7 }, { at: 0.97, offset: -7 }],
+  },
   splits: [0.2, 0.4, 0.6, 0.8],
   decor: { forest: 0.45, rocks: 0.4, spectators: 'ziel', time: 'tag' },
   geo,

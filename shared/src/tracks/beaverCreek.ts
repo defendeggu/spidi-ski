@@ -47,7 +47,7 @@ export const beaverCreek: TrackDef = {
   sectionBoards: true,
   startRamp: { height: 5, length: 32 },
   gates: { abfahrt: 'auto', superg: 'auto', riesenslalom: 'auto' },
-  gateSwing: 0.3,
+  gateBends: true,
   // the line and the heights before were wrong by up to 60 m
   timesSince: { abfahrt: 8, superg: 8, riesenslalom: 8 },
   splits: [0.25, 0.5, 0.75],

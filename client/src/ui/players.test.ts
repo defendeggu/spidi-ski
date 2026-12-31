@@ -45,7 +45,7 @@ describe('players and profiles', () => {
     expect(ownGhost('uebungshang', 'abfahrt', store)).toBeNull();
     saveGhost('uebungshang', 'abfahrt', { name: 'Mia', ms: 5, lane: 0, inputs: 'AA' }, store);
     expect(ownGhost('uebungshang', 'abfahrt', store)).toEqual({ name: 'Mia', ms: 5, lane: 0, inputs: 'AA', hits: [] });
-    m.set('spidi-ski-ghost:uebungshang:abfahrt', '{');
+    m.set([...m.keys()][0], '{');
     expect(ownGhost('uebungshang', 'abfahrt', store)).toBeNull();
   });
 });

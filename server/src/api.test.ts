@@ -128,11 +128,12 @@ describe('leaderboard (concept 6.3)', () => {
 
   it('times from before a course was set anew stay in the file, but do not count', () => {
     const d = mkdtempSync(join(dir, 'neu-')), file = join(d, 'leaderboard.json');
-    const old = (discipline: string, id: string) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, name: 'Alt', trackId: 'chuenisbaergli', discipline, ms: 61000, splits: [], missed: 0, date: '2026-12-24', online: false, physics: timesSince('chuenisbaergli', 'riesenslalom') - 1, ghost: false });
-    writeFileSync(file, JSON.stringify({ version: 1, entries: [old('riesenslalom', '1'), old('abfahrt', '2')] }));
+    const old = (discipline: string, id: string, trackId = 'chuenisbaergli') => ({ id: `00000000-0000-4000-8000-00000000000${id}`, name: 'Alt', trackId, discipline, ms: 61000, splits: [], missed: 0, date: '2026-12-24', online: false, physics: timesSince('chuenisbaergli', 'riesenslalom') - 1, ghost: false });
+    writeFileSync(file, JSON.stringify({ version: 1, entries: [old('riesenslalom', '1'), old('schlitten', '2', 'uebungshang')] }));
     const b = new Leaderboard(d);
     expect(b.top('chuenisbaergli', 'riesenslalom')).toEqual([]);
-    expect(b.top('chuenisbaergli', 'abfahrt')).toHaveLength(1);
+    // the sledge rides as before
+    expect(b.top('uebungshang', 'schlitten')).toHaveLength(1);
     expect(b.add({ name: 'Alt', trackId: 'chuenisbaergli', discipline: 'riesenslalom', ms: 75000, splits: [], missed: 0, online: false, replay: { lane: 0, inputs: '', hits: [] } }).rank).toBe(1);
     b.flush();
     expect(b.top('chuenisbaergli', 'riesenslalom').map((e) => e.ms)).toEqual([75000]);

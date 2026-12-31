@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSubmission, PHYSICS, roundJump, verifyRace, type Submission } from '../leaderboard';
-import { GATE_PANEL, type TrackDef } from '../trackSchema';
+import { GATE_PANEL, GATE_WIDTH, type TrackDef } from '../trackSchema';
 import { RACE, RACE_EV } from '../race/race';
 import { encodeInputs } from '../replay';
 import { BTN, makeInput } from '../skier/input';
@@ -46,7 +46,7 @@ describe('three falls (single race)', () => {
 
 /** straight slope with one gate in the middle of the piste at 300 m */
 const gateSlope = (): TrackDef => ({ ...straightSlope(15, 1000), gates: { abfahrt: [{ at: 0.3, offset: 0 }] } });
-const POLE = 6;
+const POLE = GATE_WIDTH.abfahrt / 2;
 
 /** Rides straight down at lateral position d through (or past) the gate. */
 function pastGate(d: number, opts: { help?: boolean; up?: number } = {}) {

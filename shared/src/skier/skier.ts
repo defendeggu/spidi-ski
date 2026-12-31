@@ -169,10 +169,11 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
   const rate = t.steerRate * (1 + (t.steerHighSpeed - 1) * highness) * (1 - t.tuckSteerLoss * sk.tuck);
   sk.heading -= steer * rate * (sk.grounded ? 1 : t.airSteer) * dt;
   if (t.assist > 0 && sk.grounded && !crashed) {
-    // children's help: turn gently towards the racing line 25 m ahead
-    const c = line ? track.pointAt(sk.s + 25, line(sk.s + 25)) : track.center(sk.s + 25);
+    // children's help: turn gently towards the racing line some metres ahead
+    const at = sk.s + t.assistLook;
+    const c = line ? track.pointAt(at, line(at)) : track.center(at);
     const want = headingOf(c.x - sk.pos.x, c.z - sk.pos.z);
-    sk.heading += angleDiff(sk.heading, want) * Math.min(1, t.assist * 2.5 * dt);
+    sk.heading += angleDiff(sk.heading, want) * Math.min(1, t.assist * t.assistRate * dt);
   }
   sk.heading = Math.atan2(Math.sin(sk.heading), Math.cos(sk.heading));
 
@@ -236,11 +237,11 @@ export function stepSkier(sk: SkierState, inp: SkierInput, track: Track, t: Tuni
       }
       sk.slip += (slip - sk.slip) * Math.min(1, 10 * dt);
 
-      // poles: push off at low speed
+      // poles: push off at low speed, standing up
       speed = len(v);
       if (sk.pushCooldown > 0) sk.pushCooldown--;
       const pushMax = t.pushMaxSpeed * KMH;
-      if (inp.buttons & BTN.push && sk.pushCooldown === 0 && speed < pushMax && sk.brake < 0.5) {
+      if (inp.buttons & BTN.push && sk.pushCooldown === 0 && speed < pushMax && sk.brake < 0.5 && sk.tuck <= t.pushTuckMax) {
         const imp = t.pushImpulse * (1 - speed / pushMax);
         v.x += f.x * imp;
         v.y += f.y * imp;

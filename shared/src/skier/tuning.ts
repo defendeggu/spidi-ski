@@ -34,6 +34,8 @@ export interface Tuning {
   pushImpulse: number;
   pushMaxSpeed: number;
   pushIntervalMs: number;
+  /** … and only while the skier is less deep in the tuck than this (0..1; 1 = always) */
+  pushTuckMax: number;
   /** push off right at the start signal (m/s); fades until this long after it (ms); a press this long before it is too early (ms) */
   startPush: number;
   startPushMs: number;
@@ -93,6 +95,9 @@ export interface Tuning {
   crashes: number;
   /** children's help: pull towards the racing line (0..1, concept 3.3; 0 = off) */
   assist: number;
+  /** it aims this far ahead (m) and turns the skis there this fast (1/s at full help) */
+  assistLook: number;
+  assistRate: number;
   /** slipstream (concept 3.2): this much less air drag right behind another skier */
   draftDrag: number;
   /** it reaches this far back (m) and to each side (m), only above this speed (km/h) */
@@ -117,10 +122,10 @@ export interface Tuning {
 }
 
 export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
-  topSpeedTuck: 120,
-  topSpeedUpright: 85,
+  topSpeedTuck: 150,
+  topSpeedUpright: 103,
   refSlopeDeg: 25,
-  snowFriction: 0.04,
+  snowFriction: 0.015,
   deepSnowDecel: 1.2,
   deepSnowDrag: 0.03,
   grip: 0.85,
@@ -128,13 +133,14 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   skidDrag: 1.6,
   steerRate: 2.2,
   steerHighSpeed: 0.42,
-  tuckSteerLoss: 0.35,
-  tuckGripLoss: 0.25,
+  tuckSteerLoss: 0.55,
+  tuckGripLoss: 0.6,
   poseRate: 7,
   brakeDecel: 7,
   pushImpulse: 1.1,
   pushMaxSpeed: 22,
   pushIntervalMs: 380,
+  pushTuckMax: 0.5,
   startPush: 4,
   startPushMs: 500,
   startEarlyMs: 400,
@@ -156,7 +162,7 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   poleHit: 0.3,
   poleBrush: 0.6,
   poleSpeedKeep: 0.85,
-  poleHeight: 1.7,
+  poleHeight: 1.2,
   bumpLength: 1.5,
   bumpWidth: 0.9,
   bumpHeight: 1.5,
@@ -170,6 +176,8 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   restartSpeed: 4,
   crashes: 1,
   assist: 0,
+  assistLook: 25,
+  assistRate: 2.5,
   draftDrag: 0.25,
   draftLength: 14,
   draftWidth: 1.8,
@@ -186,8 +194,11 @@ export const DEFAULT_TUNING: Readonly<Tuning> = Object.freeze({
   railPop: 3.2,
 });
 
-/** Other values in the fun park: higher hops, softer landings. */
-export const PARK_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ hopSpeed: 3.4, crashImpact: 17 });
+/** Other values in the fun park: higher hops, softer landings; soft snow and an agile tuck, the kickers are built for that speed. */
+export const PARK_TUNING: Readonly<Partial<Tuning>> = Object.freeze({
+  hopSpeed: 3.4, crashImpact: 17,
+  topSpeedTuck: 120, topSpeedUpright: 85, snowFriction: 0.04, tuckSteerLoss: 0.35, tuckGripLoss: 0.25,
+});
 
 /**
  * Wooden sledge: slower than skis, steered with the feet, so it turns lazily and drifts early. "Tuck" is
@@ -196,18 +207,21 @@ export const PARK_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ hopSpeed: 
 export const SLED_TUNING: Readonly<Partial<Tuning>> = Object.freeze({
   topSpeedTuck: 82, topSpeedUpright: 64, snowFriction: 0.05,
   grip: 0.75, gripAccel: 7.5, skidDrag: 0.9, steerRate: 1.8, steerHighSpeed: 0.55, tuckSteerLoss: 0.45, tuckGripLoss: 0.2, poseRate: 5,
-  brakeDecel: 4.5, pushImpulse: 0.9, pushMaxSpeed: 15, pushIntervalMs: 520, startPush: 3,
+  brakeDecel: 4.5, pushImpulse: 0.9, pushMaxSpeed: 15, pushIntervalMs: 520, pushTuckMax: 1, startPush: 3,
   preJumpBoost: 0, hopSpeed: 0, crashImpact: 10, netCrashSpeed: 5, restartSpeed: 3, draftDrag: 0.1,
 });
 
+/** Close gates: the children's help must not look past the next one and turns quicker. */
+const CLOSE_GATES: Partial<Record<Discipline, Partial<Tuning>>> = { riesenslalom: { assistLook: 13, assistRate: 6 }, superg: { assistLook: 18, assistRate: 5 } };
+
 /** The values a race starts with. */
-export const tuningFor = (def: Pick<TrackDef, 'park'>, discipline: Discipline): Tuning => ({ ...DEFAULT_TUNING, ...(def.park ? PARK_TUNING : {}), ...(isSled(discipline) ? SLED_TUNING : {}) });
+export const tuningFor = (def: Pick<TrackDef, 'park'>, discipline: Discipline): Tuning => ({ ...DEFAULT_TUNING, ...(def.park ? PARK_TUNING : {}), ...(isSled(discipline) ? SLED_TUNING : {}), ...(def.park ? {} : CLOSE_GATES[discipline]) });
 
 /** Children's help mode (concept 1 and 3.3), a switch per player in the lobby: no falls, 40 % pull to the racing line. */
 export const HELP_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ crashes: 0, assist: 0.4 });
 
 /** A faster and more agile rider; his rides count for no list. */
-export const ACE_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 140, topSpeedUpright: 100, steerRate: 2.8, steerHighSpeed: 0.55, grip: 1 });
+export const ACE_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 172, topSpeedUpright: 120, steerRate: 2.8, steerHighSpeed: 0.55, grip: 1 });
 export const ACE_SLED_TUNING: Readonly<Partial<Tuning>> = Object.freeze({ topSpeedTuck: 96, topSpeedUpright: 75, steerRate: 2.1, steerHighSpeed: 0.65, grip: 0.9 });
 
 export interface TuningSlider {
@@ -220,7 +234,7 @@ export interface TuningSlider {
 
 /** Sliders of the debug overlay. */
 export const TUNING_SLIDERS: readonly TuningSlider[] = [
-  { key: 'topSpeedTuck', label: 'Tempo Hocke km/h', min: 60, max: 180, step: 1 },
+  { key: 'topSpeedTuck', label: 'Tempo Hocke km/h', min: 60, max: 200, step: 1 },
   { key: 'topSpeedUpright', label: 'Tempo aufrecht km/h', min: 40, max: 140, step: 1 },
   { key: 'snowFriction', label: 'Schneereibung', min: 0, max: 0.15, step: 0.005 },
   { key: 'grip', label: 'Kantengriff', min: 0, max: 1, step: 0.01 },

@@ -46,7 +46,7 @@ export const streif: TrackDef = {
   // the stepped wall at the edge of the Mausefalle
   walls: [{ at: 0.04, length: 48, side: 1 }],
   gates: { abfahrt: 'auto', superg: 'auto', riesenslalom: 'auto' },
-  gateSwing: 0.4,
+  gateBends: true,
   splits: [0.2, 0.4, 0.6, 0.8],
   decor: {
     forest: 0.95, rocks: 0.08, larches: [[0.02, 0.07], [0.6, 0.72]],

@@ -65,11 +65,11 @@ export function validateTrack(def: TrackDef): string[] {
     }
   }
   // gates: on the piste, in order
-  for (const [disc, gates] of Object.entries(def.gates ?? {})) {
+  for (const [disc, gates] of [...Object.entries(def.gates ?? {}), ...Object.entries(def.gateKeys ?? {})]) {
     if (!Array.isArray(gates)) continue;
     gates.forEach((g, i) => {
       if (g.at <= 0 || g.at >= 1) err.push(`gates.${disc}[${i}]: at ausserhalb 0..1`);
-      else if (Math.abs(g.offset) + GATE_WIDTH[disc as keyof typeof GATE_WIDTH] / 2 > t.widthAt(g.at * t.length) / 2)
+      else if (Math.abs(g.offset) + (g.width ?? GATE_WIDTH[disc as keyof typeof GATE_WIDTH]) / 2 > t.widthAt(g.at * t.length) / 2)
         err.push(`gates.${disc}[${i}]: Tor ragt über den Pistenrand`);
       if (i > 0 && g.at <= gates[i - 1].at) err.push(`gates.${disc}[${i}]: at nicht aufsteigend`);
     });

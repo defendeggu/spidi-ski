@@ -301,14 +301,14 @@ export function showControls(app: App, back: () => void = () => app.showMain()) 
       <table class="keys">
         <tr><th></th><th>Spieler 1</th><th>Spieler 2</th><th>PlayStation</th><th>Xbox</th></tr>
         <tr><td>Lenken</td><td>← / →</td><td>${k('A')} / ${k('D')}</td><td colspan="2">linker Stick (analog)</td></tr>
-        <tr><td>Hocke <small>– schneller, aber träger in Kurven</small></td><td>↑</td><td>${k('W')}</td><td>R2 <small>(analog)</small></td><td>RT <small>(analog)</small></td></tr>
+        <tr><td>Hocke <small>– schneller, hält aber keine engen Kurven</small></td><td>↑</td><td>${k('W')}</td><td>R2 <small>(analog)</small></td><td>RT <small>(analog)</small></td></tr>
         <tr><td>Bremsen <small>(Pflug)</small></td><td>↓</td><td>${k('S')}</td><td>L2</td><td>LT</td></tr>
         <tr><td>Abstossen / Sprung</td><td>${k('Enter')} / ${k('Strg rechts')}</td><td>${k('Leertaste')}</td><td>✕</td><td>A</td></tr>
         <tr><td>Kamera wechseln</td><td>${k('Shift rechts')}</td><td>${k('C')}</td><td>△</td><td>Y</td></tr>
         <tr><td>Pause</td><td colspan="2">${k('Esc')} / ${k('P')}</td><td>Start / Options</td><td>Start</td></tr>
         <tr><td>Ton aus / an</td><td colspan="2">${k('M')}</td><td colspan="2">im Menü und in der Pause</td></tr>
       </table>
-      <p class="hint">Wer allein spielt, kann beide Seiten der Tastatur benutzen. Am Start genau beim Startsignal abstossen gibt am meisten Tempo, zu früh gibt keines.</p>
+      <p class="hint">Wer allein spielt, kann beide Seiten der Tastatur benutzen. Am Start genau beim Startsignal abstossen gibt am meisten Tempo, zu früh gibt keines. Mit den Stöcken anschieben geht nur aufrecht und bis etwa 20 km/h.</p>
       <p class="hint">Funpark: In der Luft dreht Lenken den Fahrer, Hocke und Bremse machen Saltos (am Gamepad auch der rechte Stick), Sprungtaste halten ist ein Grab. Auf dem Rail rutscht man mit Lenken quer.</p>
       <p class="hint">Handy und Tablet (quer halten): links lenken, rechts Hocke, Bremse und Sprung. Mehrere Spieler: im Rennen- oder Trainingsmenü
       drückt jeder seine Taste zum Beitreten – bis zu 4 im Splitscreen, Spieler 3 und 4 mit Gamepad.</p>

@@ -13,11 +13,11 @@ function ride(sim: Sim, sec: number, inp: SkierInput | ((tick: number) => SkierI
 const kmh = (sim: Sim) => speedOf(sim.skiers[0]) / KMH;
 
 describe('speed (concept 3.3)', () => {
-  it('reaches about 85 km/h upright and 120 km/h in a tuck on the reference slope (25°)', () => {
-    expect(kmh(ride(new Sim(straightSlope(25)), 50, makeInput(0)))).toBeCloseTo(85, -1);
+  it('reaches about 103 km/h upright and 150 km/h in a tuck on the reference slope (25°)', () => {
+    expect(kmh(ride(new Sim(straightSlope(25)), 50, makeInput(0)))).toBeCloseTo(103, -1);
     const tuck = kmh(ride(new Sim(straightSlope(25)), 60, makeInput(0, 1)));
-    expect(tuck).toBeGreaterThan(110);
-    expect(tuck).toBeLessThan(125);
+    expect(tuck).toBeGreaterThan(138);
+    expect(tuck).toBeLessThan(155);
   });
 
   it('the tuck is faster than upright, the snowplough stops on a gentle slope', () => {
@@ -45,6 +45,24 @@ describe('speed (concept 3.3)', () => {
     expect(pushes).toBeGreaterThan(0);
     expect(kmh(sim)).toBeGreaterThan(8);
     expect(kmh(sim)).toBeLessThan(sim.tuning.pushMaxSpeed + 1);
+  });
+
+  it('nobody pushes with the poles in a tuck, standing up it works again', () => {
+    const sim = new Sim(straightSlope(1, 800)), pushes = (tuck: number) => {
+      let n = 0;
+      ride(sim, 0.5, makeInput(0, tuck));
+      for (let k = 0; k < 90; k++) {
+        sim.step([makeInput(0, tuck, 0, BTN.push)]);
+        if (sim.skiers[0].events & EV.push) n++;
+      }
+      return n;
+    };
+    expect(pushes(1)).toBe(0);
+    expect(pushes(0)).toBeGreaterThan(1);
+  });
+
+  it('glides on over a flat piece: 5° still give more than 50 km/h in a tuck', () => {
+    expect(kmh(ride(new Sim(straightSlope(5)), 60, makeInput(0, 1)))).toBeGreaterThan(50);
   });
 });
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCourse, buildTrack, FAIR, GATE_PANEL, lineOffset, placeDecor, rng, TERRAIN, type Conditions, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
+import { buildCourse, buildTrack, FAIR, GATE_PANEL, GATE_PANEL_HEIGHT, GATE_POLE_HEIGHT, lineOffset, placeDecor, rng, TERRAIN, type Conditions, type Course, type Track, type TrackDef, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { atmosphere, type Atmosphere } from './atmosphere';
 import { buildMountains, buildSky, sunDirection } from './landscape';
@@ -517,15 +517,15 @@ export class TrackView {
   private marker = new THREE.Group();
 
   /**
-   * Downhill gates: two pairs of poles with a big flag panel between them, red (blue in the giant slalom
-   * every second gate), and a dye line on the snow from side to side. The panels stand outside of the
+   * Gates: two pairs of poles with a small panel between them, lower than the skiers, red (blue in the giant
+   * slalom every second gate), and a dye line on the snow from side to side. The panels stand outside of the
    * passage, so the visible gap is the one that counts.
    */
   private buildGates(t: Track, course: Course) {
     if (course.gates.length === 0) return;
-    const poleGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.5, 8).translate(0, 1.25, 0);
+    const poleGeo = new THREE.CylinderGeometry(0.02, 0.02, GATE_POLE_HEIGHT, 8).translate(0, GATE_POLE_HEIGHT / 2, 0);
     const poleMat = new THREE.MeshLambertMaterial({ color: 0xf4f6fa });
-    const flagGeo = new THREE.PlaneGeometry(GATE_PANEL, 1.4).translate(0, 1.75, 0);
+    const flagGeo = new THREE.PlaneGeometry(GATE_PANEL, GATE_PANEL_HEIGHT).translate(0, GATE_POLE_HEIGHT - GATE_PANEL_HEIGHT / 2 - 0.04, 0);
     const red = flagTexture('#e8202c'), blue = flagTexture('#1f56c8');
     const redMat = cloth(red);
     const blueMat = cloth(blue);
@@ -573,7 +573,7 @@ export class TrackView {
       const p = this.track.pointAt(g.s, g.d + (k ? 1 : -1) * (g.width / 2 + GATE_PANEL / 2));
       const size = Math.min(5, Math.max(1, Math.hypot(p.x - camera.x, p.z - camera.z) / 24));
       a.scale.setScalar(size);
-      a.position.set(p.x, p.y + 2.7 + Math.sin(this.crowdTime * 5) * 0.12 * size, p.z);
+      a.position.set(p.x, p.y + GATE_POLE_HEIGHT + 0.25 + Math.sin(this.crowdTime * 5) * 0.12 * size, p.z);
       a.rotation.y = this.crowdTime * 1.6;
     });
   }
