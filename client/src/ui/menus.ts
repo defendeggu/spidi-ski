@@ -11,7 +11,7 @@ import { html } from './html';
 import { formatJump, formatTime } from './hud';
 import type { Award } from './players';
 import type { GhostMode, GraphicsLevel, Prefs } from './prefs';
-import { bindUpdate, updateBox } from './update';
+import { bindUpdate } from './update';
 
 export type Mode = 'training' | 'race';
 /** what the piste choice is for */
@@ -359,7 +359,7 @@ export function showCredits(app: App) {
         Created by <b>Adrian S.</b> and <b>Anthropic Claude</b> – Schwesterprojekt von ${link('https://github.com/defendeggu/spidi-race', 'Spidi Race')}, ${link('https://github.com/defendeggu/spidi-run', 'Spidi Run')} und ${link('https://github.com/defendeggu/spidi-flight', 'Spidi Flight')}<br />
         Code unter MIT-Lizenz
       </p>
-      ${updateBox()}
+      <div id="update"></div>
       <ul class="credits">
         <li>3D: ${link('https://threejs.org', 'Three.js')} (MIT)</li>
         <li>Himmel: Sky-Shader aus den Three.js-Beispielen (Preetham-Modell, MIT).</li>
@@ -371,5 +371,5 @@ export function showCredits(app: App) {
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });
-  bindUpdate(app.ui);
+  bindUpdate(document.getElementById('update')!);
 }

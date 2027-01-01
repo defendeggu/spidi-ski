@@ -515,7 +515,7 @@ Echte Rennstrecken nachgestellt: Kitzbühel (Streif), Beaver Creek, Adelboden (C
 
 ### M16 – Android-App und Update-Knopf (1.10.0)
 Wünsche von Adrian vom 2026-12-26.
-- **Update-Knopf** in den Credits: fragt GitHub erst beim Drücken nach dem neuesten Release (`shared/src/update.ts`)
+- **Update-Knopf** in den Credits: fragt GitHub erst beim Drücken nach dem neuesten Release (seit 1.19.0 in allen Spidi-Spielen gleich, als Kopie aus dem Spidi Kit)
   - Windows: Die App lädt den Installer selbst, prüft Adresse, Grösse und SHA-256, installiert still und startet neu
   - Docker: kein Zugriff auf den Docker-Socket. Der Server legt nach Passwort nur eine leere Anfrage ab; der Helfer auf dem Host (`scripts/update-docker.sh`, systemd) entscheidet selbst, baut das neueste Release und geht bei einem Fehlstart zurück. Ohne Passwort oder Helfer ausgeschaltet
   - Android: Link auf die neue APK, installieren muss man selbst

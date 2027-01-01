@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { DEFAULT_PORT, EXTRAS, hubFacts } from '@spidi-ski/shared';
 import { version } from '../package.json';
 import { createApp } from './app';
+import { updateOptions } from './kit/updateServer';
 import { linkConfig, SpidiLink } from './spidiLink';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
@@ -13,7 +14,7 @@ const { server, api } = createApp({
   profiles: process.env.PROFILES !== 'off',
   syncProfiles: !!process.env.IN_DOCKER,
   trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
-  update: { password: process.env.UPDATE_PASSWORD, statusDir: process.env.UPDATE_DIR },
+  update: updateOptions(process.env),
 });
 
 // Spidi Hub: here only, so the apps (which start createApp themselves) never get it

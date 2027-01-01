@@ -1,3 +1,5 @@
+// Spidi Kit | update 1.0.0 | sha256 ff9eac97a8f715f604dc0231f22705e4b4f6792fdec848116566c677cc069f3a | copy: change it in spidi-kit, or run "kit publish" afterwards
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
@@ -5,21 +7,21 @@ import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
-import { isNewer, parseRelease, RELEASE_API, type ReleaseFile } from '@spidi-ski/shared';
+import { isNewer, type ReleaseFile, type ReleaseRules } from './updateRules';
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Silent, over the existing installation, then start the game again (arguments of the electron-builder installer). */
-export const INSTALLER_ARGS = ['--updated', '/S', '--force-run'];
+const INSTALLER_ARGS = ['--updated', '/S', '--force-run'];
 
 /** nothing arrives any more for this long: give up (ms) */
 const STALL_MS = 60_000;
 
 /** Installer of the newest version, or null if the installed one is up to date. The app asks itself instead of trusting the page. */
-export async function findUpdate(installed: string, get: Fetch): Promise<ReleaseFile | null> {
-  const res = await get(RELEASE_API, { cache: 'no-store', headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+export async function findUpdate(rules: ReleaseRules, installed: string, get: Fetch): Promise<ReleaseFile | null> {
+  const res = await get(rules.api, { cache: 'no-store', headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
   if (!res) throw new Error('GitHub ist nicht erreichbar.');
-  const release = res.ok ? parseRelease(await res.json().catch(() => null)) : null;
+  const release = res.ok ? rules.parse(await res.json().catch(() => null)) : null;
   if (!release) throw new Error(`Bei GitHub ist keine Version zu finden (${res.status}).`);
   if (!isNewer(release.version, installed)) return null;
   if (!release.files.windows) throw new Error('Zu dieser Version gibt es noch keinen Installer.');
@@ -60,4 +62,54 @@ export async function download(file: ReleaseFile, dir: string, get: Fetch, onPro
   } finally {
     clearTimeout(stall);
   }
+}
+
+export interface UpdaterOptions {
+  rules: ReleaseRules;
+  /** version of the running app */
+  installed: string;
+  /** false outside the installed Windows app */
+  possible: boolean;
+  /** own folder for the installer, gets emptied */
+  dir: string;
+  get: Fetch;
+  /** closes the app: the installer waits for that */
+  quit: () => void;
+}
+
+/**
+ * Update of the Windows app from the credits. The returned function resolves to an error text, or to null when the
+ * installer takes over. The page can only call it; what is installed is decided here.
+ */
+export function createUpdater(o: UpdaterOptions) {
+  let running = false;
+  // the installer of the last update (still busy right after it: gone the next time)
+  void rm(o.dir, { recursive: true, force: true }).catch(() => {});
+
+  return async (onProgress: (share: number) => void): Promise<string | null> => {
+    if (!o.possible) return 'Das geht nur in der installierten Windows-App.';
+    if (running) return 'Das Update läuft bereits.';
+    running = true;
+    try {
+      const file = await findUpdate(o.rules, o.installed, o.get);
+      if (!file) return 'Die neueste Version ist schon installiert.';
+      const installer = await download(file, o.dir, o.get, onProgress);
+      onProgress(1);
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(installer, INSTALLER_ARGS, { detached: true, stdio: 'ignore' });
+        child.once('error', () => reject(new Error('Der Installer startet nicht.')));
+        child.once('spawn', () => {
+          child.unref();
+          resolve();
+        });
+      });
+      // a moment for the last message
+      setTimeout(o.quit, 1500);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      running = false;
+    }
+  };
 }
