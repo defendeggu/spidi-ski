@@ -18,6 +18,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # the extras of the Spidi Hub are for the Docker image only: nothing of them in the client of the apps
+      - name: Apps ohne Spidi Hub
+        run: |
+          if grep -rl 'api/spidi' client/dist; then echo "::error::Der Client der Apps enthält den Spidi Hub"; exit 1; fi
+          SPIDI_LINK=1 npm run build -w client
+          grep -rlq 'api/spidi' client/dist
 
   # Windows app: typecheck and bundle (the installer itself is built on Windows, see apps.yml)
   desktop:

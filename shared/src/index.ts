@@ -20,6 +20,7 @@ export * from './race/cup';
 export * from './race/medals';
 export * from './replay';
 export * from './leaderboard';
+export * from './extras';
 export * from './profile';
 export * from './net/clock';
 export * from './net/remote';

@@ -21,7 +21,7 @@ export const fetchJumps = (track: string) => call<{ entries: JumpEntry[] }>(`/ap
 export const fetchPark = () => call<{ entries: ParkEntry[] }>('/api/park').then((r) => r.entries);
 export const fetchGhost = (id: string) => call<BoardEntry & Replay>(`/api/ghost?id=${encodeURIComponent(id)}`);
 export const submitRace = (sub: Submission) => call<{ results: SubmitResult[] }>('/api/runs', 'POST', sub).then((r) => r.results);
-export const fetchProfiles = () => call<{ enabled: boolean; profiles: Profile[] }>('/api/profiles');
+export const fetchProfiles = () => call<{ enabled: boolean; profiles: Profile[]; /** keep them in step without being asked */ sync?: boolean }>('/api/profiles');
 export const storeProfile = (p: Profile) => call('/api/profiles', 'POST', p);
 export const removeProfile = (id: string) => call('/api/profiles', 'DELETE', { id });
 export const fetchServerUpdate = () => call<ServerUpdate>('/api/update');

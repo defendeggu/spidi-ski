@@ -1,3 +1,4 @@
+import { EXTRAS, parseExtras, type Extras } from './extras';
 import type { Medal } from './race/medals';
 import { cleanName } from './names';
 import { trackById } from './tracks/index';
@@ -13,6 +14,8 @@ export interface Look {
   small: boolean;
   /** female figure: own build and a braid, the same riding values */
   female: boolean;
+  /** worn instead of the gear above; never stored in a profile */
+  extras?: Extras;
 }
 
 export interface GearItem {
@@ -21,7 +24,7 @@ export interface GearItem {
   /** medal points needed (bronze 1, silver 2, gold 3 per course) */
   need: number;
   /** painted on top of the colour */
-  pattern?: 'cheese';
+  pattern?: 'cheese' | 'wings';
 }
 
 const basic: GearItem[] = [
@@ -57,6 +60,9 @@ export const MAX_PROFILES = 50;
 /** Look of a player without a profile: everything in the colour of the seat. */
 export const seatLook = (seat: number): Look => ({ suit: seat % basic.length, helmet: seat % basic.length, ski: seat % basic.length, small: false, female: false });
 
+/** The suit somebody wears: an extra, or the one from GEAR. */
+export const suitOf = (l: Look): Pick<GearItem, 'name' | 'color' | 'pattern'> => EXTRAS[l.extras?.suit ?? ''] ?? GEAR.suit[l.suit];
+
 export const medalPoints = (p: Pick<Profile, 'medals'>) => Object.values(p.medals).reduce((sum, m) => sum + m, 0);
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
@@ -65,7 +71,8 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 export function parseLook(v: unknown): Look {
   const o = obj(v);
   const pick = (k: 'suit' | 'helmet' | 'ski') => (Number.isInteger(o[k]) && GEAR[k][o[k] as number] ? (o[k] as number) : 0);
-  return { suit: pick('suit'), helmet: pick('helmet'), ski: pick('ski'), small: o.small === true, female: o.female === true };
+  const extras = parseExtras(o.extras);
+  return { suit: pick('suit'), helmet: pick('helmet'), ski: pick('ski'), small: o.small === true, female: o.female === true, ...(extras && { extras }) };
 }
 
 /** Reads a profile from storage or the network, null if it is none. */
@@ -79,19 +86,40 @@ export function parseProfile(v: unknown): Profile | null {
     if (trackById(track)?.disciplines.some((d) => d === disc) && (m === 1 || m === 2 || m === 3)) medals[k] = m;
   }
   const p: Profile = { id: o.id, name, look: parseLook(o.look), help: o.help === true, medals };
+  delete p.look.extras;
   // gear that is not unlocked goes back to the default
   const points = medalPoints(p);
   for (const k of ['suit', 'helmet', 'ski'] as const) if (GEAR[k][p.look[k]].need > points) p.look[k] = 0;
   return p;
 }
 
+/** The better of two states of the medals, for a profile that was used on two devices. */
+export function mergeMedals(a: Profile['medals'], b: Profile['medals']): Profile['medals'] {
+  const all = { ...a };
+  for (const [k, m] of Object.entries(b)) if (m > (all[k] ?? 0)) all[k] = m;
+  return all;
+}
+
+/** Figures of a profile for the Spidi Hub (spidi-kit): whole numbers that only ever grow. */
+export const hubFacts = (p: Pick<Profile, 'medals'>): Record<string, number> => ({
+  points: medalPoints(p), medals: Object.keys(p.medals).length, gold: Object.values(p.medals).filter((m) => m === 3).length,
+  tracks: new Set(Object.keys(p.medals).map((k) => k.split(':')[0])).size,
+});
+
 /** Suit colours for a race: everybody recognisable, so a colour already taken is swapped for a free one. */
 export function distinctLooks(looks: readonly Look[]): Look[] {
-  const taken = new Set<number>();
+  const taken = new Set<number | string>();
+  const worn = (l: Look) => l.extras?.suit ?? l.suit;
   return looks.map((l) => {
-    const suit = taken.has(l.suit) ? basic.findIndex((_, i) => !taken.has(i) && !looks.some((o) => o.suit === i)) : l.suit;
+    if (l.extras?.suit && !taken.has(l.extras.suit)) {
+      taken.add(l.extras.suit);
+      return l;
+    }
+    // the second one with the same extra wears his normal suit
+    const { extras: _, ...plain } = l;
+    const suit = taken.has(l.suit) ? basic.findIndex((_, i) => !taken.has(i) && !looks.some((o) => worn(o) === i)) : l.suit;
     const free = suit >= 0 ? suit : basic.findIndex((_, i) => !taken.has(i));
     taken.add(free);
-    return { ...l, suit: Math.max(0, free) };
+    return { ...plain, suit: Math.max(0, free) };
   });
 }

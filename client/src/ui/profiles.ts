@@ -2,6 +2,7 @@ import { GEAR, MAX_PROFILES, medalPoints, NAME_LENGTH, seatLook, cleanName, type
 import { fetchProfiles, removeProfile, storeProfile } from '../net/api';
 import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
+import { extraSwatches, wearExtra, wornExtras } from './extras';
 import { html } from './html';
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -18,10 +19,10 @@ export function showProfiles(app: App, notice = '') {
       <p class="hint">Name, Anzug und Medaillen für jeden Spieler. In der Lobby wählt man sein Profil. Medaillen schalten Anzüge, Helme und Ski frei.</p>
       ${notice ? html`<div class="notice">${notice}</div>` : ''}
       <div class="tracks">
-        ${list.map((p) => html`<button class="track-pick" data-a="edit" data-id="${p.id}"><b><i class="dot" style="background:${cssColor(suitColor(p.look))}"></i> ${p.name}</b><span>${medalIcons(p)}</span><small>${p.help ? 'mit Hilfe' : ''}</small></button>`)}
+        ${list.map((p) => html`<button class="track-pick" data-a="edit" data-id="${p.id}"><b><i class="dot" style="background:${cssColor(suitColor({ ...p.look, extras: wornExtras(p.id) }))}"></i> ${p.name}</b><span>${medalIcons(p)}</span><small>${p.help ? 'mit Hilfe' : ''}</small></button>`)}
         ${list.length < MAX_PROFILES ? html`<button class="track-pick" data-a="new" autofocus><b>+ Neues Profil</b><span>Für jedes Familienmitglied eines.</span></button>` : ''}
       </div>
-      <div class="row"><button data-a="back">Zurück</button><button data-a="load">Vom Server holen</button></div>
+      <div class="row"><button data-a="back">Zurück</button>${app.profileSync.active ? '' : html`<button data-a="load">Vom Server holen</button>`}</div>
     </div>`);
   app.bind({
     back: () => app.showMain(),
@@ -74,8 +75,8 @@ const GEAR_LABEL = { suit: 'Anzug', helmet: 'Helm', ski: 'Ski' } as const;
 function editProfile(app: App, p: Profile, notice = '', confirm = false) {
   const points = medalPoints(p);
   const row = (k: 'suit' | 'helmet' | 'ski') => html`<div class="gear"><span>${GEAR_LABEL[k]}</span>${GEAR[k].map((g, i) =>
-    html`<button class="swatch ${p.look[k] === i ? 'sel' : ''} ${g.pattern ?? ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
-      title="${g.need > points ? `${g.name}: ab ${g.need} Medaillenpunkten` : g.name}" aria-label="${GEAR_LABEL[k]} ${g.name}" ${g.need > points ? html`disabled` : ''}>${g.need > points ? '🔒' : ''}</button>`)}</div>`;
+    html`<button class="swatch ${p.look[k] === i && !(k === 'suit' && wornExtras(p.id)?.suit) ? 'sel' : ''} ${g.pattern ?? ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
+      title="${g.need > points ? `${g.name}: ab ${g.need} Medaillenpunkten` : g.name}" aria-label="${GEAR_LABEL[k]} ${g.name}" ${g.need > points ? html`disabled` : ''}>${g.need > points ? '🔒' : ''}</button>`)}${k === 'suit' ? extraSwatches(p.id, k) : ''}</div>`;
   app.setScreen('profile-edit', html`
     <div class="menu panel wide">
       <h2>Profil</h2>
@@ -88,22 +89,31 @@ function editProfile(app: App, p: Profile, notice = '', confirm = false) {
       <p>${medalIcons(p)} · <b>${points}</b> Medaillenpunkte <span class="hint">(Gold 3, Silber 2, Bronze 1 pro Piste und Disziplin)</span></p>
       <div class="row">
         <button data-a="back" autofocus>Fertig</button>
-        <button data-a="store" title="Damit es auch auf anderen Geräten zur Wahl steht">Auf dem Server sichern</button>
+        ${app.profileSync.active ? '' : html`<button data-a="store" title="Damit es auch auf anderen Geräten zur Wahl steht">Auf dem Server sichern</button>`}
         <button data-a="delete">${confirm ? 'Wirklich löschen?' : 'Löschen'}</button>
       </div>
     </div>`);
+  const wear = (slot: string, item: string | null) => {
+    const show = (text = '') => app.screen === 'profile-edit' && editProfile(app, p, text);
+    wearExtra(p.id, slot, item).then(() => show(), (e: Error) => show(e.message));
+  };
   const change = (fn: (el: HTMLElement) => void) => (el: HTMLElement) => {
     fn(el);
     app.savePrefs();
     editProfile(app, p);
   };
   app.bind({
-    back: () => showProfiles(app),
+    back: () => app.showProfiles(),
     name: (el) => {
       p.name = cleanName((el as HTMLInputElement).value) || p.name;
       app.savePrefs();
     },
-    gear: change((el) => (p.look[el.dataset.k as 'suit' | 'helmet' | 'ski'] = Number(el.dataset.i))),
+    gear: change((el) => {
+      p.look[el.dataset.k as 'suit' | 'helmet' | 'ski'] = Number(el.dataset.i);
+      // the normal suit again instead of the extra
+      if (el.dataset.k === 'suit' && wornExtras(p.id)?.suit) wear('suit', null);
+    }),
+    extra: (el) => wear(el.dataset.slot!, el.dataset.id!),
     big: change(() => (p.look.small = false)),
     small: change(() => (p.look.small = true)),
     female: change(() => (p.look.female = true)),

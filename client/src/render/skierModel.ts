@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GEAR, seatLook, type Look, type Vec3 } from '@spidi-ski/shared';
+import { GEAR, seatLook, suitOf, type Look, type Vec3 } from '@spidi-ski/shared';
 import { graphics } from '../renderer';
 import { PISTE_LIFT } from './pisteGeometry';
 import { buildBody, type BodyGeometry } from './skierBody';
@@ -18,7 +18,7 @@ const _c = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
 /** Colour a player is recognised by: his suit. */
-export const suitColor = (look: Look) => GEAR.suit[look.suit].color;
+export const suitColor = (look: Look) => suitOf(look).color;
 /** the braid turns up this far in a full tuck (radians) */
 const BRAID_TUCK = 0.75;
 /** size of the small figure (children) */
@@ -53,8 +53,26 @@ vec3 cheese(vec3 suit, vec3 at) {
   return mix(mix(suit, suit * vec3(0.62, 0.3, 0.12), hole), suit * vec3(1.0, 0.95, 0.9) + 0.06, rim * 0.7);
 }`;
 
+/**
+ * Flyer suit (from Spidi Flight): white wings on the arms, rows of feathers from the shoulder to the glove.
+ * In the frame of the chest the arms of the body lie sideways (x) and above the legs, which stay plain.
+ */
+const WINGS = `
+vec3 wings(vec3 suit, vec3 at) {
+  float side = abs(at.x), row = side / 0.075, n = floor(row), f = fract(row);
+  // every other row lies half a feather further
+  float across = fract((at.y + at.z) / 0.07 + 0.5 * mod(n, 2.0)) - 0.5;
+  // round tip at the outer end of each feather
+  float w = max(fwidth(row), 1e-3), tip = f - 1.0 + 2.0 * across * across;
+  float line = 1.0 - smoothstep(0.07, 0.07 + 2.0 * w, abs(tip));
+  vec3 feather = mix(vec3(0.95, 0.98, 1.0), suit * 0.6, line);
+  float area = smoothstep(-0.004, 0.004, side - 0.19) * smoothstep(-0.004, 0.004, at.y - 0.02);
+  return mix(suit, feather, area);
+}`;
+const PATTERN = { cheese: CHEESE, wings: WINGS };
+
 /** Race suit: colours are cut out per pixel from the paint fields of the body, so their borders are crisp. */
-function suitMaterial(c: GearColors, bib: THREE.Texture | null, pattern?: 'cheese') {
+function suitMaterial(c: GearColors, bib: THREE.Texture | null, pattern?: 'cheese' | 'wings') {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSuit: { value: c.suit }, uDark: { value: c.dark }, uLight: { value: c.light }, uBib: { value: bib } });
@@ -67,11 +85,11 @@ varying vec4 vPaint;
 varying vec3 vChest;
 uniform vec3 uSuit, uDark, uLight;
 uniform sampler2D uBib;
-${pattern ? CHEESE : ''}
+${pattern ? PATTERN[pattern] : ''}
 float area(float f) { float w = max(fwidth(f), 1e-4); return smoothstep(-w, w, f); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
-  vec3 col = ${pattern ? 'cheese(uSuit, vChest)' : 'uSuit'};
+  vec3 col = ${pattern ? `${pattern}(uSuit, vChest)` : 'uSuit'};
   col = mix(col, uDark, area(vPaint.y));
   col = mix(col, uLight, area(vPaint.x));
   ${bib ? `// start number on chest and back
@@ -138,7 +156,7 @@ export class SkierModel {
     const host = outfit === 'host';
     this.bib = host ? null : bibTexture(number, color);
     const { geometry, inverses } = sharedBody(look.female);
-    const skin = new THREE.SkinnedMesh(geometry, own(suitMaterial(colors, this.bib, GEAR.suit[look.suit].pattern)));
+    const skin = new THREE.SkinnedMesh(geometry, own(suitMaterial(colors, this.bib, suitOf(look).pattern)));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
     this.figure.add(...this.bones, skin);
     skin.bind(this.skeleton, new THREE.Matrix4());
