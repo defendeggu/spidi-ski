@@ -2,7 +2,7 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [1.19.0] – Unveröffentlicht · Extras aus den anderen Spidi-Spielen
+## [1.19.0] – 2027-01-01 · Extras aus den anderen Spidi-Spielen
 
 ### Neu
 - **Verbindung zum Spidi Hub**, freiwillig und nur mit Docker: Erfolge in den anderen Spidi-Spielen geben hier Extras. Drei Landungen in Spidi Flight schalten den Anzug **«Flieger»** frei, himmelblau mit Flügeln auf den Armen. Ohne Hub ändert sich nichts, die Windows- und die Android-App bleiben ohne Extras.
