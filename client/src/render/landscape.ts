@@ -3,7 +3,7 @@ import type { Track } from '@spidi-ski/shared';
 import { fallDirection, mountainHeight, smooth } from './landscapeShape';
 import { graphics } from '../renderer';
 import type { Atmosphere } from './atmosphere';
-import { NOISE_GLSL, noiseTexture } from './noiseTexture';
+import { NOISE_GLSL, noiseTexture } from '../kit/noiseTexture';
 
 /** how far the landscape reaches from the middle of the piste (m) */
 const REACH = 6800;
