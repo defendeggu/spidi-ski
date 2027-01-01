@@ -61,7 +61,10 @@ export const MAX_PROFILES = 50;
 export const seatLook = (seat: number): Look => ({ suit: seat % basic.length, helmet: seat % basic.length, ski: seat % basic.length, small: false, female: false });
 
 /** The suit somebody wears: an extra, or the one from GEAR. */
-export const suitOf = (l: Look): Pick<GearItem, 'name' | 'color' | 'pattern'> => EXTRAS[l.extras?.suit ?? ''] ?? GEAR.suit[l.suit];
+export function suitOf(l: Look): Pick<GearItem, 'name' | 'color' | 'pattern'> {
+  const x = EXTRAS[l.extras?.suit ?? ''];
+  return x?.pattern === 'wings' ? { name: x.name, color: x.color, pattern: x.pattern } : GEAR.suit[l.suit];
+}
 
 /** Name as it is shown, with the favourite badge. */
 export const shownName = (p: { name: string; look: Look }) => withEmblem(p.name, p.look.extras?.emblem);
@@ -119,10 +122,10 @@ export function distinctLooks(looks: readonly Look[]): Look[] {
       return l;
     }
     // the second one with the same extra wears his normal suit
-    const { extras, ...plain } = l, emblem = extras?.emblem;
+    const { extras, ...plain } = l, { suit: _, ...rest } = extras ?? {};
     const suit = taken.has(l.suit) ? basic.findIndex((_, i) => !taken.has(i) && !looks.some((o) => worn(o) === i)) : l.suit;
     const free = suit >= 0 ? suit : basic.findIndex((_, i) => !taken.has(i));
     taken.add(free);
-    return { ...plain, suit: Math.max(0, free), ...(emblem && { extras: { emblem } }) };
+    return { ...plain, suit: Math.max(0, free), ...(Object.keys(rest).length && { extras: rest }) };
   });
 }

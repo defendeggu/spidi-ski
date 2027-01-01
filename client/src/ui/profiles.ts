@@ -75,8 +75,8 @@ const GEAR_LABEL = { suit: 'Anzug', helmet: 'Helm', ski: 'Ski' } as const;
 function editProfile(app: App, p: Profile, notice = '', confirm = false) {
   const points = medalPoints(p);
   const row = (k: 'suit' | 'helmet' | 'ski') => html`<div class="gear"><span>${GEAR_LABEL[k]}</span>${GEAR[k].map((g, i) =>
-    html`<button class="swatch ${p.look[k] === i && !(k === 'suit' && wornExtras(p.id)?.suit) ? 'sel' : ''} ${g.pattern ?? ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
-      title="${g.need > points ? `${g.name}: ab ${g.need} Medaillenpunkten` : g.name}" aria-label="${GEAR_LABEL[k]} ${g.name}" ${g.need > points ? html`disabled` : ''}>${g.need > points ? '🔒' : ''}</button>`)}${k === 'suit' ? extraSwatches(p.id, k) : ''}</div>`;
+    html`<button class="swatch ${p.look[k] === i && !(k !== 'helmet' && wornExtras(p.id)?.[k]) ? 'sel' : ''} ${g.pattern ?? ''}" style="background:${cssColor(g.color)}" data-a="gear" data-k="${k}" data-i="${i}"
+      title="${g.need > points ? `${g.name}: ab ${g.need} Medaillenpunkten` : g.name}" aria-label="${GEAR_LABEL[k]} ${g.name}" ${g.need > points ? html`disabled` : ''}>${g.need > points ? '🔒' : ''}</button>`)}${k === 'helmet' ? '' : extraSwatches(p.id, k)}</div>`;
   app.setScreen('profile-edit', html`
     <div class="menu panel wide">
       <h2>Profil</h2>
@@ -110,9 +110,10 @@ function editProfile(app: App, p: Profile, notice = '', confirm = false) {
       app.savePrefs();
     },
     gear: change((el) => {
-      p.look[el.dataset.k as 'suit' | 'helmet' | 'ski'] = Number(el.dataset.i);
-      // the normal suit again instead of the extra
-      if (el.dataset.k === 'suit' && wornExtras(p.id)?.suit) wear('suit', null);
+      const k = el.dataset.k as 'suit' | 'helmet' | 'ski';
+      p.look[k] = Number(el.dataset.i);
+      // the normal gear again instead of the extra
+      if (k !== 'helmet' && wornExtras(p.id)?.[k]) wear(k, null);
     }),
     extra: (el) => wear(el.dataset.slot!, el.dataset.id!),
     big: change(() => (p.look.small = false)),

@@ -35,7 +35,7 @@ export class Backdrop {
       this.view.showStart(0, 1);
       this.sim = new Sim(def);
       this.sim.place(0, BACKDROP_S);
-      this.model = new SkierModel(this.figure ? parseLook(Object.fromEntries([...new URLSearchParams(location.search)].map(([k, v]) => [k, k === 'extras' ? { suit: v } : v === 'true' || Number(v)]))) : undefined, 1, /[?&]schlitten=1\b/.test(location.search) ? 'sled' : 'race');
+      this.model = new SkierModel(this.figure ? parseLook(Object.fromEntries([...new URLSearchParams(location.search)].map(([k, v]) => [k, k === 'extras' ? { suit: v, ski: v } : v === 'true' || Number(v)]))) : undefined, 1, /[?&]schlitten=1\b/.test(location.search) ? 'sled' : 'race');
       this.view.scene.add(this.model.group);
       const sk = this.sim.skiers[0];
       this.cam = new ChaseCamera({ pos: sk.pos, vel: sk.vel, heading: sk.heading, tuck: 0 });

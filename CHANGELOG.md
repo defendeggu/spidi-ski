@@ -4,6 +4,11 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 
 ## [Unveröffentlicht]
 
+## [1.21.0] – 2027-01-01 · Ski mit Zielflagge
+
+### Neu
+- **Ski mit Zielflaggen-Muster** aus Spidi Race: für drei verschiedene Strecken. Zu wählen im Profil bei den Ski, sie passen zu jedem Anzug. Nur mit Docker und verbundenem Spidi Hub, sie ändern nur das Aussehen.
+
 ## [1.20.0] – 2027-01-01 · Badges über alle Spidi-Spiele
 
 ### Neu

@@ -1,4 +1,4 @@
-import { EXTRAS, parseExtras, type Extras } from '@spidi-ski/shared';
+import { EXTRAS, parseExtras, type Extra, type Extras } from '@spidi-ski/shared';
 // types only, nothing of the server gets into the client
 import type { LinkedPlayer, SpidiState } from '../../../server/src/spidiTypes';
 import { html, type SafeHtml } from './html';
@@ -41,8 +41,9 @@ const playerOf = (profile: string): LinkedPlayer | undefined => (state.on ? stat
 /** What a profile wears over its normal gear. */
 export function wornExtras(profile: string): Extras | undefined {
   if (!LINK || !state.on) return undefined;
-  const p = playerOf(profile), suit = state.looks[profile]?.suit;
-  return parseExtras({ suit: p?.items.some((x) => x.item === suit) ? suit : undefined, emblem: p?.emblem?.icon });
+  const p = playerOf(profile), look = state.looks[profile] ?? {};
+  const earned = (slot: Extra['slot']) => (p?.items.some((x) => x.item === look[slot]) ? look[slot] : undefined);
+  return parseExtras({ suit: earned('suit'), ski: earned('ski'), emblem: p?.emblem?.icon });
 }
 
 export async function wearExtra(profile: string, slot: string, item: string | null) {
@@ -54,7 +55,7 @@ export const progress = (steps: readonly { value: number; min: number }[]) =>
   steps.map(({ value, min }) => (min <= 5 ? '●'.repeat(Math.min(value, min)) + '○'.repeat(Math.max(0, min - value)) : `${Math.min(value, min)}/${min}`)).join(' + ');
 
 /** Swatches for the extras of a slot; those still to be earned are grey and show how far it is. */
-export function extraSwatches(profile: string, slot: 'suit'): SafeHtml | '' {
+export function extraSwatches(profile: string, slot: Extra['slot']): SafeHtml | '' {
   const p = LINK && playerOf(profile);
   if (!p) return '';
   const worn = wornExtras(profile)?.[slot], fits = (x: { item: string }) => Object.hasOwn(EXTRAS, x.item) && EXTRAS[x.item].slot === slot;
@@ -89,7 +90,7 @@ export function newExtras(profiles: readonly { id: string; name: string }[]): st
     for (const x of playerOf(id)?.items ?? []) {
       if (!Object.hasOwn(EXTRAS, x.item) || known.has(`${id}:${x.item}`)) continue;
       known.add(`${id}:${x.item}`);
-      texts.push(`🎁 Aus ${x.from.map((g) => GAMES[g]?.name ?? g).join(' und ') || 'den Spidi-Spielen'}: ${x.title}. ${name} hat jetzt den Anzug «${EXTRAS[x.item].name}», zu finden unter Profile.`);
+      texts.push(`🎁 Aus ${x.from.map((g) => GAMES[g]?.name ?? g).join(' und ') || 'den Spidi-Spielen'}: ${x.title}. ${name} hat jetzt ${EXTRAS[x.item].slot === 'ski' ? 'die Ski' : 'den Anzug'} «${EXTRAS[x.item].name}», zu finden unter Profile.`);
     }
   }
   try {

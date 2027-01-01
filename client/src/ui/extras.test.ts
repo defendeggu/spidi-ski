@@ -59,3 +59,14 @@ it('shows small goals as points and big ones as numbers', async () => {
   const { progress } = await load(true);
   expect([progress([{ value: 7, min: 3 }]), progress([{ value: 4, min: 25 }])]).toEqual(['●●●', '4/25']);
 });
+
+it('wears skis and suit at the same time', async () => {
+  const flag = { item: 'ski-zielflagge', title: 'Drei Strecken', from: ['race'] };
+  (answer.players[0].items as object[]).push(flag);
+  answer.looks.aaaaaaaa = { suit: 'suit-flieger', ski: 'ski-zielflagge' } as never;
+  const x = await load(true);
+  expect(x.wornExtras('aaaaaaaa')).toEqual({ suit: 'suit-flieger', ski: 'ski-zielflagge' });
+  expect(String(x.extraSwatches('aaaaaaaa', 'ski'))).toContain('swatch flag sel');
+  expect(String(x.extraSwatches('aaaaaaaa', 'suit'))).not.toContain('zielflagge');
+  expect(x.newExtras([{ id: 'aaaaaaaa', name: 'Anna' }])[1]).toContain('🎁 Aus Spidi Race: Drei Strecken. Anna hat jetzt die Ski «Zielflagge»');
+});

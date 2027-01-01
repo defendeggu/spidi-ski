@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildBody } from './skierBody';
 import { poseSled, SEAT_Y } from './sledPose';
+import { skiGeometry } from './skierGear';
 import { BODY, BONES, poseSkier, solveLimb, type SkierPose } from './skierPose';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -105,4 +106,17 @@ describe('body surface', () => {
     const w = geometry.getAttribute('skinWeight');
     for (let i = 0; i < w.count; i++) expect(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i)).toBeCloseTo(1, 4);
   });
+});
+
+it('the chequered ski has the same shape and two clean colours on top', () => {
+  const colors = { suit: new THREE.Color(0xff0000), dark: new THREE.Color(0), light: new THREE.Color(1, 1, 1) };
+  const plain = skiGeometry(colors), flag = skiGeometry(colors, true);
+  expect(flag.attributes.position.array).toEqual(plain.attributes.position.array);
+  const c = flag.attributes.color.array as Float32Array, seen = { 0: 0, 1: 0 };
+  // no cell fades from one colour into the other, and nothing of the normal colour is left
+  for (let i = 0; i < c.length; i += 18) {
+    expect(new Set(c.slice(i, i + 18)).size).toBe(1);
+    seen[c[i] as 0 | 1]++;
+  }
+  expect(seen[1]).toBe(60);
 });
