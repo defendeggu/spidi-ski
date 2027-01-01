@@ -1,8 +1,7 @@
+// Spidi Kit | loft 1.0.0 | sha256 b8269c9127358358762b005284d3731e5d7f13deca48bcb48208d0fbda28745b | copy: change it in spidi-kit, or run "kit publish" afterwards
 import * as THREE from 'three';
 
-/** Building blocks of the helicopter, from Spidi Flight: smooth fuselages and real wing profiles instead of boxes. */
-
-/** One cross-section of a fuselage at the place z along the machine (m). */
+/** Building blocks of the aircraft: smooth fuselages and real wing profiles instead of boxes. */
 export interface Station {
   z: number;
   /** half width, top and bottom */
@@ -15,6 +14,22 @@ export interface Station {
   /** height of the widest place (0 bottom, 1 top) and width of the roof as a share of it */
   mid: number;
   roof: number;
+}
+
+/** Share of the usual number of steps in all curves: fewer in low graphics and for the many parked aircraft. */
+let fine = 1;
+const steps = (n: number, least: number) => Math.max(Math.min(n, least), Math.round(n * fine));
+/** Set once by the game, before anything is built: 1 = all steps, 0.5 = half of them. */
+export const setDetail = (share: number) => void (fine = share);
+/** What is built inside gets at most half the steps. */
+export function coarse<T>(build: () => T): T {
+  const before = fine;
+  fine = Math.min(fine, 0.5);
+  try {
+    return build();
+  } finally {
+    fine = before;
+  }
 }
 
 type Shape = Partial<Pick<Station, 'n' | 'nb' | 'mid' | 'roof'>>;
@@ -33,7 +48,7 @@ export function smoothStations(st: Station[], per = 5): Station[] {
     return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
   };
   for (let i = 0; i < st.length - 1; i++) {
-    const b = st[i], c = st[i + 1], h = c.z - b.z, n = h < 0.06 ? 1 : per;
+    const b = st[i], c = st[i + 1], h = c.z - b.z, n = h < 0.06 ? 1 : steps(per, 2);
     for (let k = 0; k < n; k++) {
       const t = k / n, t2 = t * t, t3 = t2 * t, q = { z: b.z + h * t } as Station;
       for (const key of KEYS) {
@@ -109,7 +124,8 @@ export function extent(st: Station[], round: [number, number]) {
 }
 
 /** Fuselage with rounded ends, faces outwards; the texture is projected from the side. */
-export function fuselage(st: Station[], round: [number, number] = [0.12, 0.04], n = 36) {
+export function fuselage(st: Station[], round: [number, number] = [0.12, 0.04], around = 36) {
+  const n = steps(around, 12);
   const { z0, z1, lo, hi } = extent(st, round), rings: number[][][] = [], uvs: number[][][] = [];
   const ring = (s: Station, k: number, z: number) => {
     const p = section(s, n, k);
@@ -137,21 +153,53 @@ export interface Rib {
 const naca = (c: number) => 5 * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c ** 3 - 0.1036 * c ** 4);
 const camberLine = (c: number, m: number) => (c < 0.4 ? (m / 0.16) * (0.8 * c - c * c) : (m / 0.36) * (0.2 + 0.8 * c - c * c));
 
-/** Lifting surface or rotor blade, built along x with y up and z back: upper and lower side. */
-export function wing(ribs: Rib[], camber = 0) {
-  const n = 11, side = (s: 1 | -1) => strips(ribs.map((r) => Array.from({ length: n + 1 }, (_, i) => {
-    // more points at the round leading edge
-    const c = (i / n) ** 2;
+/** Share of the chord, fixed or different from rib to rib (straight hinge line on a tapered surface). */
+export type Cut = number | ((r: Rib) => number);
+const share = (c: Cut, r: Rib) => (typeof c === 'number' ? c : c(r));
+/** The cut along a straight hinge line at z(at). */
+export const hingeAt = (z: (at: number) => number): Cut => (r) => Math.max(0.03, Math.min(0.97, (z(r.at) - r.le) / r.chord));
+
+/**
+ * Lifting surface between the shares c0 and c1 of the chord (fixed part, or a control surface behind it).
+ * Built along x with y up and z back. Upper and lower side are returned apart, so they can be painted differently.
+ */
+export function wing(ribs: Rib[], c0: Cut, c1: Cut, camber: number, uv: (x: number, z: number) => [number, number] = () => [0, 0]) {
+  const n = steps(11, 5), front = c0 === 0, side = (s: 1 | -1) => {
+    const rings = ribs.map((r) => Array.from({ length: n + 1 }, (_, i) => {
+      // more points at the round leading edge
+      const a = share(c0, r), t = i / n, c = a + (share(c1, r) - a) * (front ? t * t : t);
+      return [r.at, r.y + (camberLine(c, camber) + s * naca(c) * r.thick) * r.chord, r.le + c * r.chord];
+    }));
+    return strips(rings, rings.map((ring) => ring.map(([x, , z]) => uv(x, z))));
+  };
+  const upper = side(1), lower = turned(side(-1));
+  if (front) {
+    const a = upper.attributes.normal as THREE.BufferAttribute, b = lower.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let r = 0; r < ribs.length; r++) {
+      const i = r * (n + 1);
+      v.fromBufferAttribute(a, i).add(w.fromBufferAttribute(b, i)).normalize();
+      a.setXYZ(i, v.x, v.y, v.z);
+      b.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  // front wall of a control surface
+  const wall = front ? null : strips([1, -1].map((s) => ribs.map((r) => {
+    const c = share(c0, r);
     return [r.at, r.y + (camberLine(c, camber) + s * naca(c) * r.thick) * r.chord, r.le + c * r.chord];
   })), null);
-  const upper = side(1), lower = turned(side(-1)), a = upper.attributes.normal as THREE.BufferAttribute, b = lower.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3(), w = new THREE.Vector3();
-  // round over the leading edge
-  for (let i = 0; i < a.count; i += n + 1) {
-    v.fromBufferAttribute(a, i).add(w.fromBufferAttribute(b, i)).normalize();
-    a.setXYZ(i, v.x, v.y, v.z);
-    b.setXYZ(i, v.x, v.y, v.z);
-  }
-  return [upper, lower];
+  return { upper, lower, wall };
+}
+
+/** Closes the cut end of a wing part. */
+export function endCap(r: Rib, c0: Cut, c1: Cut, camber: number) {
+  const edge = wing([r, { ...r, at: r.at + 1e-4 }], c0, c1, camber), up = edge.upper.attributes.position, lo = edge.lower.attributes.position, n = up.count / 2, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i < n; i++) pos.push(up.getX(i), up.getY(i), up.getZ(i), lo.getX(i), lo.getY(i), lo.getZ(i));
+  for (let i = 0; i + 1 < n; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Row of a plan view: distance from the middle, leading edge, trailing edge, thickness, height. */
@@ -171,8 +219,20 @@ export function planform(rows: Row[], o: { thick?: number; dihedral?: number; ro
   return xs.filter((x, i) => i === 0 || x - xs[i - 1] > 1e-3).map(at);
 }
 
+/** The same ribs on both sides, from tip to tip. */
+export const both = (half: Rib[]): Rib[] => [...half.filter((r) => r.at > 0).reverse().map((r) => ({ ...r, at: -r.at })), ...half];
 /** One half on the side s, in the order along x. */
 export const onSide = (half: Rib[], s: number): Rib[] => (s > 0 ? half : half.map((r) => ({ ...r, at: -r.at })).reverse());
+
+/** Interpolates ribs at x (for control surfaces that cover a part of the span). */
+export function ribAt(ribs: Rib[], x: number): Rib {
+  let i = ribs.findIndex((r) => r.at >= x);
+  if (i < 1) i = i === 0 ? 1 : ribs.length - 1;
+  const a = ribs[i - 1], b = ribs[i], t = (x - a.at) / (b.at - a.at), mix = (p: number, q: number) => p + (q - p) * t;
+  return { at: x, le: mix(a.le, b.le), chord: mix(a.chord, b.chord), thick: mix(a.thick, b.thick), y: mix(a.y, b.y) };
+}
+/** The ribs between two places. */
+export const between = (ribs: Rib[], from: number, to: number): Rib[] => [ribAt(ribs, from), ...ribs.filter((r) => r.at > from + 0.01 && r.at < to - 0.01), ribAt(ribs, to)];
 
 /** Rod between two points; `flat` stretches its section along the flight direction (a fairing). */
 export function rod(a: [number, number, number], b: [number, number, number], r: number, flat = 1, r2 = r) {
@@ -185,4 +245,4 @@ export function rod(a: [number, number, number], b: [number, number, number], r:
 }
 
 /** Body of revolution along the flight direction from [radius, z] pairs. */
-export const turnedBody = (pts: [number, number][], seg = 24) => new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, -z)).reverse(), seg).rotateX(-Math.PI / 2);
+export const turnedBody = (pts: [number, number][], seg = 24) => new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, -z)).reverse(), steps(seg, 10)).rotateX(-Math.PI / 2);

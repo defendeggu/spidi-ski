@@ -52,9 +52,9 @@ describe('rescue helicopter', () => {
   });
 
   it('fuselage and wings face outwards', async () => {
-    const { S, fuselage, planform, wing } = await import('./loft');
+    const { S, fuselage, planform, wing } = await import('../kit/loft');
     expect(volume(fuselage([S(-1, 1, 1, -1), S(1, 1, 1, -1)]))).toBeGreaterThan(5);
-    const [upper, lower] = wing(planform([[0, 0, 1], [3, 0, 1]])), up = (g: THREE.BufferGeometry) => g.attributes.normal.getY(5);
+    const { upper, lower } = wing(planform([[0, 0, 1], [3, 0, 1]]), 0, 1, 0), up = (g: THREE.BufferGeometry) => g.attributes.normal.getY(5);
     expect(up(upper)).toBeGreaterThan(0.9);
     expect(up(lower)).toBeLessThan(-0.9);
   });
