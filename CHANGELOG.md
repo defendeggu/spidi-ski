@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Intern
+- Android-Probelauf: Nach einem Hänger von adb wartet das Testskript, bis das Gerät wieder antwortet, und macht erst dann den zweiten Versuch.
+
 ## [1.19.0] – 2027-01-01 · Extras aus den anderen Spidi-Spielen
 
 ### Neu
