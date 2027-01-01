@@ -42,6 +42,8 @@ export interface AppOptions {
   dataDir: string;
   /** offer to keep player profiles on the server */
   profiles?: boolean;
+  /** the devices keep their profiles in step with the server on their own (Docker) */
+  syncProfiles?: boolean;
   /** addresses of the own reverse proxy, whose X-Forwarded-For is believed */
   trustProxy?: string[];
   /** update from the credits (Docker only) */
@@ -52,8 +54,8 @@ export interface AppOptions {
  * HTTP server (static client, health check) and the WebSocket of the network mode at /ws; not yet
  * listening. Taken from Spidi Race / Spidi Run.
  */
-export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [], update }: AppOptions) {
-  const api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy), update });
+export function createApp({ staticDir, dataDir, profiles = true, syncProfiles, trustProxy = [], update }: AppOptions) {
+  const api = createApi({ dataDir, profiles, syncProfiles, ip: (req) => clientIp(req, trustProxy), update });
 
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     let file = normalize(join(staticDir, pathname));

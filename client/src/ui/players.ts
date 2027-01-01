@@ -2,13 +2,15 @@ import { medalFor, medalPoints, seatLook, GEAR, type Discipline, type GearItem, 
 import { cheats, ODI } from '../cheats';
 import type { PlayerSetup, RunResult } from '../game';
 import type { Seats } from '../input/seats';
+import { wornExtras } from './extras';
 import type { Prefs } from './prefs';
 
 /** Name, look and help of a seat: from its profile, or as a guest. */
 export function seatPlayer(prefs: Prefs, seat: number): { name: string; look: Look; help: boolean; profile?: string; ace?: boolean } {
   if (cheats.odi && prefs.seatProfile[seat] === ODI.id) return { name: ODI.name, look: ODI.look, help: prefs.help[seat], ace: true };
   const p = prefs.profiles.find((x) => x.id === prefs.seatProfile[seat]);
-  return p ? { name: p.name, look: p.look, help: prefs.help[seat], profile: p.id } : { name: prefs.names[seat], look: seatLook(seat), help: prefs.help[seat] };
+  const extras = p && wornExtras(p.id);
+  return p ? { name: p.name, look: extras ? { ...p.look, extras } : p.look, help: prefs.help[seat], profile: p.id } : { name: prefs.names[seat], look: seatLook(seat), help: prefs.help[seat] };
 }
 
 /** The players of this device; without a lobby (`?race=`) one with the keyboard, the first gamepad and touch. */

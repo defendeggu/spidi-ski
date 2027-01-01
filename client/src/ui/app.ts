@@ -22,7 +22,9 @@ import { award, seatedPlayers, type Award } from './players';
 import { showProfiles } from './profiles';
 import { serverFailed } from '../android';
 import { showServer } from './server';
+import { newExtras, refreshExtras } from './extras';
 import { DEFAULT_PREFS, savePrefs } from './prefs';
+import { ProfileSync } from './profileSync';
 
 const RESULT_SCREENS = new Set(['results', 'cup', 'net-results']);
 
@@ -44,6 +46,8 @@ export class App {
   private cup: Cup | null = null;
   /** who plays on this device (lobby, concept 5.4); kept between races */
   readonly seats = new Seats();
+
+  readonly profileSync = new ProfileSync();
 
   constructor() {
     const unlock = () => audio.unlock();
@@ -106,11 +110,24 @@ export class App {
   showMain(notice = '') {
     this.cup = null;
     showMain(this, notice);
+    void this.catchUp('main').then(() => {
+      // never over another message
+      const news = this.screen === 'main' && !notice ? newExtras(this.prefs.profiles) : [];
+      if (news.length) showMain(this, news.join(' '));
+    });
+  }
+  /** Profiles and extras from the server, in the background; true if `screen` is still open and out of date. */
+  async catchUp(screen: string) {
+    const [profiles, extras] = await Promise.all([this.profileSync.run(this.prefs, () => this.savePrefs()), refreshExtras()]);
+    return (profiles || extras) && this.screen === screen;
   }
   showBoard() { showBoard(this); }
   /** list of the fun park, back to its entrance */
   showParkBoard() { showParkBoard(this, () => this.showFunpark()); }
-  showProfiles() { showProfiles(this); }
+  showProfiles() {
+    showProfiles(this);
+    void this.catchUp('profiles').then((news) => news && showProfiles(this));
+  }
   showControls() { showControls(this); }
   showCredits() { showCredits(this); }
   /** Android app only */
@@ -278,6 +295,7 @@ export class App {
     if (!this.debug) {
       awards = ranked.map((r) => award(this.prefs.profiles, track, discipline, r));
       this.savePrefs();
+      if (awards.some((a) => a.medal)) void this.profileSync.run(this.prefs, () => this.savePrefs());
       // the children's help never sets a best time
       const best = order.find((i) => counts(results[i]));
       if (best !== undefined) {

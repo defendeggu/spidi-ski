@@ -7,6 +7,8 @@ COPY client/package.json client/
 COPY server/package.json server/
 RUN npm ci --no-audit --no-fund
 COPY . .
+# Oberfläche für Extras aus den anderen Spidi-Spielen: nur im Docker-Image, nie in den Apps
+ENV SPIDI_LINK=1
 RUN npm run typecheck && npm test && npm run build
 
 # --- runtime stage: plain Node, no node_modules needed (server is a single bundle)

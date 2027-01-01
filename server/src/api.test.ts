@@ -212,6 +212,40 @@ describe('profiles on the server (concept 6.4)', () => {
     expect(existsSync(join(dir, 'data', 'profiles.json'))).toBe(true);
   });
 
+  it('keeps the better medals of two devices', async () => {
+    const [x, y] = ['lauberhorn:abfahrt', 'streif:abfahrt'];
+    await send('/api/profiles', { ...p, medals: { [x]: 3 } });
+    await send('/api/profiles', { ...p, name: 'Mia 3', medals: { [x]: 1, [y]: 2 } });
+    expect(app.api.profiles()).toMatchObject([{ name: 'Mia 3', medals: { [x]: 3, [y]: 2 } }]);
+    await send('/api/profiles', { id: p.id }, {}, 'DELETE');
+  });
+
+  it('copies the old file once before the devices begin to merge', () => {
+    const dataDir = mkdtempSync(join(dir, 'abgleich-')), file = join(dataDir, 'profiles.json');
+    writeFileSync(file, '[1]');
+    createApp({ staticDir: dir, dataDir }).hub.close();
+    expect(existsSync(`${file}.vor-abgleich`)).toBe(false);
+    createApp({ staticDir: dir, dataDir, syncProfiles: true }).hub.close();
+    writeFileSync(file, '[2]');
+    createApp({ staticDir: dir, dataDir, syncProfiles: true }).hub.close();
+    expect(readFileSync(`${file}.vor-abgleich`, 'utf8')).toBe('[1]');
+  });
+
+  it('knows extras only with a hub, and never for the apps', async () => {
+    const get = (agent = 'Firefox') => fetch(`${base}/api/spidi`, { headers: { 'user-agent': agent } }).then((r) => r.json());
+    const look = { profile: p.id, slot: 'suit', item: 'suit-flieger' };
+    expect(await get()).toEqual({ on: false });
+    expect((await send('/api/spidi/look', look)).status).toBe(404);
+    let earned = false;
+    app.api.connect({ changed() {}, state: () => ({ on: true, players: [], looks: {} }), choose: () => earned });
+    expect(await get()).toMatchObject({ on: true });
+    expect(await get('Chrome SpidiSkiApp/1.19.0')).toEqual({ on: false });
+    expect((await send('/api/spidi/look', look)).status).toBe(403);
+    earned = true;
+    expect((await send('/api/spidi/look', look)).status).toBe(200);
+    expect((await send('/api/spidi/look', { ...look, item: 5 })).status).toBe(400);
+  });
+
   it('can be switched off', async () => {
     const off = createApp({ staticDir: dir, dataDir: join(dir, 'aus'), profiles: false });
     await new Promise<void>((r) => off.server.listen(0, '127.0.0.1', r));

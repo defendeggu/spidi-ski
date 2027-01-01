@@ -1,0 +1,47 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+const answer = {
+  on: true, looks: { aaaaaaaa: { suit: 'suit-flieger' }, bbbbbbbb: { suit: 'suit-flieger' } },
+  players: [
+    { id: '1', name: 'Anna', color: '', profiles: ['aaaaaaaa'], items: [{ item: 'suit-flieger', title: 'Drei Landungen', from: ['flight'] }, { item: 'aus-der-zukunft', title: '', from: [] }], open: [] },
+    { id: '2', name: 'Ben', color: '', profiles: ['bbbbbbbb'], items: [], open: [{ item: 'suit-flieger', title: 'Drei Landungen', from: ['flight'], steps: [{ value: 2, min: 3 }] }] },
+  ],
+};
+async function load(link: boolean) {
+  vi.resetModules();
+  const store = new Map<string, string>(), fetched = vi.fn(async () => Response.json(answer));
+  vi.stubGlobal('__SPIDI_LINK__', link);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+  vi.stubGlobal('fetch', fetched);
+  const extras = await import('./extras');
+  await extras.refreshExtras();
+  return { ...extras, fetched };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+it('shows what was earned and how far the rest is', async () => {
+  const x = await load(true);
+  expect(x.wornExtras('aaaaaaaa')).toEqual({ suit: 'suit-flieger' });
+  // chosen once, but not earned
+  expect(x.wornExtras('bbbbbbbb')).toBeUndefined();
+  expect(String(x.extraSwatches('aaaaaaaa', 'suit'))).toContain('data-id="suit-flieger"');
+  expect(String(x.extraSwatches('bbbbbbbb', 'suit'))).toContain('✈️ ●●○');
+  expect(x.extraSwatches('cccccccc', 'suit')).toBe('');
+});
+
+it('announces an extra once', async () => {
+  const x = await load(true), people = [{ id: 'aaaaaaaa', name: 'Anna' }];
+  expect(x.newExtras(people)).toEqual([expect.stringContaining('🎁 Aus Spidi Flight: Drei Landungen')]);
+  expect(x.newExtras(people)).toEqual([]);
+});
+
+it('does nothing at all in the apps', async () => {
+  const x = await load(false);
+  expect(x.fetched).not.toHaveBeenCalled();
+  expect([x.wornExtras('aaaaaaaa'), x.extraSwatches('aaaaaaaa', 'suit'), x.newExtras([{ id: 'aaaaaaaa', name: 'Anna' }])]).toEqual([undefined, '', []]);
+});
+
+it('shows small goals as points and big ones as numbers', async () => {
+  const { progress } = await load(true);
+  expect([progress([{ value: 7, min: 3 }]), progress([{ value: 4, min: 25 }])]).toEqual(['●●●', '4/25']);
+});

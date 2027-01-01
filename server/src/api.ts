@@ -1,7 +1,8 @@
+import { copyFileSync, constants, existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import {
-  MAX_PROFILES, parseProfile, parseSubmission, publicName, replayOf, trackById,
+  MAX_PROFILES, mergeMedals, parseProfile, parseSubmission, publicName, replayOf, trackById,
   type Profile, type RoomSettings,
 } from '@spidi-ski/shared';
 import { sameOrigin } from './hub';
@@ -11,6 +12,7 @@ import { Leaderboard } from './leaderboard';
 import { ParkBoard } from './parkBoard';
 import { ReplayVerifier } from './replayVerify';
 import type { Run } from './run';
+import { fromApp, type SpidiLink, type SpidiState } from './spidiLink';
 import { ServerUpdater, type UpdateOptions } from './update';
 
 /** the replays of a race (four players, three computer opponents), far longer than any real one */
@@ -22,9 +24,13 @@ const RATE_MS = 5000;
 export interface ApiOptions {
   dataDir: string;
   profiles: boolean;
+  /** the devices keep their profiles in step with the server on their own (Docker) */
+  syncProfiles?: boolean;
   ip: (req: IncomingMessage) => string;
   update?: UpdateOptions;
 }
+
+type Link = Pick<SpidiLink, 'changed' | 'state' | 'choose'>;
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -33,13 +39,19 @@ class HttpError extends Error {
 }
 
 /** Permanent data under /api/: leaderboard, ghosts and profiles (concept 6.3, 6.4). */
-export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOptions) {
+export function createApi({ dataDir, profiles: profilesOn, syncProfiles = false, ip, update }: ApiOptions) {
   const updater = new ServerUpdater(dataDir, update);
   const board = new Leaderboard(dataDir);
   const jumps = new JumpBoard(dataDir);
   const park = new ParkBoard(dataDir);
   const verifier = new ReplayVerifier(board, jumps, park);
-  const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
+  const profileFile = join(dataDir, 'profiles.json');
+  // once, before the devices start to merge: the state of the days when a profile was stored by hand
+  if (syncProfiles && existsSync(profileFile) && !existsSync(`${profileFile}.vor-abgleich`)) copyFileSync(profileFile, `${profileFile}.vor-abgleich`, constants.COPYFILE_EXCL);
+  const profiles = new JsonFile<Profile[]>(profileFile, (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
+
+  /** to the Spidi Hub, only in Docker and only if one is set up */
+  let link: Link | null = null;
 
   /** changes left per address and when they were counted */
   const budget = new Map<string, { left: number; at: number }>();
@@ -75,6 +87,9 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
     }
   }
 
+  /** What the players have earned in the other games; the apps get nothing of it. */
+  const extras = (req: IncomingMessage): SpidiState => (link && !fromApp(req.headers['user-agent']) ? link.state() : { on: false });
+
   async function answer(req: IncomingMessage, url: URL): Promise<unknown> {
     const route = `${req.method} ${url.pathname}`;
     switch (route) {
@@ -103,24 +118,36 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
         return { results: await verifier.submit(sub) };
       }
       case 'GET /api/profiles':
-        return { enabled: profilesOn, profiles: profilesOn ? profiles.value : [] };
+        return { enabled: profilesOn, profiles: profilesOn ? profiles.value : [], ...(profilesOn && syncProfiles ? { sync: true } : {}) };
       case 'POST /api/profiles': {
         if (!profilesOn) throw new HttpError(403, 'Profile auf dem Server sind ausgeschaltet');
         const p = parseProfile(await change(req));
         if (!p) throw new HttpError(400, 'Ungültiges Profil');
-        const list = profiles.value.filter((x) => x.id !== p.id);
+        const old = profiles.value.find((x) => x.id === p.id), list = profiles.value.filter((x) => x !== old);
         if (list.length >= MAX_PROFILES) throw new HttpError(409, `Höchstens ${MAX_PROFILES} Profile`);
-        list.push(p);
-        profiles.value = list;
+        // used on another device in the meantime: no medal gets lost
+        const kept = old ? { ...p, medals: mergeMedals(old.medals, p.medals) } : p;
+        profiles.value = [...list, kept];
         profiles.save();
-        return { ok: true };
+        link?.changed();
+        return { profile: kept };
       }
       case 'DELETE /api/profiles': {
         if (!profilesOn) throw new HttpError(403, 'Profile auf dem Server sind ausgeschaltet');
         const { id } = ((await change(req)) ?? {}) as { id?: unknown };
         profiles.value = profiles.value.filter((x) => x.id !== id);
         profiles.save();
+        link?.changed();
         return { ok: true };
+      }
+      case 'GET /api/spidi':
+        return extras(req);
+      case 'POST /api/spidi/look': {
+        const { profile, slot, item } = ((await change(req)) ?? {}) as Record<string, unknown>;
+        if (!link || !extras(req).on) throw new HttpError(404, 'Nicht gefunden');
+        if (typeof profile !== 'string' || typeof slot !== 'string' || (typeof item !== 'string' && item !== null)) throw new HttpError(400, 'Ungültige Auswahl');
+        if (!link.choose(profile, slot, item)) throw new HttpError(403, 'Dieses Extra ist noch nicht verdient');
+        return extras(req);
       }
       case 'GET /api/update':
         return updater.info();
@@ -168,6 +195,14 @@ export function createApi({ dataDir, profiles: profilesOn, ip, update }: ApiOpti
           replay: replayOf(run.sim, 0, run.slot.lane),
         });
       }
+    },
+
+    /** The profiles as they are now. */
+    profiles: (): readonly Profile[] => (profilesOn ? profiles.value : []),
+
+    /** From now on the hub hears of changed profiles, and the browsers of extras. */
+    connect(to: Link) {
+      link = to;
     },
 
     flushSync() {

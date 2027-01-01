@@ -151,6 +151,10 @@ Besucher gelten und nicht für alle zusammen. Der Proxy muss `/ws` als WebSocket
 Rangliste, Replays und Profile liegen in `./data`. `PROFILES=off` schaltet Profile auf dem Server aus:
 Wer die Seite im Heimnetz öffnet, sieht sonst die Namen und kann die Profile ändern.
 
+Mit Docker gleichen alle Geräte ihre Profile von selbst mit dem Server ab, die besseren Medaillen bleiben.
+
+**Spidi Hub (freiwillig):** Mit `SPIDI_HUB_URL` und `SPIDI_HUB_KEY` in der `.env` meldet der Server die Medaillen an den Spidi Hub und holt Extras aus den anderen Spidi-Spielen. Leer (Standard) läuft das Spiel für sich allein.
+
 **Update aus den Credits** (Linux mit systemd): Der Container darf sich nicht selbst ersetzen und bekommt keinen Zugriff auf Docker.
 Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
 

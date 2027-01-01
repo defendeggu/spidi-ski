@@ -2,6 +2,19 @@
 
 Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.19.0] – Unveröffentlicht · Extras aus den anderen Spidi-Spielen
+
+### Neu
+- **Verbindung zum Spidi Hub**, freiwillig und nur mit Docker: Erfolge in den anderen Spidi-Spielen geben hier Extras. Drei Landungen in Spidi Flight schalten den Anzug **«Flieger»** frei, himmelblau mit Flügeln auf den Armen. Ohne Hub ändert sich nichts, die Windows- und die Android-App bleiben ohne Extras.
+- **Profile gleichen sich mit dem Docker-Server selbst ab.** Ein neues Profil und neue Medaillen erscheinen auf allen Geräten, «Auf dem Server sichern» und «Vom Server holen» braucht es dort nicht mehr.
+
+### Behoben
+- Beim Sichern ersetzte der Server das ganze Profil. Jetzt bleibt von beiden Ständen die bessere Medaille.
+
+### Hinweise
+- Vor dem ersten Abgleich legt der Server eine Kopie `data/profiles.json.vor-abgleich` an.
+- Physik und Bestzeiten sind unverändert.
+
 ## [1.18.1] – 2026-12-31
 
 ### Behoben

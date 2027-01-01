@@ -16,6 +16,8 @@ export interface Prefs {
   /** player profiles of this browser (concept 6.4), and which one sits on which seat (null: guest) */
   profiles: Profile[];
   seatProfile: (string | null)[];
+  /** name and look of the profiles when this device and the server last agreed (profileSync.ts) */
+  synced: Record<string, string>;
   /** last choice of discipline and ghost */
   discipline: Discipline;
   ghost: GhostMode;
@@ -52,6 +54,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   help: [false, false, false, false],
   profiles: [],
   seatProfile: [null, null, null, null],
+  synced: {},
   discipline: 'abfahrt',
   ghost: 'own',
   track: TRACKS[0].id,
@@ -70,7 +73,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
 export function parsePrefs(raw: string | null): Prefs {
-  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES], help: [...DEFAULT_PREFS.help], profiles: [], seatProfile: [...DEFAULT_PREFS.seatProfile] };
+  const p: Prefs = { ...DEFAULT_PREFS, names: [...DEFAULT_NAMES], help: [...DEFAULT_PREFS.help], profiles: [], seatProfile: [...DEFAULT_PREFS.seatProfile], synced: {} };
   if (!raw) return p;
   try {
     const o = JSON.parse(raw) as Partial<Prefs> & { name?: unknown };
@@ -87,6 +90,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.botLevel && BOT_LEVELS.includes(o.botLevel)) p.botLevel = o.botLevel;
     Object.assign(p, parseConditions(o));
     if (Array.isArray(o.profiles)) p.profiles = o.profiles.map(parseProfile).filter((x) => x !== null);
+    if (o.synced && typeof o.synced === 'object') for (const [id, v] of Object.entries(o.synced)) if (typeof v === 'string') p.synced[id] = v;
     if (Array.isArray(o.seatProfile)) o.seatProfile.slice(0, 4).forEach((id, i) => (p.seatProfile[i] = p.profiles.some((x) => x.id === id) ? id : null));
     if (typeof o.discipline === 'string' && Object.hasOwn(DISCIPLINE_NAMES, o.discipline)) p.discipline = o.discipline;
     if (o.ghost === 'off' || o.ghost === 'own' || o.ghost === 'best') p.ghost = o.ghost;
