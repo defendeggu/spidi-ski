@@ -190,7 +190,7 @@ export class SkierModel {
       add(ski, footGeometry(colors, boot, outfit === 'race'), glossy);
       const pole = new THREE.Group();
       if (outfit === 'race') {
-        add(ski, skiGeometry(skis), glossy);
+        add(ski, skiGeometry(skis, look.extras?.ski === 'ski-zielflagge'), glossy);
         add(pole, poleGeometry(colors), gear);
       }
       this.skis.push(ski);

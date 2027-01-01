@@ -34,3 +34,12 @@ it('shows the favourite badge next to the name, whatever the suit', () => {
   expect(distinctLooks([look, look]).map((l) => shownName({ name: 'Anna', look: l }))).toEqual(['Anna 👨‍👩‍👧', 'Anna 👨‍👩‍👧']);
   for (const emblem of ['Chef', '<b>', '1', '❄️ x', '❄️'.repeat(20), 5]) expect(shownName({ name: 'Anna', look: parseLook({ ...DEFAULT_LOOK, extras: { emblem } }) })).toBe('Anna');
 });
+
+it('the chequered skis fit every suit, and stay when two flyers meet', () => {
+  const ski = 'ski-zielflagge', look = { ...flyer, extras: { suit: 'suit-flieger', ski } };
+  expect(parseLook(look)).toEqual(look);
+  expect(parseLook({ ...DEFAULT_LOOK, extras: { suit: ski, ski: 'suit-flieger' } })).toEqual(DEFAULT_LOOK);
+  expect(suitOf({ ...DEFAULT_LOOK, extras: { suit: ski } })).toBe(suitOf(DEFAULT_LOOK));
+  expect(distinctLooks([look, look]).map((l) => l.extras)).toEqual([look.extras, { ski }]);
+  expect(distinctLooks([{ ...DEFAULT_LOOK, extras: { ski } }])[0].extras).toEqual({ ski });
+});

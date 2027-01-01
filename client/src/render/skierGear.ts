@@ -226,8 +226,8 @@ export function cuffGeometry(c: GearColors, bright: THREE.Color, shin: number) {
   return merge([paint(top, bright), paint(liner, c.dark), ...buckles.map((b) => paint(b, c.light))]);
 }
 
-/** Racing ski with sidecut, tapered thickness and a raised shovel (origin under the boot, −z forwards). */
-export function skiGeometry(c: GearColors) {
+/** Racing ski with sidecut, tapered thickness and a raised shovel (origin under the boot, −z forwards); flag: chequered top (from Spidi Race). */
+export function skiGeometry(c: GearColors, flag = false) {
   const FRONT = -1.08, BACK = 0.86;
   const half = (z: number) => {
     const f = Math.abs(z) / (z < 0 ? -FRONT : BACK);
@@ -240,7 +240,8 @@ export function skiGeometry(c: GearColors) {
   const thick = (z: number) => 0.007 + 0.013 * Math.max(0, 1 - (Math.abs(z) / 0.95) ** 2);
   // profile around the ski: base left → edge → top → edge → base right
   const prof: [number, number][] = [[0, 0], [-1, 0], [-1, 0.45], [-0.8, 1], [0, 1], [0.8, 1], [1, 0.45], [1, 0], [0, 0]];
-  const body = sheet(60, prof.length - 1, (r, q) => {
+  const cols = prof.length - 1;
+  const body = sheet(60, cols, (r, q) => {
     const z = FRONT + r * (BACK - FRONT), [px, py] = prof[Math.round(q * (prof.length - 1))];
     return [px * half(z), lift(z) + py * thick(z), z];
   }, (r, q) => {
@@ -249,7 +250,17 @@ export function skiGeometry(c: GearColors) {
     const z = FRONT + r * (BACK - FRONT);
     return (z > -0.7 && z < -0.6) || (z > 0.5 && z < 0.6) ? c.light : z > 0.6 ? c.dark : c.suit;
   });
-  return paint(body, c.light);
+  const ski = paint(body, c.light);
+  if (flag) {
+    // now every cell of the grid has six points of its own: squares with sharp edges, two cells wide and two rows long
+    const col = ski.getAttribute('color');
+    for (let i = 0; i < col.count; i++) {
+      const cell = Math.floor(i / 6), q = cell % cols, row = Math.floor(cell / cols);
+      const k = q === 3 || q === 4 ? ((q + (row >> 1)) % 2 ? c.light : c.dark) : c.dark;
+      col.setXYZ(i, k.r, k.g, k.b);
+    }
+  }
+  return ski;
 }
 
 /** Curved downhill pole (origin: hand, +y towards the tip). */

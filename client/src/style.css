@@ -351,6 +351,7 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .gear > span { width: 56px; font-size: 14px; }
 .swatch { width: 34px; height: 34px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.35); font-size: 14px; }
 .swatch.cheese { background-image: radial-gradient(circle at 30% 35%, #d98a10 0 5px, transparent 6px), radial-gradient(circle at 70% 65%, #d98a10 0 6px, transparent 7px), radial-gradient(circle at 75% 20%, #d98a10 0 3px, transparent 4px) !important; }
+.swatch.flag { background-image: conic-gradient(#161b28 25%, transparent 0 50%, #161b28 0 75%, transparent 0) !important; background-size: 15px 15px !important; }
 .swatch.wings { background-image: repeating-linear-gradient(60deg, rgba(255, 255, 255, 0.75) 0 3px, transparent 3px 9px) !important; }
 .gear > .extra-open { display: inline-flex; width: auto; align-items: center; height: 34px; padding: 0 8px; border: 2px dashed rgba(255, 255, 255, 0.35); font-size: 13px; filter: grayscale(1); opacity: 0.8; }
 .swatch.sel { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); }
