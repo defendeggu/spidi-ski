@@ -20,11 +20,11 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const ADB_LIMIT = 120_000;
 /** the error of a call that took too long */
 class Hung extends Error {}
-function run(args, encoding) {
+function run(args, encoding, limit = ADB_LIMIT) {
   try {
-    return execFileSync('adb', args, { encoding, maxBuffer: 64 * 1024 * 1024, timeout: ADB_LIMIT, killSignal: 'SIGKILL' });
+    return execFileSync('adb', args, { encoding, maxBuffer: 64 * 1024 * 1024, timeout: limit, killSignal: 'SIGKILL' });
   } catch (e) {
-    if (e.code === 'ETIMEDOUT') throw new Hung(`adb ${args.join(' ')}: nach ${ADB_LIMIT / 1000} s abgebrochen`);
+    if (e.code === 'ETIMEDOUT') throw new Hung(`adb ${args.join(' ')}: nach ${limit / 1000} s abgebrochen`);
     throw e;
   }
 }
@@ -63,6 +63,20 @@ async function evaluate(expression) {
   } finally {
     ws.close();
   }
+}
+
+/** After a restart of adb the device is "offline" for a moment: waits until it answers again. */
+async function deviceBack() {
+  let last = '';
+  for (const end = Date.now() + ADB_LIMIT; Date.now() < end; await pause(2000)) {
+    try {
+      if (run(['shell', 'getprop', 'sys.boot_completed'], 'utf8', 10_000).trim() === '1') return;
+      last = 'noch nicht gestartet';
+    } catch (e) {
+      last = e.message.trim();
+    }
+  }
+  throw new Error(`Das Gerät kommt nach dem Neustart von adb nicht zurück: ${last}`);
 }
 
 /** The signed app in place of the test build, which has another key. */
@@ -130,6 +144,7 @@ try {
       if (!(e instanceof Hung)) throw e;
       console.log(`WARNUNG: ${e.message}; zweiter Versuch`);
       adb('kill-server');
+      await deviceBack();
       await tryRelease();
     }
     console.log('✔ Fertige App läuft');
