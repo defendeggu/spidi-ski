@@ -1,4 +1,4 @@
-import type { BoardEntry, Discipline, JumpEntry, ParkEntry, Profile, Replay, ServerUpdate, Submission, SubmitResult } from '@spidi-ski/shared';
+import type { BoardEntry, Discipline, JumpEntry, ParkEntry, Profile, Replay, Submission, SubmitResult } from '@spidi-ski/shared';
 import { isBundled } from '../android';
 
 /** Permanent data on the game server: leaderboard, ghosts, profiles. Errors carry a text to show. */
@@ -24,5 +24,3 @@ export const submitRace = (sub: Submission) => call<{ results: SubmitResult[] }>
 export const fetchProfiles = () => call<{ enabled: boolean; profiles: Profile[]; /** keep them in step without being asked */ sync?: boolean }>('/api/profiles');
 export const storeProfile = (p: Profile) => call('/api/profiles', 'POST', p);
 export const removeProfile = (id: string) => call('/api/profiles', 'DELETE', { id });
-export const fetchServerUpdate = () => call<ServerUpdate>('/api/update');
-export const startServerUpdate = (password: string) => call<ServerUpdate>('/api/update', 'POST', { password });

@@ -155,20 +155,20 @@ Mit Docker gleichen alle Geräte ihre Profile von selbst mit dem Server ab, die 
 
 **Spidi Hub (freiwillig):** Mit `SPIDI_HUB_URL` und `SPIDI_HUB_KEY` in der `.env` meldet der Server die Medaillen an den Spidi Hub und holt Extras aus den anderen Spidi-Spielen. Leer (Standard) läuft das Spiel für sich allein.
 
-**Update aus den Credits** (Linux mit systemd): Der Container darf sich nicht selbst ersetzen und bekommt keinen Zugriff auf Docker.
-Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
+**Update aus den Credits** (Linux mit systemd, in allen Spidi-Spielen gleich): Der Container darf sich nicht selbst ersetzen und bekommt
+keinen Zugriff auf Docker. Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
 
 ```bash
 scripts/update-docker.sh install   # legt Port und Passwort in .env ab und richtet einen Dienst des Benutzers ein
 docker compose up -d --build       # der Server lernt das Passwort (UPDATE_PASSWORD in .env)
 ```
 
-Danach zeigt **Credits → Nach Update suchen** ein Passwortfeld. Der Helfer holt das neueste Release von GitHub, baut es
-samt Tests in einem eigenen Ordner und startet den Server neu. Startet die neue Version nicht, läuft die alte weiter.
-Ohne Passwort oder ohne Helfer ist der Knopf für den Server ausgeschaltet; er zeigt dann nur, ob es eine neue Version gibt.
-`scripts/update-docker.sh run` aktualisiert von der Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz
-unverschlüsselt über die Leitung. Der Arbeitsordner selbst bleibt auf seinem Stand;
-vor einem Build von Hand `git pull`.
+Danach fragt **Nach Update suchen** nach dem Passwort. Der Helfer holt das neueste Release von GitHub, baut es
+samt Tests in einem eigenen Ordner und startet den Server neu.
+Startet die neue Version nicht, läuft die alte weiter. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt.
+Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scripts/update-docker.sh run` aktualisiert von der
+Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
+das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
 
 Entwicklung (Node 22):
 

@@ -6,7 +6,7 @@ import { createGzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createApi } from './api';
-import type { UpdateOptions } from './update';
+import type { UpdateOptions } from './kit/updateServer';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
 import { fromLan } from './lan';
 

@@ -12,6 +12,7 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 - Beim Sichern ersetzte der Server das ganze Profil. Jetzt bleibt von beiden Ständen die bessere Medaille.
 
 ### Intern
+- **Update-Knopf**: Der Ablauf ist jetzt in allen Spidi-Spielen gleich und kommt als Kopie aus dem Spidi Kit (`kit/` in client, server, desktop und scripts). Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt. Ein eingerichteter Helfer läuft ohne Änderung weiter.
 - Der Schnee und der Rettungshelikopter kommen neu als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. Am Aussehen ändert sich fast nichts, nur die Besatzung des Helikopters trägt neu eine Maske am Helm. `npm run kit:check` prüft die Kopien, auch in der CI.
 
 ### Hinweise

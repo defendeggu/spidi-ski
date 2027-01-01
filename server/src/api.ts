@@ -13,7 +13,8 @@ import { ParkBoard } from './parkBoard';
 import { ReplayVerifier } from './replayVerify';
 import type { Run } from './run';
 import { fromApp, type SpidiLink, type SpidiState } from './spidiLink';
-import { ServerUpdater, type UpdateOptions } from './update';
+import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
+import { version } from '../package.json';
 
 /** the replays of a race (four players, three computer opponents), far longer than any real one */
 const MAX_BODY = 1024 * 1024;
@@ -40,7 +41,7 @@ class HttpError extends Error {
 
 /** Permanent data under /api/: leaderboard, ghosts and profiles (concept 6.3, 6.4). */
 export function createApi({ dataDir, profiles: profilesOn, syncProfiles = false, ip, update }: ApiOptions) {
-  const updater = new ServerUpdater(dataDir, update);
+  const updater = new ServerUpdater(dataDir, version, update);
   const board = new Leaderboard(dataDir);
   const jumps = new JumpBoard(dataDir);
   const park = new ParkBoard(dataDir);
@@ -153,10 +154,9 @@ export function createApi({ dataDir, profiles: profilesOn, syncProfiles = false,
         return updater.info();
       case 'POST /api/update': {
         const { password } = ((await change(req)) ?? {}) as { password?: unknown };
-        if (!updater.info().canUpdate) throw new HttpError(403, 'Updates über die Seite sind auf diesem Server nicht eingerichtet');
-        if (!updater.allows(password)) throw new HttpError(403, 'Das Passwort stimmt nicht');
-        updater.start();
-        return updater.info();
+        const { status, body } = updater.ask(password);
+        if ('error' in body) throw new HttpError(status, body.error);
+        return body;
       }
       default:
         throw new HttpError(404, 'Nicht gefunden');
