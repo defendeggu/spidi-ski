@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_LOOK, distinctLooks, hubFacts, mergeMedals, parseLook, parseProfile, suitOf, type Look } from './index';
+import { DEFAULT_LOOK, distinctLooks, hubFacts, mergeMedals, parseLook, parseProfile, shownName, suitOf, type Look } from './index';
 
 const flyer = { ...DEFAULT_LOOK, suit: 2, extras: { suit: 'suit-flieger' } };
 
@@ -25,4 +25,12 @@ it('tells everybody apart, also with extras', () => {
   // the second flyer wears his normal suit, and another one if that is taken
   expect(suits([flyer, flyer])).toEqual(['suit-flieger', 2]);
   expect(suits([flyer, plain(2), flyer])).toEqual(['suit-flieger', 2, 0]);
+});
+
+it('shows the favourite badge next to the name, whatever the suit', () => {
+  const look = { ...flyer, extras: { suit: 'suit-flieger', emblem: '👨‍👩‍👧' } };
+  expect(parseLook(look)).toEqual(look);
+  // also for the second one, who wears his normal suit
+  expect(distinctLooks([look, look]).map((l) => shownName({ name: 'Anna', look: l }))).toEqual(['Anna 👨‍👩‍👧', 'Anna 👨‍👩‍👧']);
+  for (const emblem of ['Chef', '<b>', '1', '❄️ x', '❄️'.repeat(20), 5]) expect(shownName({ name: 'Anna', look: parseLook({ ...DEFAULT_LOOK, extras: { emblem } }) })).toBe('Anna');
 });

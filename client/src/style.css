@@ -127,6 +127,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, button:focus { 
 .hint { color: var(--muted); font-size: 13px; margin: 2px 0; }
 .error { background: #7a1020; border: 1px solid #ff5a6a; padding: 8px 12px; border-radius: 4px; }
 .notice { background: rgba(143, 220, 255, 0.15); border: 1px solid var(--ice); padding: 8px 12px; border-radius: 4px; }
+/* over the landscape of the main menu */
+.menu.main .notice { background: rgba(10, 20, 45, 0.8); color: #fff; }
 
 .opts { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 6px; }
 .opts label { display: flex; align-items: center; gap: 8px; font-size: 14px; }

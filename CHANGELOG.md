@@ -4,6 +4,13 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 
 ## [Unveröffentlicht]
 
+## [1.20.0] – 2027-01-01 · Badges über alle Spidi-Spiele
+
+### Neu
+- **Spidi-Badges:** Was man in mehreren Spidi-Spielen schafft, gibt Badges in Bronze, Silber und Gold. Sie stehen im Profil, neue meldet das Hauptmenü.
+- **Lieblings-Badge:** Auf der Startseite des Spidi-Hubs gewählt, steht er neben dem Namen: im Profil, in der Lobby, in der Anzeige während der Fahrt, in den Ergebnissen und im Netzwerk. Die Rangliste zeigt weiterhin nur den Namen.
+- Nur mit Docker und verbundenem Hub. Ohne Hub und in den Apps bleibt alles wie bisher.
+
 ### Intern
 - Android-Probelauf: Nach einem Hänger von adb wartet das Testskript, bis das Gerät wieder antwortet, und macht erst dann den zweiten Versuch.
 

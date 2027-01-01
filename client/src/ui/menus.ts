@@ -1,4 +1,4 @@
-import { BOT_LEVELS, buildTrack, conditionsText, CUP_DISCIPLINES, DISCIPLINE_NAMES, disciplineOn, isSled, LIGHT_CHOICES, LIGHT_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, WEATHER_CHOICES, WEATHER_NAMES, type BotLevel, type ConditionsChoice, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
+import { BOT_LEVELS, buildTrack, conditionsText, CUP_DISCIPLINES, DISCIPLINE_NAMES, disciplineOn, isSled, LIGHT_CHOICES, LIGHT_NAMES, MAX_BOTS, medalTimes, TRACKS, trackById, WEATHER_CHOICES, WEATHER_NAMES, shownName, type BotLevel, type ConditionsChoice, type Discipline, type Medal, type TrackDef } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import { padKindAt } from '../input/input';
@@ -272,7 +272,7 @@ export function showResults(
       <table class="result-table ranking">
         <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th><th>Sprung</th><th>Rangliste</th></tr>
         ${results.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}${r.bot ? ' bot' : ''}">
-          <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(r.color)}"></i>${r.name} ${medal(k)}</td><td>${time(r)}</td>
+          <td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(r.color)}"></i>${shownName(r)} ${medal(k)}</td><td>${time(r)}</td>
           <td>${k && !r.dnf ? `+${((r.ms - me.ms) / 1000).toFixed(2)}` : ''}</td><td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td><td>${r.jump ? formatJump(r.jump) : '–'} <small data-jump="${k}"></small></td><td data-board="${k}">${r.bot ? 'Computer' : ''}</td></tr>`)}
       </table>`;
   app.setScreen('results', html`

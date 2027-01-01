@@ -1,4 +1,4 @@
-import { conditionsText, DISCIPLINE_NAMES, disciplineOn, drawConditions, distinctLooks, NET, RACE, VENUES, venueById, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
+import { conditionsText, DISCIPLINE_NAMES, disciplineOn, drawConditions, distinctLooks, NET, RACE, VENUES, venueById, shownName, type ConditionsChoice, type Discipline, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { RESULT_DELAY } from '../game';
 import { desktopHost } from '../desktop';
@@ -119,7 +119,7 @@ export class NetworkSession {
     const looks = distinctLooks(m.clients.flatMap((c) => c.players.map((p) => p.look)));
     let idx = 0;
     const list = m.clients.map((c) => html`<div class="net-client">
-      ${c.players.map((p) => html`<b><i class="dot" style="background:${cssColor(suitColor(looks[idx++]))}"></i>${p.name}${p.help ? html` <small>Hilfe</small>` : ''}</b>`)}
+      ${c.players.map((p) => html`<b><i class="dot" style="background:${cssColor(suitColor(looks[idx++]))}"></i>${shownName(p)}${p.help ? html` <small>Hilfe</small>` : ''}</b>`)}
       <span>${c.racing ? 'fährt gerade' : c.id === m.hostId ? 'Host' : c.ready ? 'Bereit ✔' : 'noch nicht bereit'}</span></div>`);
     this.app.setScreen('net-room', html`
       <div class="menu panel wide">
@@ -228,11 +228,11 @@ export class NetworkSession {
         <h2>${g.opts.track.name} · Ziel</h2>
         ${g.opts.track.park ? html`<table class="result-table ranking"><tr><th></th><th>Name</th><th>Punkte</th><th>Bester Trick</th><th>Stürze</th></tr>
           ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
-            <td>${k + 1}.</td><td>${dot(r)}${r.name}</td><td>${formatPoints(r.points ?? 0)}${r.dnf ? html` <small>nicht im Ziel</small>` : ''}</td><td>${r.trick ?? '–'}</td><td>${r.crashes}</td></tr>`)}
+            <td>${k + 1}.</td><td>${dot(r)}${shownName({ name: r.name, look: looks[r.idx] })}</td><td>${formatPoints(r.points ?? 0)}${r.dnf ? html` <small>nicht im Ziel</small>` : ''}</td><td>${r.trick ?? '–'}</td><td>${r.crashes}</td></tr>`)}
         </table>` : html`<table class="result-table ranking">
           <tr><th></th><th>Name</th><th>Zeit</th><th>Abstand</th><th>Tore</th><th>Stürze</th><th>Sprung</th></tr>
           ${list.map((r, k) => html`<tr class="${k === 0 && !r.dnf ? 'winner' : ''}${own.has(r.idx) ? ' own' : ''}">
-            <td>${k + 1}.</td><td>${dot(r)}${r.name}</td>
+            <td>${k + 1}.</td><td>${dot(r)}${shownName({ name: r.name, look: looks[r.idx] })}</td>
             <td>${r.dnf ? 'nicht im Ziel' : t(r.ms)}</td><td>${k && !r.dnf ? `+${((r.ms - list[0].ms) / 1000).toFixed(2)}` : ''}</td>
             <td>${r.missed ? `${r.missed} verpasst` : 'alle'}</td><td>${r.crashes}</td><td>${r.jump ? formatJump(r.jump) : '–'}</td></tr>`)}
         </table>`}

@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { EarnedItem, LinkedPlayer, Looks, ProfileReport, SpidiState } from './spidiTypes';
+import type { Badge, EarnedItem, LinkedPlayer, Looks, ProfileReport, SpidiState } from './spidiTypes';
 
 export type * from './spidiTypes';
 
@@ -74,12 +74,16 @@ export function parsePlayers(v: unknown): LinkedPlayer[] | null {
     const o = obj(x);
     return str(o.item) ? [{ item: str(o.item), title: str(o.title), from: strs(o.from) }] : [];
   };
+  const badge = (x: unknown): Badge[] => {
+    const o = obj(x), level = Number(o.level);
+    return str(o.id) && str(o.icon) && str(o.icon).length <= 16 && (level === 1 || level === 2 || level === 3) ? [{ id: str(o.id), icon: str(o.icon), title: str(o.title), level }] : [];
+  };
   return list.flatMap((x) => {
-    const o = obj(x);
+    const o = obj(x), [emblem] = badge(o.emblem), badges = arr(o.badges).flatMap(badge);
     if (!str(o.id)) return [];
     const open = arr(o.open).flatMap((y) =>
       earned(y).map((e) => ({ ...e, steps: arr(obj(y).steps).map(obj).map((s) => ({ value: Number(s.value) || 0, min: Number(s.min) || 0 })) })));
-    return [{ id: str(o.id), name: str(o.name), color: str(o.color), profiles: strs(o.profiles), items: arr(o.items).flatMap(earned), open }];
+    return [{ id: str(o.id), name: str(o.name), color: str(o.color), profiles: strs(o.profiles), items: arr(o.items).flatMap(earned), open, ...(badges.length && { badges }), ...(emblem && { emblem }) }];
   });
 }
 

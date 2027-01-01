@@ -1,4 +1,4 @@
-import { cupStandings, DISCIPLINE_NAMES, TRACKS, type Discipline } from '@spidi-ski/shared';
+import { cupStandings, DISCIPLINE_NAMES, shownName, TRACKS, type Discipline } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import type { App } from './app';
@@ -24,7 +24,7 @@ export function showCup(app: App, cup: Cup) {
       ${next ? html`<p>Nach ${cup.races.length} von ${TRACKS.length} Rennen</p>` : names.length > 1 ? html`<div class="result-record">🏆 ${winner.name} gewinnt den Weltcup!</div>` : html`<div class="result-record">🏆 Geschafft!</div>`}
       <table class="result-table ranking">
         <tr><th></th><th>Name</th>${cup.races.map((_, k) => html`<th>${k + 1}. Rennen</th>`)}<th>Punkte</th><th>Gesamtzeit</th></tr>
-        ${table.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}"><td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(names[r.i].color)}"></i>${names[r.i].name}</td>
+        ${table.map((r, k) => html`<tr class="${k === 0 ? 'winner' : ''}"><td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(names[r.i].color)}"></i>${shownName(names[r.i])}</td>
           ${r.races.map((p) => html`<td>${p}</td>`)}<td>${r.points}</td><td>${r.ms ? formatTime(r.ms / 1000, true) : '–'}</td></tr>`)}
       </table>
       ${next

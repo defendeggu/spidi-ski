@@ -1,4 +1,4 @@
-import { funpark, PARK_MEDALS, parkMedal, type BotLevel, type ConditionsChoice } from '@spidi-ski/shared';
+import { funpark, PARK_MEDALS, parkMedal, shownName, type BotLevel, type ConditionsChoice } from '@spidi-ski/shared';
 import type { RunResult } from '../game';
 import { cssColor } from '../render/skierModel';
 import type { App } from './app';
@@ -70,7 +70,7 @@ export function showParkResults(app: App, results: RunResult[], places: number[]
           <tr><td>Rangliste</td><td data-board="0"></td></tr>
         </table>` : html`
         <table class="result-table ranking"><tr><th></th><th>Name</th><th>Punkte</th><th>Bester Trick</th><th>Stürze</th><th>Bestenliste</th><th>Rangliste</th></tr>
-          ${results.map((r, k) => html`<tr class="${k ? '' : 'winner'}${r.bot ? ' bot' : ''}"><td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(r.color)}"></i>${r.name} ${medal(r)}</td>
+          ${results.map((r, k) => html`<tr class="${k ? '' : 'winner'}${r.bot ? ' bot' : ''}"><td>${k + 1}.</td><td><i class="dot" style="background:${cssColor(r.color)}"></i>${shownName(r)} ${medal(r)}</td>
             <td>${formatPoints(r.points ?? 0)}${r.dnf ? html` <small>nicht im Ziel</small>` : ''}</td><td>${r.trick ?? '–'}</td><td>${r.crashes}</td><td>${r.bot ? '' : place(k)}</td><td data-board="${k}">${r.bot ? 'Computer' : ''}</td></tr>`)}</table>`}
       ${results.some((r) => r.dnf) ? html`<p class="hint">Wer nicht ins Ziel kommt, kommt in keine Liste und ist hinter allen anderen.</p>` : ''}
       ${app.debug ? html`<p class="hint">Debug-Modus: Die Punkte zählen nirgends.</p>` : ''}
