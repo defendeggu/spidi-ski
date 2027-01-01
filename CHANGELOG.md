@@ -11,6 +11,9 @@ Alle wichtigen Änderungen an Spidi Ski. Versionen nach [SemVer](https://semver.
 ### Behoben
 - Beim Sichern ersetzte der Server das ganze Profil. Jetzt bleibt von beiden Ständen die bessere Medaille.
 
+### Intern
+- Der Schnee kommt neu als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. Am Aussehen ändert sich nichts. `npm run kit:check` prüft die Kopien, auch in der CI.
+
 ### Hinweise
 - Vor dem ersten Abgleich legt der Server eine Kopie `data/profiles.json.vor-abgleich` an.
 - Physik und Bestzeiten sind unverändert.
