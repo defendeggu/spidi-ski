@@ -18,3 +18,9 @@ export function publicName(v: unknown) {
   const words = [...name.toLowerCase().replace(/ß/g, 'ss')].map((c) => LEET[c] ?? c).join('').normalize('NFD').replace(/\p{M}/gu, '').split(/[^a-z]+/);
   return !name || words.some((w) => BLOCKED_WORDS.has(w) || BLOCKED.some((b) => w.startsWith(b))) ? 'Gast' : name;
 }
+
+/** Favourite badge of the Spidi Hub: one emoji, chosen there. Undefined for anything else. */
+export const parseEmblem = (v: unknown) =>
+  typeof v === 'string' && v.length <= 16 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*$/u.test(v) ? v : undefined;
+/** Name with the favourite badge behind it, only to be shown: lists and the server get the plain name. */
+export const withEmblem = (name: string, emblem: string | undefined) => (emblem ? `${name} ${emblem}` : name);

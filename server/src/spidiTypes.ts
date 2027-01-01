@@ -27,6 +27,16 @@ export interface OpenItem extends EarnedItem {
   steps: { value: number; min: number }[];
 }
 
+/** A badge earned over several games; icon and title come from the hub, the games need not know it. */
+export interface Badge {
+  id: string;
+  /** one emoji */
+  icon: string;
+  title: string;
+  /** 1 bronze, 2 silver, 3 gold */
+  level: number;
+}
+
 export interface LinkedPlayer {
   id: string;
   name: string;
@@ -35,6 +45,10 @@ export interface LinkedPlayer {
   profiles: string[];
   items: EarnedItem[];
   open: OpenItem[];
+  /** the highest level of each; missing with an older hub */
+  badges?: Badge[];
+  /** the favourite one, shown next to the name */
+  emblem?: Badge;
 }
 
 export interface PlayersAnswer {

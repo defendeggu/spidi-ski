@@ -1,8 +1,8 @@
-import { GEAR, MAX_PROFILES, medalPoints, NAME_LENGTH, seatLook, cleanName, type Profile } from '@spidi-ski/shared';
+import { GEAR, MAX_PROFILES, medalPoints, NAME_LENGTH, seatLook, cleanName, withEmblem, type Profile } from '@spidi-ski/shared';
 import { fetchProfiles, removeProfile, storeProfile } from '../net/api';
 import { cssColor, suitColor } from '../render/skierModel';
 import type { App } from './app';
-import { extraSwatches, wearExtra, wornExtras } from './extras';
+import { badgeRow, extraSwatches, wearExtra, wornExtras } from './extras';
 import { html } from './html';
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -19,7 +19,7 @@ export function showProfiles(app: App, notice = '') {
       <p class="hint">Name, Anzug und Medaillen für jeden Spieler. In der Lobby wählt man sein Profil. Medaillen schalten Anzüge, Helme und Ski frei.</p>
       ${notice ? html`<div class="notice">${notice}</div>` : ''}
       <div class="tracks">
-        ${list.map((p) => html`<button class="track-pick" data-a="edit" data-id="${p.id}"><b><i class="dot" style="background:${cssColor(suitColor({ ...p.look, extras: wornExtras(p.id) }))}"></i> ${p.name}</b><span>${medalIcons(p)}</span><small>${p.help ? 'mit Hilfe' : ''}</small></button>`)}
+        ${list.map((p) => html`<button class="track-pick" data-a="edit" data-id="${p.id}"><b><i class="dot" style="background:${cssColor(suitColor({ ...p.look, extras: wornExtras(p.id) }))}"></i> ${withEmblem(p.name, wornExtras(p.id)?.emblem)}</b><span>${medalIcons(p)}</span><small>${p.help ? 'mit Hilfe' : ''}</small></button>`)}
         ${list.length < MAX_PROFILES ? html`<button class="track-pick" data-a="new" autofocus><b>+ Neues Profil</b><span>Für jedes Familienmitglied eines.</span></button>` : ''}
       </div>
       <div class="row"><button data-a="back">Zurück</button>${app.profileSync.active ? '' : html`<button data-a="load">Vom Server holen</button>`}</div>
@@ -87,6 +87,7 @@ function editProfile(app: App, p: Profile, notice = '', confirm = false) {
         <button class="${p.look.female ? 'sel' : ''}" data-a="female">weiblich</button><button class="${p.look.female ? '' : 'sel'}" data-a="male">männlich</button></div>
       <div class="toggle"><span>Hilfe für Kinder:</span><button class="${p.help ? '' : 'sel'}" data-a="helpOff">aus</button><button class="${p.help ? 'sel' : ''}" data-a="helpOn">an</button></div>
       <p>${medalIcons(p)} · <b>${points}</b> Medaillenpunkte <span class="hint">(Gold 3, Silber 2, Bronze 1 pro Piste und Disziplin)</span></p>
+      ${badgeRow(p.id)}
       <div class="row">
         <button data-a="back" autofocus>Fertig</button>
         ${app.profileSync.active ? '' : html`<button data-a="store" title="Damit es auch auf anderen Geräten zur Wahl steht">Auf dem Server sichern</button>`}

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   angleDiff, BTN, conditionsText, DISCIPLINE_NAMES, distinctLooks, DT, encodeInputs, EV, GEAR, HZ, inSlipstream, isSled, makeInput, opponentInput, parkInput, parkOrder, PHYSICS, RACE, RACE_EV, raceMs, replayOf, Sim, speedOf, standings, startLane, twistOf,
-  type BotLevel, type Conditions, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
+  shownName, type BotLevel, type Conditions, type Discipline, type Look, type SkierInput, type SkierState, type Submission, type TrackDef, type Vec3,
 } from '@spidi-ski/shared';
 import { audio } from './audio/audio';
 import { ChaseCamera, EYE_SLED, viewportRects, type CamTarget } from './camera/chaseCamera';
@@ -241,7 +241,7 @@ export class Game {
       if (i === 0) cam.mode = input.prefs.camera;
       const label = `${opts.track.name} · ${opts.track.park ? 'Tricks' : opts.mode === 'race' ? DISCIPLINE_NAMES[opts.discipline] : 'Training'}${extra && ` · ${extra}`}`;
       const named = !solo || !!opts.net;
-      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park, this.sled)}`, named ? { name: setup.name, color: cssColor(color) } : undefined);
+      const hud = new Hud(hudLayer, label, `${opts.debug ? 'Debug · ' : ''}${hintFor(setup.slot, solo, opts.track.park, this.sled)}`, named ? { name: shownName({ name: setup.name, look }), color: cssColor(color) } : undefined);
       hud.placeAt(this.rects[i]);
       hud.setGates(0, this.sim.course.gates.length, 0);
       const parts = opts.track.sections;

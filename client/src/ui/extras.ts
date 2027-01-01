@@ -41,8 +41,8 @@ const playerOf = (profile: string): LinkedPlayer | undefined => (state.on ? stat
 /** What a profile wears over its normal gear. */
 export function wornExtras(profile: string): Extras | undefined {
   if (!LINK || !state.on) return undefined;
-  const extras = parseExtras(state.looks[profile]);
-  return extras && playerOf(profile)?.items.some((x) => x.item === extras.suit) ? extras : undefined;
+  const p = playerOf(profile), suit = state.looks[profile]?.suit;
+  return parseExtras({ suit: p?.items.some((x) => x.item === suit) ? suit : undefined, emblem: p?.emblem?.icon });
 }
 
 export async function wearExtra(profile: string, slot: string, item: string | null) {
@@ -62,6 +62,14 @@ export function extraSwatches(profile: string, slot: 'suit'): SafeHtml | '' {
       title="${EXTRAS[x.item].name}: aus ${x.from.map((g) => GAMES[g]?.name ?? g).join(' und ')}, ${x.title}" aria-label="Extra ${EXTRAS[x.item].name}">${iconOf(x.from)}</button>`)}${p.open.filter(fits).map((x) => html`<span class="extra-open" title="${EXTRAS[x.item].name}: ${x.title} in ${x.from.map((g) => GAMES[g]?.name ?? g).join(' und ')}">${iconOf(x.from)} ${progress(x.steps)}</span>`)}`;
 }
 
+const LEVELS = ['', 'Bronze', 'Silber', 'Gold'];
+/** Badges over all games, in the profile; the favourite one is chosen on the page of the hub. */
+export function badgeRow(profile: string): SafeHtml | '' {
+  const p = LINK && playerOf(profile);
+  if (!p || !p.badges?.length) return '';
+  return html`<p>Spidi-Badges: ${p.badges.map((b) => html`<span title="${b.title}, ${LEVELS[b.level]}">${b.icon} ${b.title} <small>${LEVELS[b.level]}</small></span> `)}</p>`;
+}
+
 /** Texts for extras that were not announced on this device yet; each one comes once. */
 export function newExtras(profiles: readonly { id: string; name: string }[]): string[] {
   if (!LINK || !state.on) return [];
@@ -72,12 +80,18 @@ export function newExtras(profiles: readonly { id: string; name: string }[]): st
     /* broken: everything is announced again */
   }
   const known = new Set(Array.isArray(seen) ? seen : []), texts: string[] = [];
-  for (const { id, name } of profiles)
+  for (const { id, name } of profiles) {
+    for (const b of playerOf(id)?.badges ?? []) {
+      if (known.has(`${id}:badge:${b.id}:${b.level}`)) continue;
+      known.add(`${id}:badge:${b.id}:${b.level}`);
+      texts.push(`${b.icon} ${name} hat den Badge «${b.title}» in ${LEVELS[b.level]}.`);
+    }
     for (const x of playerOf(id)?.items ?? []) {
       if (!Object.hasOwn(EXTRAS, x.item) || known.has(`${id}:${x.item}`)) continue;
       known.add(`${id}:${x.item}`);
       texts.push(`🎁 Aus ${x.from.map((g) => GAMES[g]?.name ?? g).join(' und ') || 'den Spidi-Spielen'}: ${x.title}. ${name} hat jetzt den Anzug «${EXTRAS[x.item].name}», zu finden unter Profile.`);
     }
+  }
   try {
     if (texts.length) localStorage.setItem(SEEN, JSON.stringify([...known]));
   } catch {

@@ -24,6 +24,7 @@ it('shows what was earned and how far the rest is', async () => {
   expect(x.wornExtras('aaaaaaaa')).toEqual({ suit: 'suit-flieger' });
   // chosen once, but not earned
   expect(x.wornExtras('bbbbbbbb')).toBeUndefined();
+  expect(x.badgeRow('aaaaaaaa')).toBe('');
   expect(String(x.extraSwatches('aaaaaaaa', 'suit'))).toContain('data-id="suit-flieger"');
   expect(String(x.extraSwatches('bbbbbbbb', 'suit'))).toContain('✈️ ●●○');
   expect(x.extraSwatches('cccccccc', 'suit')).toBe('');
@@ -33,6 +34,19 @@ it('announces an extra once', async () => {
   const x = await load(true), people = [{ id: 'aaaaaaaa', name: 'Anna' }];
   expect(x.newExtras(people)).toEqual([expect.stringContaining('🎁 Aus Spidi Flight: Drei Landungen')]);
   expect(x.newExtras(people)).toEqual([]);
+});
+
+it('shows badges, the favourite one next to the name, and announces every level once', async () => {
+  const badge = { id: 'winter', icon: '❄️', title: 'Winter', level: 1 };
+  Object.assign(answer.players[1], { badges: [badge], emblem: badge });
+  const x = await load(true), people = [{ id: 'bbbbbbbb', name: 'Ben' }];
+  expect(x.wornExtras('bbbbbbbb')).toEqual({ emblem: '❄️' });
+  expect(String(x.badgeRow('bbbbbbbb'))).toContain('Winter <small>Bronze');
+  expect(x.newExtras(people)).toEqual(['❄️ Ben hat den Badge «Winter» in Bronze.']);
+  expect(x.newExtras(people)).toEqual([]);
+  badge.level = 2;
+  await x.refreshExtras();
+  expect(x.newExtras(people)).toEqual(['❄️ Ben hat den Badge «Winter» in Silber.']);
 });
 
 it('does nothing at all in the apps', async () => {

@@ -1,4 +1,4 @@
-import { NET } from '@spidi-ski/shared';
+import { NET, shownName } from '@spidi-ski/shared';
 import { audio } from '../audio/audio';
 import { gamepads, input } from '../input/input';
 import { isPlayStation } from '../input/padMapping';
@@ -64,7 +64,7 @@ export function showLobby(app: App, mode: LobbyMode) {
         ${spare ? html`<button class="seat-help" data-a="add" data-seat="${i}">+ Spieler</button>` : html`<small>Für mehr Spieler ein Gamepad anschliessen</small>`}</div>`;
       return html`<div class="seat taken" style="--c:${color}">
         <i class="seat-suit"></i>
-        ${who.profile || who.ace ? html`<b>${who.name}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
+        ${who.profile || who.ace ? html`<b>${shownName(who)}</b>` : html`<input class="name" data-a="name" data-seat="${i}" maxlength="16" value="${who.name}" aria-label="Name Spieler ${i + 1}" />`}
         ${app.prefs.profiles.length || cheats.odi ? html`<button class="seat-help" data-a="profile" data-seat="${i}" title="Nächstes Profil">${who.profile || who.ace ? 'Profil wechseln' : 'Gast · Profil wählen'}</button>` : ''}
         <label class="seat-controls"><small>Steuerung</small>${deviceChoice(i, d)}</label>
         <button class="seat-help ${app.prefs.help[i] ? 'sel' : ''}" data-a="help" data-seat="${i}" aria-pressed="${app.prefs.help[i] ? 'true' : 'false'}"
